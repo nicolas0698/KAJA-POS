@@ -79,8 +79,8 @@
       </header>
 
       <div class="kaja-chat-body" id="kajaChatBody">
-        <div class="kaja-bubble bot">
-          Hola 👋 Soy el asistente de <strong>KAJA</strong>.<br><br>
+        <div class="kaja-bubble bot" id="kajaBubble">
+          Hola 👋 Soy el asistente de <strong>KAJA</strong>.<br>
           Preguntame por inventario, ventas, turnos, usuarios o empresas.
         </div>
       </div>
@@ -127,38 +127,36 @@
     if (event.key === 'Escape' && panel.classList.contains('abierto')) ocultar();
   });
 
-  /* Agrega una burbuja; el bot usa animacion de "escribiendo" */
-  function burbuja(texto, tipo) {
-    const nodo = document.createElement('div');
-    nodo.className = 'kaja-bubble ' + tipo;
-    nodo.innerHTML = texto;
-    cuerpo.appendChild(nodo);
-    cuerpo.scrollTop = cuerpo.scrollHeight;
-    return nodo;
-  }
-
-  function escribiendo() {
-    return burbuja('<span class="kaja-puntos"><i></i><i></i><i></i></span>', 'bot');
+  /* UNA SOLA BURBUJA: la respuesta anterior se reemplaza con animacion.
+     No hay historial, solo el mensaje actual del asistente. */
+  function mostrarRespuesta(texto) {
+    cuerpo.classList.add('cambiando');
+    setTimeout(() => {
+      cuerpo.innerHTML = '';
+      const nodo = document.createElement('div');
+      nodo.className = 'kaja-bubble bot';
+      nodo.innerHTML = texto;
+      cuerpo.appendChild(nodo);
+      cuerpo.classList.remove('cambiando');
+    }, 180);
   }
 
   function responder(pregunta) {
     const encontrado = CONOCIMIENTO.find((item) => item.patron.test(pregunta));
-    const espera = escribiendo();
+    cuerpo.classList.add('pensando');
     setTimeout(() => {
-      espera.remove();
-      burbuja(
+      cuerpo.classList.remove('pensando');
+      mostrarRespuesta(
         encontrado
           ? encontrado.respuesta
-          : 'No tengo esa informacion todavia. Prueba con <strong>inventario</strong>, <strong>ventas</strong>, <strong>turnos</strong> o <strong>empresas</strong>.',
-        'bot'
+          : 'No tengo esa informacion todavia. Prueba con <strong>inventario</strong>, <strong>ventas</strong>, <strong>turnos</strong> o <strong>empresas</strong>.'
       );
-    }, 420);
+    }, 380);
   }
 
   function preguntar(texto) {
     const limpio = String(texto || '').trim();
     if (!limpio) return;
-    burbuja(limpio, 'user');
     entrada.value = '';
     responder(limpio);
   }

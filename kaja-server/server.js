@@ -43,10 +43,16 @@ app.use(express.urlencoded({ extended: true }));
    panel/   = panel interno (login + sistema).
    Se conservan las rutas viejas (KAJA-FRONTED / LOGIN-KAJA) con redireccion
    para no romper enlaces guardados ni marcadores del navegador. */
-app.use('/landing', express.static(path.join(__dirname, 'landing')));
-app.use('/panel', express.static(path.join(__dirname, 'panel')));
+/* ESTATICOS DEL FRONTEND.
+   landing/ = pagina publica de presentacion.
+   panel/   = panel interno (login + sistema).
+   Se envian con "no-store" para que el navegador nunca use una version
+   vieja de main.js/api.js/style.css (eso rompia el menu Turnos). */
+const sinCache = (res) => res.setHeader('Cache-Control', 'no-store, must-revalidate');
+app.use('/landing', express.static(path.join(__dirname, 'landing'), { setHeaders: sinCache }));
+app.use('/panel', express.static(path.join(__dirname, 'panel'), { setHeaders: sinCache }));
 /* Archivos compartidos entre landing y panel (asistente virtual) */
-app.use('/shared', express.static(path.join(__dirname, 'shared')));
+app.use('/shared', express.static(path.join(__dirname, 'shared'), { setHeaders: sinCache }));
 
 /* Rutas viejas redirigidas a las nuevas (evita romper enlaces guardados).
    Van DESPUES de las estáticas nuevas y ANTES de servir las viejas. */
@@ -54,8 +60,8 @@ app.get('/KAJA-FRONTED', (req, res) => res.redirect(301, '/landing/'));
 app.get(/^\/KAJA-FRONTED\/.*/, (req, res) => res.redirect(301, '/landing/'));
 app.get('/LOGIN-KAJA', (req, res) => res.redirect(301, '/panel/'));
 app.get(/^\/LOGIN-KAJA\/.*/, (req, res) => res.redirect(301, '/panel/'));
-app.use('/KAJA-FRONTED', express.static(path.join(__dirname, 'landing')));
-app.use('/LOGIN-KAJA', express.static(path.join(__dirname, 'panel')));
+app.use('/KAJA-FRONTED', express.static(path.join(__dirname, 'landing'), { setHeaders: sinCache }));
+app.use('/LOGIN-KAJA', express.static(path.join(__dirname, 'panel'), { setHeaders: sinCache }));
 
 /* RUTAS DE LA API ORGANIZADAS */
 app.use('/api/auth', authRoutes);          // login en /api/auth/login

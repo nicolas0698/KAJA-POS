@@ -3452,22 +3452,31 @@ table tbody tr:hover {
 @media (max-width: 720px) {
   .subheader { flex-direction: column; align-items: flex-start; }
   .session-badge { width: 100%; justify-content: center; }
+}
 
 /* ============================================================
    FORMULARIOS MODALES Y ANIMACIONES
    ============================================================ */
-.kaja-modal {
-  background: #0b1220;
-  color: #f8fafc;
-  border: 1px solid rgba(250, 204, 21, .28);
+/* --- Modal de empresa ---
+   Se fuerzan fondo y texto oscuros: Bootstrap aplica --bs-modal-bg (blanco)
+   al .modal-content, asi que se sobreescribe con mayor especificidad. */
+.modal-content.kaja-modal,
+.modal-content.kaja-modal-ok {
+  --bs-modal-bg: #0b1220;
+  --bs-modal-border-color: rgba(250, 204, 21, .3);
+  --bs-modal-color: #f8fafc;
+  background-color: #0b1220 !important;
+  color: #f8fafc !important;
+  border: 1px solid rgba(250, 204, 21, .32);
   border-radius: 4px;
-  box-shadow: 0 24px 60px rgba(0, 0, 0, .55);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, .65);
   animation: kajaPop .28s cubic-bezier(.22, 1, .36, 1) both;
 }
-.kaja-modal-ok { border-color: rgba(52, 211, 153, .45); }
-.kaja-modal .modal-header,
-.kaja-modal .modal-footer { border-color: rgba(148, 163, 184, .16); }
-.kaja-modal-sub { color: #94a3b8; font-size: .76rem; }
+.modal-content.kaja-modal-ok { border-color: rgba(52, 211, 153, .5); }
+.modal-content.kaja-modal .modal-title,
+.modal-content.kaja-modal .modal-body,
+.modal-content.kaja-modal label { color: #f8fafc; }
+.kaja-modal-sub { color: #94a3b8; font-size: .76rem; display: block; }
 .kaja-form-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
@@ -3487,12 +3496,17 @@ table tbody tr:hover {
   padding: 0 6px;
 }
 .kaja-form-card .form-control,
-.kaja-form-card .form-select {
-  background: #0f172a;
-  border: 1px solid rgba(148, 163, 184, .22);
+.kaja-form-card .form-select,
+.modal-content.kaja-modal .form-control,
+.modal-content.kaja-modal .form-select {
+  background-color: #0f172a !important;
+  color: #f8fafc !important;
+  border: 1px solid rgba(148, 163, 184, .25) !important;
   border-radius: 2px;
   margin-bottom: 10px;
 }
+.modal-content.kaja-modal .form-control::placeholder { color: #64748b; }
+.modal-content.kaja-modal option { background: #0f172a; color: #f8fafc; }
 .kaja-form-card .form-control:focus,
 .kaja-form-card .form-select:focus { border-color: rgba(250, 204, 21, .6); box-shadow: none; }
 .kaja-form-hint { color: #94a3b8; font-size: .76rem; margin: 6px 0 0; }
@@ -3670,5 +3684,145 @@ table tbody tr:hover {
 }
 .kaja-pulse { animation: kajaGlow .9s ease; }
 .login-panel > div { animation: kajaPop .32s cubic-bezier(.22, 1, .36, 1) both; }
+
+
+/* ============================================================
+   CONTENEDORES RECTANGULARES
+   Todo el panel se organizes en cajas con borde claro:
+   separa bloques, da jerarquia y evita que se vea "todo pegado".
+   ============================================================ */
+
+/* 1) Zona de contenido: fondo con retícula sutil */
+.main #content {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.main #content > * { animation: kajaPop .3s cubic-bezier(.22, 1, .36, 1) both; }
+
+/* 2) Cajas base: panel-box, insight-panel, inventory-panel-box, subheader */
+.panel-box,
+.insight-panel,
+.inventory-panel-box,
+.admin-card-panel,
+.subheader,
+.dash-filter-bar,
+.turnos-toolbar,
+.turnos-grid-wrap,
+.dashboard-insights > * {
+  background: #0b1220 !important;
+  border: 1px solid rgba(148, 163, 184, .2) !important;
+  border-radius: 3px !important;
+  box-shadow: none !important;
+}
+
+/* 3) Encabezado de cada caja: franja superior con título */
+.panel-box > .panel-header,
+.insight-panel > .insight-header,
+.turnos-grid-wrap > * + * {
+  border-bottom: 1px solid rgba(148, 163, 184, .18);
+}
+.panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: -18px -18px 14px;
+  padding: 12px 18px;
+  background: rgba(148, 163, 184, .06);
+}
+.panel-header h3 {
+  margin: 0;
+  font-size: .78rem;
+  letter-spacing: .16em;
+  text-transform: uppercase;
+  color: #facc15;
+}
+.panel-header span {
+  font-size: .68rem;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  color: #64748b;
+}
+
+/* 4) Tarjetas KPI: recuadros con borde superior de acento */
+.cards .card.dash-go {
+  border-radius: 3px !important;
+  border: 1px solid rgba(148, 163, 184, .2) !important;
+  border-top: 2px solid rgba(250, 204, 21, .45) !important;
+  background: #0b1220 !important;
+}
+.cards .card.dash-go:hover { border-top-color: #facc15 !important; }
+
+/* 5) Tablas: cabecera separada y filas con lineas netas */
+.kaja-table thead th,
+.admin-manager-table thead th {
+  background: #0f172a !important;
+  color: #94a3b8 !important;
+  font-size: .66rem;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  border-bottom: 1px solid rgba(148, 163, 184, .3) !important;
+  padding: 12px 10px;
+}
+.kaja-table tbody td,
+.admin-manager-table tbody td {
+  border-color: rgba(148, 163, 184, .12) !important;
+  padding: 12px 10px;
+  color: #cbd5e1;
+}
+.kaja-table tbody tr:nth-child(even),
+.admin-manager-table tbody tr:nth-child(even) { background: rgba(148, 163, 184, .04) !important; }
+.table-dark { --bs-table-bg: transparent; --bs-table-color: #cbd5e1; --bs-table-striped-bg: transparent; --bs-table-striped-color: #cbd5e1; }
+
+/* 6) Barra lateral y cabecera principal: cajas separadas */
+.sidebar {
+  background: #080f1c !important;
+  border-right: 1px solid rgba(148, 163, 184, .18) !important;
+}
+.menu-item {
+  border-radius: 2px;
+  border-left: 2px solid transparent;
+  margin-bottom: 2px;
+  transition: border-color .18s ease, background .18s ease;
+}
+.menu-item:hover { background: rgba(148, 163, 184, .08); }
+.menu-item.active {
+  background: rgba(250, 204, 21, .1) !important;
+  border-left-color: #facc15 !important;
+  color: #facc15 !important;
+}
+.top {
+  background: #0b1220 !important;
+  border: 1px solid rgba(148, 163, 184, .18) !important;
+  border-radius: 3px;
+  margin-bottom: 18px;
+}
+
+/* 7) Formularios del panel: siempre oscuros y cuadrados */
+.main .form-control,
+.main .form-select,
+.login-form .form-control,
+.login-form .form-select {
+  background-color: #0f172a !important;
+  color: #f8fafc !important;
+  border: 1px solid rgba(148, 163, 184, .24) !important;
+  border-radius: 2px;
+}
+.main .form-control:focus,
+.login-form .form-control:focus { border-color: rgba(250, 204, 21, .6) !important; box-shadow: none !important; }
+
+/* 8) Respuesta visual clara cuando un bloque esta vacio */
+.turnos-vacio,
+.empty-sale,
+.empty-state-small {
+  display: block;
+  padding: 22px;
+  margin: 12px 0;
+  border: 1px dashed rgba(148, 163, 184, .3);
+  border-radius: 3px;
+  color: #94a3b8;
+  text-align: center;
+}
 
 }

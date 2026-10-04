@@ -1426,6 +1426,8 @@ function bindInventoryActions() {
       }
     };
   });
+}
+
 /* ============================================================
    SECCION TURNOS: rejilla tipo Excel con arrastrar y soltar
    - Filas = empleados activos de la empresa
@@ -1526,7 +1528,6 @@ async function loadTurnosSection(semanaBase) {
   await pintarRejillaTurnos(fechas, desde, hasta);
 }
 
-}
 
 /* FORMULARIO DE ALTA DE EMPRESA (solo desarrollador).
    Sustituye los antiguos window.prompt por un formulario dentro de la seccion. */

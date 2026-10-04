@@ -1063,3 +1063,59 @@ body {
   box-shadow: 0 30px 60px rgba(2, 8, 23, 0.7), 0 0 30px rgba(56, 189, 248, 0.18);
 }
 
+/* ============================================================
+   CONTENEDORES RECTANGULARES (pagina publica)
+   Cada seccion es una caja marcada: separa bloques y da orden.
+   ============================================================ */
+.hero-inner,
+.modules-inner,
+.skills-inner,
+.extra-showcase .extra-grid,
+.kaja-dash {
+  background: rgba(11, 18, 32, .72);
+  border: 1px solid rgba(148, 163, 184, .2);
+  border-radius: 4px;
+  box-shadow: 0 18px 44px rgba(0, 0, 0, .35);
+}
+
+/* Franja de titulo en cada seccion */
+.modules-inner > h2,
+.skills-inner > h2,
+.extra-showcase h2 {
+  border-left: 3px solid #facc15;
+  padding-left: 14px;
+  letter-spacing: .04em;
+}
+
+/* Tarjetas de modulos y habilidades: recuadros definidos */
+.module-card,
+.skill-card,
+.extra-card,
+.kaja-dash,
+.kaja-dash-side .kaja-dash-item {
+  border-radius: 3px;
+}
+
+/* Enlaces del menu con indicador lateral */
+.nav-links a {
+  border-bottom: 1px solid transparent;
+  transition: border-color .18s ease, color .18s ease;
+}
+.nav-links a:hover { border-bottom-color: #facc15; color: #facc15; }
+
+/* Botones: rectangulares y con contraste claro */
+.btn,
+.hero-actions a,
+.adminBtn,
+.hero-panel a {
+  border-radius: 2px;
+  transition: transform .18s ease, box-shadow .18s ease, background .18s ease;
+}
+.btn:hover,
+.hero-actions a:hover { transform: translateY(-2px); box-shadow: 0 10px 26px rgba(250, 204, 21, .16); }
+
+/* Secciones con separacion consistente */
+section { scroll-margin-top: 84px; }
+.modules, .skills, .extra-showcase { padding-top: 72px; padding-bottom: 72px; }
+
+
