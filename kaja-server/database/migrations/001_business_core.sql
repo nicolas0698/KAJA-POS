@@ -43,6 +43,7 @@ CREATE TABLE IF NOT EXISTS ventas (
     usuario_id INT NULL,
     numero_factura VARCHAR(40) NOT NULL,
     caja VARCHAR(80) NOT NULL DEFAULT 'Caja principal',
+    metodo_pago VARCHAR(20) NOT NULL DEFAULT 'EFECTIVO',
     subtotal DECIMAL(12,2) NOT NULL DEFAULT 0,
     iva DECIMAL(12,2) NOT NULL DEFAULT 0,
     total DECIMAL(12,2) NOT NULL DEFAULT 0,

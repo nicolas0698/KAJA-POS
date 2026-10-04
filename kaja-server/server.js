@@ -5,6 +5,7 @@ const bcrypt = require('bcryptjs');
 require('dotenv').config();
 
 const conexion = require('./config/conexion');
+const { ensureSchema, getSchemaStatus } = require('./database/schema-guard');
 const productoRoutes = require('./routes/producto.routes');
 const authRoutes = require('./routes/authRoutes');
 const empresaRoutes = require('./routes/empresa.routes');
@@ -132,9 +133,12 @@ app.get('/', (req, res) => {
     `);
 });
 
-/* VERIFICACION DE ESTADO DEL SERVIDOR PARA EL FRONTEND */
-app.get('/api/health', (req, res) => {
-    res.json({ ok: true, servicio: 'kaja-server', hora: new Date().toISOString() });
+/* VERIFICACION DE ESTADO DEL SERVIDOR PARA EL FRONTEND.
+   Incluye el estado del esquema (tablas/columnas criticas) para diagnosticar
+   si el inventario/productos pueden consultarse. */
+app.get('/api/health', async (req, res) => {
+    const esquema = await getSchemaStatus();
+    res.json({ ok: true, servicio: 'kaja-server', hora: new Date().toISOString(), esquema });
 });
 
 /* ESPACIO RESERVADO PARA CONEXION CON KAJA APP (MOVIL) */
@@ -155,12 +159,11 @@ app.post('/api/app/sync', (req, res) => {
     });
 });
 
+/* REEMPLAZADA POR database/schema-guard.js (compatible con MySQL 8).
+   Se deja la llamada para no romper referencias internas. */
 const ensureCategoriaSchema = async () => {
     try {
-        await conexion.query(`
-            ALTER TABLE categorias
-            ADD COLUMN IF NOT EXISTS icono VARCHAR(80) NULL DEFAULT NULL AFTER nombre
-        `);
+        await ensureSchema();
     } catch (error) {
         console.warn('No se pudo asegurar la estructura de categorías:', error.message || error);
     }
@@ -187,33 +190,12 @@ const ensureRoleSchema = async () => {
     }
 };
 
+/* REEMPLAZADA POR database/schema-guard.js (compatible con MySQL 8:
+   "ADD COLUMN IF NOT EXISTS" es sintaxis de MariaDB y MySQL lo rechaza).
+   Se deja la funcion para no romper referencias internas. */
 const ensureEmpresaRegistrationSchema = async () => {
     try {
-        await conexion.query(`ALTER TABLE empresas ADD COLUMN IF NOT EXISTS password_hash VARCHAR(255) NULL`);
-        await conexion.query(`ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS nombre VARCHAR(150) NULL`);
-        await conexion.query(`ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS email VARCHAR(254) NULL`);
-        await conexion.query(`ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS telefono VARCHAR(40) NULL`);
-        await conexion.query(`ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS rol_id INT NULL`);
-        await conexion.query(`ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS fecha_creacion DATETIME NULL DEFAULT CURRENT_TIMESTAMP`);
-        await conexion.query(`ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS updated_at DATETIME NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP`);
-
-        await conexion.query(`
-            INSERT IGNORE INTO roles (nombre, descripcion, activo)
-            VALUES ('ADMINISTRADOR', 'Acceso completo al sistema', 1),
-                   ('CAJERO', 'Operación de ventas y caja', 1),
-                   ('INVENTARIO', 'Gestión de productos y categorías', 1),
-                   ('DESARROLLADOR', 'Superusuario con acceso total al backend', 1),
-                   ('EDITOR', 'Editor con permisos administrativos amplios', 1),
-                   ('DEVELOPER', 'Alias de desarrollador y mantenimiento técnico', 1)
-        `);
-
-        await conexion.query(`
-            UPDATE usuarios u
-            LEFT JOIN roles r ON r.nombre = u.rol
-            SET u.rol_id = r.id,
-                u.nombre = COALESCE(NULLIF(u.nombre, ''), u.usuario)
-            WHERE u.rol_id IS NULL OR u.nombre IS NULL OR u.nombre = ''
-        `);
+        await ensureSchema();
     } catch (error) {
         console.warn('No se pudo asegurar la compatibilidad de registro de empresa:', error.message || error);
     }
@@ -260,7 +242,12 @@ const ensureDeveloperUser = async () => {
 const PORT = process.env.PORT || 3000;
 
 (async () => {
-    await ensureEmpresaRegistrationSchema();
+    try {
+        /* SANA EL ESQUEMA ANTES DE ACEPTAR PETICIONES (tablas/columnas que faltan). */
+        await ensureSchema();
+    } catch (error) {
+        console.warn('No se pudo verificar el esquema al arrancar:', error.message || error);
+    }
     await ensureDeveloperUser();
     app.listen(PORT, () => {
         console.log(`Servidor ejecutándose en http://localhost:${PORT}`);

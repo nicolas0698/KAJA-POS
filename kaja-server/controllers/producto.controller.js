@@ -5,14 +5,20 @@ const obtenerProductos = async (req, res) => {
         const result = await ProductoService.obtenerTodos(req.usuario.empresa_id, req.query);
         if (Array.isArray(result)) return res.status(200).json(result);
         return res.status(200).json({ data: result.rows, meta: { total: result.total, page: result.page, pageSize: result.pageSize } });
-    } catch (error) { return res.status(500).json({ mensaje: 'Error al consultar los productos' }); }
+    } catch (error) {
+        console.error('❌ Error al consultar los productos:', error.message || error);
+        return res.status(500).json({ mensaje: 'Error al consultar los productos' });
+    }
 };
 
 const obtenerProductoPorId = async (req, res) => {
     try {
         const result = await ProductoService.obtenerPorId(req.params.id, req.usuario.empresa_id);
         return result ? res.status(200).json(result) : res.status(404).json({ mensaje: 'Producto no encontrado' });
-    } catch (error) { return res.status(500).json({ mensaje: 'Error al consultar el producto' }); }
+    } catch (error) {
+        console.error('❌ Error al consultar el producto:', error.message || error);
+        return res.status(500).json({ mensaje: 'Error al consultar el producto' });
+    }
 };
 
 const crearProducto = async (req, res) => {
@@ -24,14 +30,21 @@ const crearProducto = async (req, res) => {
         }
         const resultado = await ProductoService.crear({ ...payload, codigo }, req.usuario.empresa_id);
         return res.status(201).json({ mensaje: 'Producto registrado correctamente', id: resultado.insertId, codigo: codigo || resultado.codigo || 'generado' });
-    } catch (error) { return res.status(500).json({ mensaje: 'Error al registrar el producto' }); }
+    } catch (error) {
+        console.error('❌ Error al registrar el producto:', error.message || error);
+        /* SI LA COLUMNA precio_compra NO EXISTE, EL MENSAJE EXACTO QUEDA EN LOS LOGS */
+        return res.status(500).json({ mensaje: 'Error al registrar el producto' });
+    }
 };
 
 const actualizarProducto = async (req, res) => {
     try {
         await ProductoService.actualizar(req.params.id, req.body || {}, req.usuario.empresa_id);
         return res.status(200).json({ mensaje: 'Producto actualizado correctamente' });
-    } catch (error) { return res.status(500).json({ mensaje: 'Error al actualizar el producto' }); }
+    } catch (error) {
+        console.error('❌ Error al actualizar el producto:', error.message || error);
+        return res.status(500).json({ mensaje: 'Error al actualizar el producto' });
+    }
 };
 
 const eliminarProducto = async (req, res) => {
@@ -40,7 +53,10 @@ const eliminarProducto = async (req, res) => {
         const forzar = String(req.query.forzar || req.body?.forzar || '') === '1' || req.body?.forzar === true;
         await ProductoService.eliminar(req.params.id, req.usuario.empresa_id, forzar);
         return res.status(200).json({ mensaje: forzar ? 'Producto eliminado definitivamente' : 'Producto eliminado correctamente' });
-    } catch (error) { return res.status(500).json({ mensaje: 'Error al eliminar el producto' }); }
+    } catch (error) {
+        console.error('❌ Error al eliminar el producto:', error.message || error);
+        return res.status(500).json({ mensaje: 'Error al eliminar el producto' });
+    }
 };
 
 module.exports = { obtenerProductos, obtenerProductoPorId, crearProducto, actualizarProducto, eliminarProducto };

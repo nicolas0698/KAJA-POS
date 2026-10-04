@@ -71,6 +71,14 @@ window.KajaApi = (() => {
     return result ? `?${result}` : '';
   };
 
+  /*KAJA-MARK:KAJA-SESION-AVISA-FALLO-v1*/
+  /* TRUE SOLO EN MODO INVITADO (SIN TOKEN). CON SESION, LOS DATOS VIENEN
+     DE MySQL: SI LA API FALLA HAY QUE AVISAR (LANZAR EL ERROR). */
+  const esModoInvitado = () => {
+    try { return !localStorage.getItem('token'); }
+    catch (error) { return false; }
+  };
+  const respaldoLocal = (key, fb) => safeLocalData(key, fb);
   async function download(path, filename, params = {}) {
     const blob = await request(`${path}${queryString(params)}`, { method: 'GET' });
     const url = URL.createObjectURL(blob);
@@ -109,7 +117,8 @@ window.KajaApi = (() => {
         const result = await json(`/categorias${queryString(params)}`);
         return result;
       } catch (error) {
-        const fallback = safeLocalData('kajaCategorias', ['General', 'Panadería', 'Bebidas', 'Carnes', 'Limpieza', 'Abarrotes']);
+        if (!esModoInvitado()) throw error;
+        const fallback = respaldoLocal('kajaCategorias', ['General', 'Panadería', 'Bebidas', 'Carnes', 'Limpieza', 'Abarrotes']);
         return fallback.map((categoria) => typeof categoria === 'string' ? { id: null, nombre: categoria, icono: '🏷️' } : categoria);
       }
     },
@@ -117,7 +126,8 @@ window.KajaApi = (() => {
       try {
         return await json('/categorias', 'POST', { nombre, icono });
       } catch (error) {
-        const categorias = safeLocalData('kajaCategorias', ['General']);
+        if (!esModoInvitado()) throw error;
+        const categorias = respaldoLocal('kajaCategorias', ['General']);
         const cleanName = String(nombre || '').trim();
         if (!cleanName) throw error;
         const next = [...new Set([...categorias, cleanName])];
@@ -132,15 +142,16 @@ window.KajaApi = (() => {
       try {
         return await json(`/productos${queryString(params)}`);
       } catch (error) {
-        const productos = safeLocalData('kajaProductos', []);
-        return productos;
+        if (!esModoInvitado()) throw error;
+        return respaldoLocal('kajaProductos', []);
       }
     },
     crearProducto: async (payload) => {
       try {
         return await json('/productos', 'POST', payload);
       } catch (error) {
-        const productos = safeLocalData('kajaProductos', []);
+        if (!esModoInvitado()) throw error;
+        const productos = respaldoLocal('kajaProductos', []);
         const nuevoProducto = { id: Date.now(), ...payload, activo: Number(payload.activo ?? 1), precio: Number(payload.precio || 0), stock: Number(payload.stock || 0) };
         localStorage.setItem('kajaProductos', JSON.stringify([...productos, nuevoProducto]));
         return { ok: true, id: nuevoProducto.id, producto: nuevoProducto };
@@ -150,7 +161,8 @@ window.KajaApi = (() => {
       try {
         return await json(`/productos/${id}`, 'PUT', payload);
       } catch (error) {
-        const productos = safeLocalData('kajaProductos', []);
+        if (!esModoInvitado()) throw error;
+        const productos = respaldoLocal('kajaProductos', []);
         const next = productos.map((producto) => String(producto.id) === String(id) ? { ...producto, ...payload, precio: Number(payload.precio || producto.precio || 0), stock: Number(payload.stock || producto.stock || 0) } : producto);
         localStorage.setItem('kajaProductos', JSON.stringify(next));
         return { ok: true, producto: next.find((producto) => String(producto.id) === String(id)) };
@@ -160,7 +172,8 @@ window.KajaApi = (() => {
       try {
         return await json(`/productos/${id}`, 'DELETE');
       } catch (error) {
-        const productos = safeLocalData('kajaProductos', []);
+        if (!esModoInvitado()) throw error;
+        const productos = respaldoLocal('kajaProductos', []);
         const next = productos.filter((producto) => String(producto.id) !== String(id));
         localStorage.setItem('kajaProductos', JSON.stringify(next));
         return { ok: true, eliminado: true };
@@ -170,7 +183,8 @@ window.KajaApi = (() => {
       try {
         return await json(`/productos/${id}?forzar=1`, 'DELETE');
       } catch (error) {
-        const productos = safeLocalData('kajaProductos', []);
+        if (!esModoInvitado()) throw error;
+        const productos = respaldoLocal('kajaProductos', []);
         const next = productos.filter((producto) => String(producto.id) !== String(id));
         localStorage.setItem('kajaProductos', JSON.stringify(next));
         return { ok: true, eliminado: true };

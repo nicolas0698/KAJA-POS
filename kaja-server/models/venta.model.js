@@ -25,20 +25,46 @@ const normalizarMetodo = (m) => {
     return METODOS_PAGO.includes(v) ? v : 'EFECTIVO';
 };
 async function asegurarColumnaMetodo(conn) {
-    try { await conn.query("ALTER TABLE ventas ADD COLUMN metodo_pago VARCHAR(20) NOT NULL DEFAULT 'EFECTIVO'"); } catch (e) { /* YA EXISTE */ }
+    try {
+        const [columns] = await conn.query("SHOW COLUMNS FROM ventas LIKE 'metodo_pago'");
+        if (!columns.length) {
+            await conn.query("ALTER TABLE ventas ADD COLUMN metodo_pago VARCHAR(20) NOT NULL DEFAULT 'EFECTIVO'");
+        }
+    } catch (error) {
+        try {
+            await conn.query("ALTER TABLE ventas ADD COLUMN IF NOT EXISTS metodo_pago VARCHAR(20) NOT NULL DEFAULT 'EFECTIVO'");
+        } catch (fallbackError) {
+            /* La columna ya existe o la tabla no está lista aún */
+        }
+    }
 }
 
 const getById = async (id, empresaId) => {
-    const [sales] = await conexion.query(
-        `SELECT v.id, v.empresa_id, v.usuario_id, v.numero_factura, v.caja,
-                v.subtotal, v.iva, v.total, v.estado, v.fecha_creacion, v.fecha_anulacion,
-                u.usuario AS usuario_nombre
-         FROM ventas v
-         LEFT JOIN usuarios u ON u.id = v.usuario_id
-         WHERE v.id = ? AND v.empresa_id = ?
-         LIMIT 1`,
-        [id, empresaId]
-    );
+    let sales = [];
+    try {
+        [sales] = await conexion.query(
+            `SELECT v.id, v.empresa_id, v.usuario_id, v.numero_factura, v.caja, v.metodo_pago,
+                    v.subtotal, v.iva, v.total, v.estado, v.fecha_creacion, v.fecha_anulacion,
+                    u.usuario AS usuario_nombre
+             FROM ventas v
+             LEFT JOIN usuarios u ON u.id = v.usuario_id
+             WHERE v.id = ? AND v.empresa_id = ?
+             LIMIT 1`,
+            [id, empresaId]
+        );
+    } catch (e) {
+        /* BD ANTIGUA SIN metodo_pago: SE RESPONDE IGUAL PARA NO ROMPER LA IMPRESION DE FACTURAS */
+        [sales] = await conexion.query(
+            `SELECT v.id, v.empresa_id, v.usuario_id, v.numero_factura, v.caja, 'EFECTIVO' AS metodo_pago,
+                    v.subtotal, v.iva, v.total, v.estado, v.fecha_creacion, v.fecha_anulacion,
+                    u.usuario AS usuario_nombre
+             FROM ventas v
+             LEFT JOIN usuarios u ON u.id = v.usuario_id
+             WHERE v.id = ? AND v.empresa_id = ?
+             LIMIT 1`,
+            [id, empresaId]
+        );
+    }
     if (!sales[0]) return null;
     const [details] = await conexion.query(
         `SELECT id, producto_id, codigo, nombre_producto, cantidad, precio_unitario, subtotal

@@ -48,6 +48,16 @@ function getActiveCompanyLabel() {
 const DEFAULT_CATEGORIES = ['Panadería', 'Bebidas', 'Carnes', 'Limpieza', 'Abarrotes', 'General'];
 const GUEST_PRODUCTS = [];
 
+/* NOMBRE DEL USUARIO EN SESION (CAJERO QUE ATIENDE LA VENTA) */
+function getActiveUserLabel() {
+  try {
+    const ses = JSON.parse(localStorage.getItem('kajaSessionUser') || '{}');
+    return String(ses.nombre || ses.username || ses.usuario || state.user || '').trim() || 'Usuario KAJA';
+  } catch (error) {
+    return 'Usuario KAJA';
+  }
+}
+
 function limpiarInventarioDemo() {
   const demoKeys = ['kajaProductosGuest', 'kajaProductos'];
   demoKeys.forEach((key) => {
@@ -1660,12 +1670,41 @@ function loadSection(section) {
   }
 
   if (section === 'ventas') {
-    const productos = getInventoryProducts();
-    if (localStorage.getItem('token')) {
-      fetchProductosApi().then((frescos) => {
-        const listaF = Array.isArray(frescos) ? frescos : (frescos && frescos.data ? frescos.data : null);
-        if (listaF && listaF.length) localStorage.setItem('kajaProductos', JSON.stringify(listaF));
-      }).catch(() => {});
+    /* LOS PRODUCTOS SIEMPRE VIENEN DE MySQL: SE RECARGAN AL ENTRAR A VENTAS
+       PARA QUE CELULAR Y PC VENDAN SOBRE EL MISMO INVENTARIO. */
+    let productos = getInventoryProducts();
+    const refrescarProductosVentas = async () => {
+      try {
+        const frescos = await fetchProductosApi();
+        const lista = Array.isArray(frescos) ? frescos : (frescos && frescos.data ? frescos.data : []);
+        if (lista.length) {
+          productos = lista;
+          localStorage.setItem('kajaProductos', JSON.stringify(lista));
+          repintarListaProductosVentas();
+          return true;
+        }
+      } catch (error) {
+        toastKaja(error.message || 'No se pudo sincronizar el inventario con el servidor', 'err');
+      }
+      return false;
+    };
+    const repintarListaProductosVentas = () => {
+      const picker = document.getElementById('productPicker');
+      if (!picker) return;
+      const lista = (productos || []).slice(0, 8);
+      picker.innerHTML = lista.length ? lista.map((producto) => `
+              <div class="sale-product-item" data-product-id="${producto.id}">
+                <div>
+                  <strong>${producto.nombre}</strong>
+                  <small>${producto.codigo || 'Sin código'} · Stock ${Number(producto.stock || 0)}</small>
+                </div>
+                <span>${formatMoney(producto.precio || 0)}</span>
+              </div>
+            `).join('') : '<div class="empty-sale">No hay productos en el inventario. Recarga o agrega productos.</div>';
+    };
+    /* SE RECARGA EL INVENTARIO DESDE EL SERVIDOR AL ABRIR LA CAJA (SOLO CON SESION REAL) */
+    if (localStorage.getItem('token') && !isGuestSession()) {
+      refrescarProductosVentas();
     }
     const cartKey = 'kajaVentaActual';
 
@@ -1713,19 +1752,20 @@ function loadSection(section) {
 
     function addProductToCart(producto) {
       const cart = JSON.parse(sessionStorage.getItem(cartKey) || '[]');
+      const productoId = Number(producto.id);
       const stockDisp = Number(producto.stock ?? 999999);
-      const existing = cart.find((item) => item.id === producto.id);
+      const existing = cart.find((item) => Number(item.id) === productoId);
       const enCarrito = existing ? Number(existing.cantidad || 0) : 0;
       if (enCarrito + 1 > stockDisp) { toastKaja('STOCK INSUFICIENTE: ' + producto.nombre + ' (disp ' + stockDisp + ')', 'err'); return; }
       if (existing) { existing.cantidad += 1; }
-      else { cart.push({ id: producto.id, nombre: producto.nombre, precio: Number(producto.precio || 0), cantidad: 1, codigo: producto.codigo || '' }); }
+      else { cart.push({ id: productoId, nombre: producto.nombre, precio: Number(producto.precio || 0), cantidad: 1, codigo: producto.codigo || '' }); }
       sessionStorage.setItem(cartKey, JSON.stringify(cart));
       renderSalesCart();
     }
 
     function handleCartChange(id, direction) {
       const cart = JSON.parse(sessionStorage.getItem(cartKey) || '[]');
-      const item = cart.find((entry) => entry.id === Number(id));
+      const item = cart.find((entry) => Number(entry.id) === Number(id));
       if (!item) return;
       if (direction === 'increase') item.cantidad += 1;
       if (direction === 'decrease') item.cantidad -= 1;
@@ -1784,7 +1824,28 @@ function loadSection(section) {
       for (let i = 0; i < base.length; i++) { h = (h * 31 + base.charCodeAt(i)) >>> 0; }
       return (h.toString(16) + base.length.toString(16)).toUpperCase().padStart(16, '0').slice(0, 32);
     }
-    function generarFacturaHtml(factura) {
+    /* PALETA DOBLE: TEMA OSCURO EN PANTALLA Y PAPEL BLANCO PARA IMPRESION / PDF */
+    function paletaFactura(modo) {
+      if (modo === 'impresion') {
+        return {
+          texto: '#0f172a', suave: '#334155', tenue: '#64748b',
+          acento: '#0369a1', resaltado: '#b45309',
+          borde: '#cbd5e1', bordeSuave: '#e2e8f0',
+          okBg: '#dcfce7', okTexto: '#166534', noBg: '#fee2e2', noTexto: '#991b1b',
+          logo: 'none'
+        };
+      }
+      return {
+        texto: '#f8fafc', suave: '#cbd5e1', tenue: '#94a3b8',
+        acento: '#7dd3fc', resaltado: '#facc15',
+        borde: 'rgba(148,163,184,0.25)', bordeSuave: 'rgba(148,163,184,0.1)',
+        okBg: 'rgba(34,197,94,.2)', okTexto: '#86efac', noBg: 'rgba(239,68,68,.2)', noTexto: '#fca5a5',
+        logo: 'brightness(0) invert(1)'
+      };
+    }
+
+    function generarFacturaHtml(factura, modo = 'pantalla') {
+      const c = paletaFactura(modo);
       const emp = getEmpresaFiscal();
       const invoiceNumber = factura.numero || factura.numero_factura || 'FAC-000';
       const invoiceDate = factura.fecha || factura.fecha_creacion || new Date().toISOString();
@@ -1794,6 +1855,7 @@ function loadSection(section) {
       const total = Number(factura.total || 0);
       const cufe = factura.cufe || generarCufe(invoiceNumber, total, emp.nit);
       const estado = factura.estado || 'EMITIDA';
+      const cajero = factura.usuario_nombre || factura.usuario || getActiveUserLabel();
 
       return `
         <div class="ticket-box" style="position:relative;">
@@ -1801,31 +1863,35 @@ function loadSection(section) {
           <div class="invoice-head">
             <div class="invoice-brand">
               <div class="ticket-mark" aria-label="KAJA" style="background: transparent; border: none; padding: 0;">
-                <img src="../KAJA-FRONTED/assets/logo-kaja.png" alt="Logo KAJA" style="width: 48px; height: 48px; object-fit: contain; filter: brightness(0) invert(1);" />
+                <img src="../KAJA-FRONTED/assets/logo-kaja.png" alt="Logo KAJA" style="width: 48px; height: 48px; object-fit: contain; filter: ${c.logo};" />
               </div>
               <div>
-                <h4 style="margin:0;color:#f8fafc;font-size:1.15rem;">${emp.nombre}</h4>
-                <small style="color:#94a3b8;display:block;">NIT: ${emp.nit} · ${emp.regimen}</small>
-                <small style="color:#94a3b8;display:block;">${emp.direccion}${emp.telefono ? ' · Tel ' + emp.telefono : ''}</small>
+                <h4 style="margin:0;color:${c.texto};font-size:1.15rem;">${emp.nombre}</h4>
+                <small style="color:${c.tenue};display:block;">NIT: ${emp.nit} · ${emp.regimen}</small>
+                <small style="color:${c.tenue};display:block;">${emp.direccion}${emp.telefono ? ' · Tel ' + emp.telefono : ''}</small>
               </div>
             </div>
             <div class="invoice-number-wrap" style="text-align:right;">
-              <span class="invoice-tag" style="color:#facc15;font-weight:700;">FACTURA ELECTRÓNICA</span>
-              <strong style="color:#38bdf8;font-size:1.25rem;display:block;">${invoiceNumber}</strong>
-              <span class="badge" style="background:${estado === 'EMITIDA' ? 'rgba(34,197,94,.2)' : 'rgba(239,68,68,.2)'};color:${estado === 'EMITIDA' ? '#86efac' : '#fca5a5'};font-size:0.7rem;">${estado}</span>
+              <span class="invoice-tag" style="color:${c.resaltado};font-weight:700;">FACTURA ELECTRÓNICA</span>
+              <strong style="color:${c.acento};font-size:1.25rem;display:block;">${invoiceNumber}</strong>
+              <span class="badge" style="background:${estado === 'EMITIDA' ? c.okBg : c.noBg};color:${estado === 'EMITIDA' ? c.okTexto : c.noTexto};font-size:0.7rem;">${estado}</span>
             </div>
           </div>
-          <div class="ticket-meta" style="display:flex;justify-content:space-between;margin-top:10px;font-size:0.75rem;color:#cbd5e1;">
+          <div class="ticket-meta" style="display:flex;justify-content:space-between;margin-top:10px;font-size:0.75rem;color:${c.suave};">
             <span><b>Fecha:</b> ${new Date(invoiceDate).toLocaleString('es-CO')}</span>
-            <span><b>Medio de pago:</b> <span class="badge bg-secondary text-white">${factura.metodo_pago || factura.metodo || 'EFECTIVO'}</span></span>
+            <span><b>Medio de pago:</b> ${factura.metodo_pago || factura.metodo || 'EFECTIVO'}</span>
           </div>
-          <div class="ticket-meta" style="display:flex;justify-content:space-between;margin-top:4px;font-size:0.75rem;color:#cbd5e1;">
+          <div class="ticket-meta" style="display:flex;justify-content:space-between;margin-top:4px;font-size:0.75rem;color:${c.suave};">
             <span><b>Adquiriente:</b> Consumidor final</span>
             <span><b>Caja:</b> ${factura.caja || 'Caja principal'}</span>
           </div>
+          <div class="ticket-meta" style="display:flex;justify-content:space-between;margin-top:4px;font-size:0.75rem;color:${c.suave};">
+            <span><b>Atendido por:</b> ${cajero}</span>
+            <span><b>Tipo de venta:</b> Contado</span>
+          </div>
           <table class="invoice-table" style="width:100%;margin-top:12px;border-collapse:collapse;">
             <thead>
-              <tr style="border-bottom:1px solid rgba(148,163,184,0.2);color:#7dd3fc;font-size:0.75rem;text-transform:uppercase;">
+              <tr style="border-bottom:1px solid ${c.borde};color:${c.acento};font-size:0.75rem;text-transform:uppercase;">
                 <th style="padding:8px 4px;text-align:left;">Descripción</th>
                 <th style="padding:8px 4px;text-align:center;">Cant.</th>
                 <th style="padding:8px 4px;text-align:right;">Vlr Unit.</th>
@@ -1837,25 +1903,25 @@ function loadSection(section) {
                 const pu = Number(item.precio ?? item.precio_unitario) || 0;
                 const cant = Number(item.cantidad || 1);
                 return `
-                <tr style="border-bottom:1px solid rgba(148,163,184,0.08);color:#f8fafc;font-size:0.82rem;">
+                <tr style="border-bottom:1px solid ${c.bordeSuave};color:${c.texto};font-size:0.82rem;">
                   <td style="padding:8px 4px;">${item.nombre || item.nombre_producto || 'Producto'}</td>
                   <td style="padding:8px 4px;text-align:center;">${cant}</td>
                   <td style="padding:8px 4px;text-align:right;">${formatMoney(pu)}</td>
-                  <td style="padding:8px 4px;text-align:right;color:#7dd3fc;font-weight:600;">${formatMoney(pu * cant)}</td>
+                  <td style="padding:8px 4px;text-align:right;color:${c.acento};font-weight:600;">${formatMoney(pu * cant)}</td>
                 </tr>`;
-              }).join('') : '<tr><td colspan="4" style="text-align:center;padding:12px;color:#94a3b8;">Sin detalles de productos</td></tr>'}
+              }).join('') : `<tr><td colspan="4" style="text-align:center;padding:12px;color:${c.tenue};">Sin detalles de productos</td></tr>`}
             </tbody>
           </table>
-          <div class="ticket-summary" style="margin-top:12px;border-top:1px dashed rgba(148,163,184,0.3);padding-top:10px;">
-            <div style="display:flex;justify-content:space-between;color:#cbd5e1;font-size:0.85rem;margin-bottom:4px;"><span>Subtotal base gravable</span><strong>${formatMoney(subtotal)}</strong></div>
-            <div style="display:flex;justify-content:space-between;color:#cbd5e1;font-size:0.85rem;margin-bottom:4px;"><span>IVA discriminado (19%)</span><strong>${formatMoney(iva)}</strong></div>
-            <div class="total" style="display:flex;justify-content:space-between;color:#facc15;font-size:1.15rem;font-weight:800;border-top:1px solid rgba(148,163,184,0.2);padding-top:6px;margin-top:6px;"><span>TOTAL A PAGAR</span><strong>${formatMoney(total)}</strong></div>
+          <div class="ticket-summary" style="margin-top:12px;border-top:1px dashed ${c.borde};padding-top:10px;">
+            <div style="display:flex;justify-content:space-between;color:${c.suave};font-size:0.85rem;margin-bottom:4px;"><span>Subtotal base gravable</span><strong>${formatMoney(subtotal)}</strong></div>
+            <div style="display:flex;justify-content:space-between;color:${c.suave};font-size:0.85rem;margin-bottom:4px;"><span>IVA discriminado (19%)</span><strong>${formatMoney(iva)}</strong></div>
+            <div class="total" style="display:flex;justify-content:space-between;color:${c.resaltado};font-size:1.15rem;font-weight:800;border-top:1px solid ${c.borde};padding-top:6px;margin-top:6px;"><span>TOTAL A PAGAR</span><strong>${formatMoney(total)}</strong></div>
           </div>
-          <div class="ticket-legal" style="margin-top:12px;border-top:1px dashed rgba(148,163,184,0.25);padding-top:8px;font-size:0.68rem;color:#94a3b8;">
+          <div class="ticket-legal" style="margin-top:12px;border-top:1px dashed ${c.borde};padding-top:8px;font-size:0.68rem;color:${c.tenue};">
             <small style="display:block;">${emp.resolucion}</small>
             <small style="display:block;">Autorización DIAN · Prefijo ${emp.prefijo} · Régimen: ${emp.regimen}</small>
             <small style="display:block;word-break:break-all;">CUFE: ${cufe}</small>
-            <small style="display:block;color:#facc15;margin-top:4px;">Documento oficial de venta KAJA · Generado electrónicamente</small>
+            <small style="display:block;color:${c.resaltado};margin-top:4px;">Documento oficial de venta KAJA · Generado electrónicamente</small>
           </div>
         </div>
       `;
@@ -1910,7 +1976,7 @@ function loadSection(section) {
 
       // Imprimir desde el modal
       document.getElementById('modalPrintPdfBtn')?.addEventListener('click', () => {
-        imprimirFacturaHtml(generarFacturaHtml(factura));
+        imprimirFacturaHtml(generarFacturaHtml(factura, 'impresion'), factura.numero_factura || factura.numero);
       });
 
       // Exportar solo esta factura a Excel
@@ -1931,10 +1997,11 @@ function loadSection(section) {
       openInvoiceModal(factura);
     }
 
-    function imprimirFacturaHtml(bodyContent) {
+    function imprimirFacturaHtml(bodyContent, numeroFactura) {
+      const numero = String(numeroFactura || 'Factura-KAJA').replace(/[^A-Za-z0-9._-]+/g, '-');
       const popup = window.open('', '_blank', 'width=900,height=1200');
       if (!popup) {
-        alert('El navegador bloqueó la ventana de impresión. Habilita las ventanas emergentes.');
+        toastKaja('El navegador bloqueó la ventana de impresión. Habilita las ventanas emergentes.', 'err');
         return;
       }
       const printHtml = `
@@ -1942,9 +2009,11 @@ function loadSection(section) {
         <html lang="es">
           <head>
             <meta charset="UTF-8" />
-            <title>Factura KAJA</title>
+            <title>Factura KAJA ${numero}</title>
             <style>
-              body { font-family: Arial, sans-serif; background: #fff; color: #0f172a; padding: 24px; }
+              @page { size: A4; margin: 12mm; }
+              * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+              body { font-family: Arial, sans-serif; background: #fff; color: #0f172a; padding: 24px; margin: 0; }
               .ticket-box { max-width: 650px; margin: 0 auto; border: 1px solid #dfe7ee; border-radius: 14px; padding: 22px; }
               .invoice-head { display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:12px; }
               .invoice-brand { display:flex; gap:12px; align-items:flex-start; }
@@ -1955,7 +2024,8 @@ function loadSection(section) {
               .ticket-summary div { display:flex; justify-content:space-between; padding:5px 0; color:#475569; font-size:13px; }
               .ticket-summary .total { font-size:16px; font-weight:700; color:#0f172a; border-top:1px solid #cbd5e1; padding-top:8px; }
               .ticket-legal { margin-top:16px; font-size:10px; color:#64748b; line-height:1.4; border-top:1px dashed #cbd5e1; padding-top:8px; }
-              @media print { body { margin: 0; padding: 10px; } .ticket-box { border: none; } }
+              .badge { display:inline-block; padding:2px 8px; border-radius:999px; font-size:10px; font-weight:700; border:1px solid #cbd5e1; }
+              @media print { body { margin: 0; padding: 10px; } .ticket-box { border: none; } .no-print { display: none !important; } }
             </style>
           </head>
           <body>${bodyContent}</body>
@@ -1965,7 +2035,9 @@ function loadSection(section) {
       popup.document.write(printHtml);
       popup.document.close();
       popup.focus();
-      setTimeout(() => popup.print(), 350);
+      const lanzarImpresion = () => { try { popup.focus(); popup.print(); } catch (e) { toastKaja('No se pudo abrir el diálogo de impresión', 'err'); } };
+      if (popup.document.readyState === 'complete') setTimeout(lanzarImpresion, 350);
+      else popup.onload = () => setTimeout(lanzarImpresion, 350);
     }
 
     // EXPORTADOR EN EXCEL RESILIENTE Y COMPLETO
@@ -2124,21 +2196,41 @@ function loadSection(section) {
     document.getElementById('exportSalesBtn')?.addEventListener('click', triggerSalesExport);
     document.getElementById('facExportarExcel')?.addEventListener('click', triggerSalesExport);
 
-    document.getElementById('exportInvoicePdfBtn')?.addEventListener('click', () => {
+    /* PDF / IMPRESION: TOMA LA FACTURA QUE SE VE EN PANTALLA Y LA MANDA A IMPRIMIR O GUARDAR COMO PDF. */
+    const obtenerFacturaActual = () => {
       const preview = document.getElementById('invoicePreview');
-      if (!preview || !preview.innerHTML.trim() || preview.innerHTML.includes('aparecerá aquí')) {
+      if (!preview) return null;
+      const html = (preview.innerHTML || '').trim();
+      if (!html || html.includes('aparecerá aquí')) return null;
+      return html;
+    };
+
+    document.getElementById('exportInvoicePdfBtn')?.addEventListener('click', () => {
+      const ultima = getLastInvoice();
+      if (ultima) {
+        imprimirFacturaHtml(generarFacturaHtml(ultima, 'impresion'), ultima.numero_factura || ultima.numero);
+        return;
+      }
+      const actual = obtenerFacturaActual();
+      if (!actual) {
         toastKaja('Primero selecciona o genera una factura para imprimir/exportar en PDF', 'warn');
         return;
       }
-      imprimirFacturaHtml(preview.innerHTML);
+      imprimirFacturaHtml(actual);
     });
 
-    document.getElementById('addSaleProduct').addEventListener('click', () => {
+    document.getElementById('addSaleProduct').addEventListener('click', async () => {
       const input = document.getElementById('barcodeInput');
       const search = (input.value || '').trim().toLowerCase();
-      const found = productos.find((producto) => (producto.codigo || '').toLowerCase() === search || (producto.nombre || '').toLowerCase().includes(search));
+      if (!search) { toastKaja('Escribe un código o nombre para buscar', 'warn'); return; }
+      let found = productos.find((producto) => (producto.codigo || '').toLowerCase() === search || (producto.nombre || '').toLowerCase().includes(search));
       if (!found) {
-        alert('Producto no encontrado');
+        /* SI LA LISTA LOCAL ESTA DESACTUALIZADA, INTENTA UNA SINCRONIZACION RAPIDA ANTES DE RENDIRSE. */
+        await refrescarProductosVentas();
+        found = productos.find((producto) => (producto.codigo || '').toLowerCase() === search || (producto.nombre || '').toLowerCase().includes(search));
+      }
+      if (!found) {
+        toastKaja('Producto no encontrado: ' + (input.value || '').trim(), 'err');
         return;
       }
       addProductToCart(found);
@@ -2150,7 +2242,8 @@ function loadSection(section) {
       if (!item) return;
       const productId = Number(item.dataset.productId || 0);
       const producto = productos.find((entry) => Number(entry.id) === productId);
-      if (producto) addProductToCart(producto);
+      if (!producto) { toastKaja('Ese producto ya no está en el inventario actual', 'warn'); return; }
+      addProductToCart(producto);
     });
 
     document.getElementById('clearSaleBtn').addEventListener('click', () => {
@@ -2179,7 +2272,7 @@ function loadSection(section) {
           await KajaApi.anularVenta(invoiceId);
           renderReports();
         }
-      } catch (error) { alert(error.message); }
+      } catch (error) { toastKaja(error.message || 'No se pudo cargar el reporte diario', 'err'); }
     });
 
     document.getElementById('generateInvoiceBtn').addEventListener('click', async () => {
@@ -2199,7 +2292,13 @@ function loadSection(section) {
         renderFacturasTabla();
         mostrarVentaEnPantalla(factura);
         toastKaja('VENTA ' + factura.numero_factura + ' REGISTRADA CON ÉXITO', 'ok');
-        localStorage.setItem('kajaProductos', JSON.stringify(await fetchProductosApi()));
+        /* EL INVENTARIO SE RECARGA APARTE: SI FALLA, LA VENTA YA QUEDO GUARDADA Y NO SE AVISA UN ERROR FALSO. */
+        try {
+          const frescos = await fetchProductosApi();
+          if (Array.isArray(frescos) && frescos.length) localStorage.setItem('kajaProductos', JSON.stringify(frescos));
+        } catch (errorSync) {
+          console.warn('La venta se guardó, pero no se pudo refrescar el inventario local:', errorSync);
+        }
       } catch (error) { toastKaja(error.message || 'NO SE PUDO REGISTRAR LA VENTA', 'err'); }
     });
 
@@ -2229,7 +2328,7 @@ function loadSection(section) {
           .then((fac) => mostrarVentaEnPantalla(fac))
           .catch((e) => toastKaja('No se pudo cargar la venta: ' + e.message, 'err'));
       }
-      if (anular) { if (!window.confirm('¿Anular factura?')) return; KajaApi.anularVenta(anular.dataset.facAnular).then(() => { renderFacturasTabla(); renderReports(); }).catch((e) => alert(e.message)); }
+      if (anular) { if (!window.confirm('¿Anular factura?')) return; KajaApi.anularVenta(anular.dataset.facAnular).then(() => { renderFacturasTabla(); renderReports(); toastKaja('Factura anulada y stock devuelto', 'ok'); }).catch((e) => toastKaja('No se pudo anular: ' + e.message, 'err')); }
     });
     renderSalesCart();
     renderReports();

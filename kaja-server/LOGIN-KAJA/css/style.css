@@ -3220,3 +3220,15 @@ table tbody tr:hover {
   }
 }
 
+
+/* Scroll propio de la factura en pantalla: evita que una venta larga estire la seccion */
+.ticket-preview {
+  max-height: 560px;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.ticket-preview .ticket-box {
+  margin: 0;
+}
+
