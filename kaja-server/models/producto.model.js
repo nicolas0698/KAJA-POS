@@ -88,50 +88,51 @@ const Producto = {
     },
 
     /* ELIMINADO DEFINITIVO DE PRODUCTO POR ID Y EMPRESA.
-       Se elimina fisicamente del catalogo para cumplir la regla del sistema.
-       El historial de ventas se conserva: se desasocian los detalles (SET NULL cuando
-       la columna lo permite) y los movimientos de inventario del producto se borran,
-       porque su producto_id es NOT NULL y bloqueaba el DELETE con error de FK. */
+       Se elimina fisicamente del catalogo. Antes de borrarlo se desasocian TODAS las tablas
+       que lo referencian (descubiertas con information_schema), de modo que:
+       - si la columna admite NULL, se desasocia y el historial se conserva;
+       - si es NOT NULL, se vuelve nullable en el momento y luego se desasocia;
+       - solo si eso no es posible, se borra la fila dependiente.
+       Asi el DELETE nunca falla por FK (ER_ROW_IS_REFERENCED_2). */
     async eliminar(id, empresa_id, forzar = true) {
         const connection = await conexion.getConnection();
         try {
             await connection.beginTransaction();
 
-            /* 1) DETALLES DE VENTA: se desasocian (NULL) si la columna lo admite. */
-            const [detalleCols] = await connection.query(
-                `SELECT is_nullable FROM information_schema.columns
-                 WHERE table_schema = DATABASE() AND table_name = 'venta_detalles' AND column_name = 'producto_id' LIMIT 1`
+            /* 1) TODAS LAS CLAVES FORANEAS QUE APUNTAN A productos_producto.id */
+            const [referencias] = await connection.query(
+                `SELECT k.TABLE_NAME, k.COLUMN_NAME, c.IS_NULLABLE, c.COLUMN_TYPE
+                 FROM information_schema.KEY_COLUMN_USAGE k
+                 JOIN information_schema.COLUMNS c
+                   ON c.TABLE_SCHEMA = k.TABLE_SCHEMA AND c.TABLE_NAME = k.TABLE_NAME AND c.COLUMN_NAME = k.COLUMN_NAME
+                 WHERE k.TABLE_SCHEMA = DATABASE()
+                   AND k.REFERENCED_TABLE_NAME = 'productos_producto'
+                   AND k.REFERENCED_COLUMN_NAME = 'id'`
             );
-            if (detalleCols.length && String(detalleCols[0].is_nullable).toUpperCase() === 'YES') {
-                await connection.query('UPDATE venta_detalles SET producto_id = NULL WHERE producto_id = ?', [id]);
-            }
 
-            /* 2) MOVIMIENTOS DE INVENTARIO: producto_id es NOT NULL, por eso se BORRAN
-                  los movimientos del producto en vez de dejarlos huerfanos. */
-            const [movCols] = await connection.query(
-                `SELECT is_nullable FROM information_schema.columns
-                 WHERE table_schema = DATABASE() AND table_name = 'movimientos_inventario' AND column_name = 'producto_id' LIMIT 1`
-            );
-            if (movCols.length && String(movCols[0].is_nullable).toUpperCase() === 'YES') {
-                await connection.query('UPDATE movimientos_inventario SET producto_id = NULL WHERE producto_id = ?', [id]);
-            } else {
-                await connection.query('DELETE FROM movimientos_inventario WHERE producto_id = ?', [id]);
-            }
+            for (const ref of referencias) {
+                const tabla = ref.TABLE_NAME;
+                const columna = ref.COLUMN_NAME;
+                const sqlTabla = `\`${tabla}\``;
+                const sqlColumna = `\`${columna}\``;
 
-            /* 3) AUDITORIA: si existe la columna producto_id, se desasocia igual. */
-            const [audCols] = await connection.query(
-                `SELECT is_nullable FROM information_schema.columns
-                 WHERE table_schema = DATABASE() AND table_name = 'auditoria' AND column_name = 'producto_id' LIMIT 1`
-            );
-            if (audCols.length) {
-                if (String(audCols[0].is_nullable).toUpperCase() === 'YES') {
-                    await connection.query('UPDATE auditoria SET producto_id = NULL WHERE producto_id = ?', [id]);
-                } else {
-                    await connection.query('DELETE FROM auditoria WHERE producto_id = ?', [id]);
+                /* Si la columna es NOT NULL se vuelve nullable (asi se conserva el historial). */
+                if (String(ref.IS_NULLABLE).toUpperCase() !== 'YES') {
+                    try {
+                        await connection.query(`ALTER TABLE ${sqlTabla} MODIFY COLUMN ${sqlColumna} ${ref.COLUMN_TYPE} NULL`);
+                    } catch (alterError) {
+                        /* Si no se puede alterar, se continuara con el borrado de la fila dependiente. */
+                    }
+                }
+
+                try {
+                    await connection.query(`UPDATE ${sqlTabla} SET ${sqlColumna} = NULL WHERE ${sqlColumna} = ?`, [id]);
+                } catch (nullError) {
+                    await connection.query(`DELETE FROM ${sqlTabla} WHERE ${sqlColumna} = ?`, [id]);
                 }
             }
 
-            /* 4) BORRADO DEL PRODUCTO */
+            /* 2) BORRADO DEL PRODUCTO */
             let resultado;
             if (empresa_id == null || empresa_id === undefined || Number(empresa_id) === 0) {
                 [resultado] = await connection.query('DELETE FROM productos_producto WHERE id = ?', [id]);

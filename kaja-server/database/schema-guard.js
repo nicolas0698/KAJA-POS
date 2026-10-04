@@ -201,6 +201,14 @@ const COLUMNS = [
     ['ventas', 'fecha_anulacion', 'DATETIME NULL']
 ];
 
+/* COLUMNAS QUE DEBEN SER NULLABLES.
+   En bases viejas venta_detalles.producto_id quedo NOT NULL y eso impedia borrar un producto
+   que ya tenia ventas (error FK ER_ROW_IS_REFERENCED_2). Al volverla NULL el detalle de la
+   venta se conserva (codigo, nombre, cantidad y precio) y solo se desasocia del producto. */
+const NULLABLES = [
+    ['venta_detalles', 'producto_id']
+];
+
 const ROLES = [
     ['ADMINISTRADOR', 'Acceso completo al sistema'],
     ['CAJERO', 'Operación de ventas y caja'],
@@ -230,7 +238,7 @@ const columnExists = async (db, table, column) => {
 
 /* SANA LA ESTRUCTURA. Devuelve el resumen de lo reparado. */
 const ensureSchema = async (db = conexionPool) => {
-    const resumen = { tablasCreadas: [], columnasAgregadas: [], rolesCreados: 0, categoriasCreadas: 0 };
+    const resumen = { tablasCreadas: [], columnasAgregadas: [], columnasAjustadas: [], rolesCreados: 0, categoriasCreadas: 0 };
 
     /* SI LA BASE NO RESPONDE RAPIDO, NO SE INTENTA SANEAR (EVITA COLGAR EL ARRANQUE). */
     if (!(await baseDisponible(db))) return resumen;
@@ -253,6 +261,23 @@ const ensureSchema = async (db = conexionPool) => {
             resumen.columnasAgregadas.push(`${table}.${column}`);
         } catch (error) {
             console.warn(`⚠️ No se pudo agregar ${table}.${column}:`, error.message || error);
+        }
+    }
+
+    /* COLUMNAS QUE DEBEN SER NULLABLES (idempotente: solo altera si hoy son NOT NULL) */
+    for (const [table, column] of NULLABLES) {
+        try {
+            if (!(await tableExists(db, table))) continue;
+            const [cols] = await db.query(
+                `SELECT is_nullable, column_type FROM information_schema.COLUMNS
+                 WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = ? LIMIT 1`,
+                [table, column]
+            );
+            if (!cols.length || String(cols[0].is_nullable).toUpperCase() === 'YES') continue;
+            await db.query(`ALTER TABLE \`${table}\` MODIFY COLUMN \`${column}\` ${cols[0].column_type} NULL`);
+            resumen.columnasAjustadas.push(`${table}.${column} -> NULL`);
+        } catch (error) {
+            console.warn(`⚠️ No se pudo hacer nullable ${table}.${column}:`, error.message || error);
         }
     }
 
