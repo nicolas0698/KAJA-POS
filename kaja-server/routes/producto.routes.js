@@ -4,7 +4,9 @@ const {
     obtenerProductoPorId,
     crearProducto,
     actualizarProducto,
-    eliminarProducto
+    eliminarProducto,
+    importarInventario,
+    descargarPlantilla
 } = require('../controllers/producto.controller');
 const authMiddleware = require('../middlewares/authMiddleware');
 const requirePermission = require('../middlewares/permisoMiddleware');
@@ -12,6 +14,11 @@ const requirePermission = require('../middlewares/permisoMiddleware');
 const router = express.Router();
 
 router.use(authMiddleware);
+
+/* IMPORTACION Y PLANTILLA van ANTES de "/:id" para que Express no los
+   interprete como un id de producto. */
+router.get('/plantilla', requirePermission('PRODUCTO_VER'), descargarPlantilla);
+router.post('/importar', requirePermission('PRODUCTO_CREAR'), importarInventario);
 
 router.get('/', requirePermission('PRODUCTO_VER'), obtenerProductos);
 router.get('/:id', requirePermission('PRODUCTO_VER'), obtenerProductoPorId);

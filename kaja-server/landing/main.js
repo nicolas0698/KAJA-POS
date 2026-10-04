@@ -261,25 +261,21 @@ function bindLandingEvents() {
     });
   }
 
+  /* BOTON "ACCEDER AL SISTEMA": siempre apunta al panel interno (/panel/),
+     con rutas alternativas por si se abre el archivo directamente desde el disco. */
   if (adminBtn) {
     adminBtn.addEventListener("click", () => {
-      const currentPath = window.location.pathname;
-      const isInsideFrontFolder = currentPath.includes("/KAJA-FRONTED") || currentPath.endsWith("/KAJA-FRONTED");
-
-      const loginCandidates = isInsideFrontFolder
-        ? ["../LOGIN-KAJA/index.html", "/LOGIN-KAJA/index.html", "LOGIN-KAJA/index.html"]
-        : ["LOGIN-KAJA/index.html", "/LOGIN-KAJA/index.html", "../LOGIN-KAJA/index.html"];
-
-      const loginTarget = loginCandidates.find((candidate) => {
+      const candidatos = ["/panel/", "panel/index.html", "../panel/index.html"];
+      const actual = window.location.pathname;
+      const destino = candidatos.find((candidato) => {
         try {
-          const url = new URL(candidate, window.location.href);
-          return url.pathname && url.pathname !== currentPath;
+          const url = new URL(candidato, window.location.href);
+          return url.pathname && url.pathname !== actual;
         } catch (error) {
           return false;
         }
-      }) || "../LOGIN-KAJA/index.html";
-
-      window.location.href = loginTarget;
+      }) || "/panel/";
+      window.location.href = destino;
     });
   }
 

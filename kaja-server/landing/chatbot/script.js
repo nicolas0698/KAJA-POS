@@ -137,12 +137,12 @@ const chatbotButton = document.getElementById("chatbot-button");
 const chatbotContainer = document.getElementById("chatbot-container");
 const chatClose = document.getElementById("chat-close");
 
-chatbotButton.addEventListener("click", () => {
-  chatbotContainer.classList.add("active");
-  userInput.focus();
+chatbotButton?.addEventListener("click", () => {
+  chatbotContainer?.classList.add("active");
+  userInput?.focus();
 });
 
-chatClose.addEventListener("click", () => {
+chatClose?.addEventListener("click", () => {
   chatbotContainer.classList.remove("active");
 });
 

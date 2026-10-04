@@ -1,4 +1,5 @@
 const ProductoService = require('../services/producto.service');
+const InventarioImportService = require('../services/inventarioImportService');
 
 const obtenerProductos = async (req, res) => {
     try {
@@ -64,4 +65,38 @@ const eliminarProducto = async (req, res) => {
     }
 };
 
-module.exports = { obtenerProductos, obtenerProductoPorId, crearProducto, actualizarProducto, eliminarProducto };
+/* IMPORTACION DE INVENTARIO DESDE EXCEL.
+ * El archivo viaja en base64 dentro del JSON (campo "archivo"),
+ * asi no hace falta subir librerias de multipart al proyecto.
+ * Respuesta: { creados, actualizados, omitidos, errores[] }. */
+const importarInventario = async (req, res) => {
+    try {
+        const base64 = String(req.body?.archivo || '').replace(/^data:.*;base64,/, '');
+        if (!base64) {
+            return res.status(400).json({ mensaje: 'No se recibio el archivo. Adjunta un .xlsx o .xls' });
+        }
+
+        const buffer = Buffer.from(base64, 'base64');
+        const resumen = await InventarioImportService.importarInventario(req.usuario.empresa_id, buffer);
+        return res.status(200).json({
+            mensaje: `Inventario cargado: ${resumen.creados} nuevo(s), ${resumen.actualizados} actualizado(s)`,
+            ...resumen
+        });
+    } catch (error) {
+        return res.status(400).json({ mensaje: error.message || 'No se pudo importar el archivo' });
+    }
+};
+
+/* PLANTILLA VACIA para que el usuario sepa que columnas usar */
+const descargarPlantilla = async (req, res) => {
+    try {
+        const buffer = await InventarioImportService.plantilla();
+        res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+        res.setHeader('Content-Disposition', 'attachment; filename="plantilla-inventario-kaja.xlsx"');
+        return res.status(200).send(Buffer.from(buffer));
+    } catch (error) {
+        return res.status(500).json({ mensaje: 'No se pudo generar la plantilla' });
+    }
+};
+
+module.exports = { obtenerProductos, obtenerProductoPorId, crearProducto, actualizarProducto, eliminarProducto, importarInventario, descargarPlantilla };

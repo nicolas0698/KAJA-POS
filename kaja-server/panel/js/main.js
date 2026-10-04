@@ -158,6 +158,20 @@ function getEmpresas() {
   return getStorageCollection(STORAGE_KEYS.empresas, [{ id: 1, nombre: 'Empresa 1', nit: DEFAULT_NIT, estado: 'Activa' }]);
 }
 
+/* LEE UN ARCHIVO DEL DISCO COMO BASE64 (para mandarlo dentro del JSON) */
+function leerComoBase64(archivo) {
+  return new Promise((resolve, reject) => {
+    const lector = new FileReader();
+    lector.onerror = () => reject(new Error('No se pudo leer el archivo'));
+    lector.onload = () => {
+      const resultado = String(lector.result || '');
+      /* Se quita el prefijo data URL si el navegador lo agrega */
+      resolve(resultado.includes(',') ? resultado.split(',')[1] : resultado);
+    };
+    lector.readAsDataURL(archivo);
+  });
+}
+
 function guardarEmpresas(empresas) {
   return setStorageCollection(STORAGE_KEYS.empresas, empresas);
 }
@@ -402,11 +416,10 @@ function renderDashboard() {
     <section class="dashboard">
       <aside class="sidebar">
         <div class="sidebar-brand">
-          <img src="../KAJA-FRONTED/assets/logo-kaja.png" alt="Logo KAJA" class="sidebar-logo" style="width: 130px; height: auto; object-fit: contain; filter: brightness(0) invert(1);" />
+          <img src="../landing/assets/logo-kaja.png" alt="Logo KAJA" class="sidebar-logo" style="width: 130px; height: auto; object-fit: contain; filter: brightness(0) invert(1);" />
         </div>
 
-        <div class="empresa-indicator">
-          <span>Empresa activa</span>
+        <div class="empresa-indicator" title="Empresa con la que estás trabajando">
           <div class="empresa-indicator-row">
             <div class="mini-brand-mark neutral"><i class="fa-solid fa-building" style="color: #ffffff;"></i></div>
             <strong>${getEmpresaLabel()}</strong>
@@ -424,16 +437,12 @@ function renderDashboard() {
           </div>
 
           <div class="top-actions">
-            <div class="empresa-badge">
-              <div class="mini-brand-mark neutral"><i class="fa-solid fa-store" style="color: #ffffff;"></i></div>
+            <div class="developer-badge" title="Sesión activa">
+              <i class="fa-solid fa-circle-user"></i>
               <div>
-                <span>Empresa activa</span>
-                <strong>${getEmpresaLabel()}</strong>
+                <span>${guestMode ? 'Invitado' : (state.role || 'USUARIO')}</span>
+                <strong>${getActiveUserLabel()}</strong>
               </div>
-            </div>
-            <div class="developer-badge">
-              <span>${guestMode ? 'Invitado' : 'Desarrollador'}</span>
-              <strong>${guestMode ? 'Solo lectura' : 'Ver y editar'}</strong>
             </div>
           </div>
         </div>
@@ -451,7 +460,7 @@ function renderDashboard() {
     });
   });
 
-  document.getElementById('logout').addEventListener('click', () => {
+  document.getElementById('logout')?.addEventListener('click', () => {
     localStorage.removeItem('token');
     localStorage.removeItem('kajaGuestMode');
     localStorage.removeItem('kajaSessionRole');
@@ -1325,6 +1334,65 @@ function bindInventoryActions() {
   const exportar = document.getElementById('exportInventoryBtn');
   if (exportar) exportar.onclick = () => KajaApi.exportarInventario().catch((error) => toastKaja(error.message || 'No se pudo exportar', 'err'));
 
+  /* PLANTILLA: descarga un .xlsx vacio con las columnas que espera la importacion */
+  const plantillaBtn = document.getElementById('templateInventoryBtn');
+  if (plantillaBtn) plantillaBtn.onclick = () => KajaApi.plantillaInventario()
+    .catch((error) => toastKaja(error.message || 'No se pudo descargar la plantilla', 'err'));
+
+  /* IMPORTAR INVENTARIO DESDE EXCEL.
+     El archivo se lee con FileReader, se pasa a base64 y lo procesa el backend
+     (services/inventarioImportService.js), que crea o actualiza segun el codigo. */
+  const selectorArchivo = document.getElementById('importInventoryFile');
+  const importarBtn = document.getElementById('importInventoryBtn');
+  if (selectorArchivo && importarBtn) {
+    importarBtn.onclick = () => selectorArchivo.click();
+    selectorArchivo.onchange = async () => {
+      const archivo = selectorArchivo.files?.[0];
+      selectorArchivo.value = '';
+      if (!archivo) return;
+
+      const confirmar = window.confirm(
+        `¿Cargar "${archivo.name}"?\n\nLos productos cuyo código ya exista se actualizarán; los demás se crearán.`
+      );
+      if (!confirmar) return;
+
+      const boton = importarBtn;
+      const textoOriginal = boton.innerHTML;
+      boton.disabled = true;
+      boton.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Cargando...';
+      try {
+        const base64 = await leerComoBase64(archivo);
+        const respuesta = await KajaApi.importarInventario(base64);
+        const creados = Number(respuesta.creados || 0);
+        const actualizados = Number(respuesta.actualizados || 0);
+        const omitidos = Number(respuesta.omitidos || 0);
+
+        toastKaja(`CARGA COMPLETA: ${creados} nuevo(s) y ${actualizados} actualizado(s)`, 'ok');
+        if (omitidos) {
+          const detalle = (respuesta.errores || []).slice(0, 3).map((e) => `fila ${e.fila}: ${e.mensaje}`).join(' | ');
+          toastKaja(`${omitidos} fila(s) omitidas. ${detalle}`, 'warn');
+        }
+
+        const frescos = await fetchProductosApi();
+        localStorage.setItem('kajaProductos', JSON.stringify(Array.isArray(frescos) ? frescos : []));
+        loadSection('inventario');
+      } catch (error) {
+        toastKaja(error.message || 'NO SE PUDO IMPORTAR EL ARCHIVO', 'err');
+      } finally {
+        boton.disabled = false;
+        boton.innerHTML = textoOriginal;
+      }
+    };
+  }
+
+  /* Badge de sesión: deja claro con qué usuario, rol y empresa se está trabajando */
+  const badge = document.getElementById('sessionBadge');
+  if (badge) {
+    const nombre = getActiveUserLabel();
+    const rol = String(localStorage.getItem('kajaSessionRole') || 'INVITADO').toUpperCase();
+    badge.innerHTML = `<i class="fa-solid fa-circle-user"></i> ${nombre} · <b>${rol}</b>`;
+  }
+
   document.querySelectorAll('.btn-editar-producto').forEach((button) => {
     button.onclick = () => {
       try {
@@ -2138,7 +2206,7 @@ function loadSection(section) {
           <div class="invoice-head">
             <div class="invoice-brand">
               <div class="ticket-mark" aria-label="KAJA" style="background:${c.logoFondo}; border:1px solid ${c.borde}; padding:4px; border-radius:12px; display:flex; align-items:center; justify-content:center;">
-                <img src="../KAJA-FRONTED/assets/logo-kaja.png" alt="Logo KAJA" style="width: 54px; height: 54px; object-fit: contain; filter: ${c.logo};" />
+                <img src="../landing/assets/logo-kaja.png" alt="Logo KAJA" style="width: 54px; height: 54px; object-fit: contain; filter: ${c.logo};" />
               </div>
               <div>
                 <h4 style="margin:0;color:${c.texto};font-size:1.15rem;">${emp.nombre}</h4>
@@ -2494,7 +2562,7 @@ function loadSection(section) {
       imprimirFacturaHtml(actual);
     });
 
-    document.getElementById('addSaleProduct').addEventListener('click', async () => {
+    document.getElementById('addSaleProduct')?.addEventListener('click', async () => {
       const input = document.getElementById('barcodeInput');
       const search = (input.value || '').trim().toLowerCase();
       if (!search) { toastKaja('Escribe un código o nombre para buscar', 'warn'); return; }
@@ -2521,7 +2589,7 @@ function loadSection(section) {
       addProductToCart(producto);
     });
 
-    document.getElementById('clearSaleBtn').addEventListener('click', () => {
+    document.getElementById('clearSaleBtn')?.addEventListener('click', () => {
       sessionStorage.removeItem(cartKey);
       renderSalesCart();
     });
@@ -2560,7 +2628,7 @@ function loadSection(section) {
       } catch (error) { toastKaja(error.message || 'No se pudo cargar el reporte diario', 'err'); }
     });
 
-    document.getElementById('generateInvoiceBtn').addEventListener('click', async () => {
+    document.getElementById('generateInvoiceBtn')?.addEventListener('click', async () => {
       const cart = JSON.parse(sessionStorage.getItem(cartKey) || '[]');
       if (!cart.length) { toastKaja('PRIMERO AGREGA PRODUCTOS A LA CAJA', 'warn'); return; }
       const metodo = document.getElementById('saleMetodo')?.value || 'EFECTIVO';
@@ -2638,12 +2706,16 @@ function loadSection(section) {
     content.innerHTML = `
       <div class="subheader">
         <div><h1>Inventario</h1><p>Productos registrados en la empresa</p></div>
-        <div class="d-flex gap-2">
+        <div class="d-flex flex-wrap gap-2 align-items-center">
+          <span id="sessionBadge" class="session-badge" title="Sesión activa"></span>
           <button id="manageCategoriesBtn" class="btn btn-outline-light btn-sm">Categorías</button>
-          <button id="exportInventoryBtn" class="btn btn-outline-light btn-sm">Exportar Excel</button>
+          <button id="templateInventoryBtn" class="btn btn-outline-light btn-sm">Plantilla</button>
+          <button id="importInventoryBtn" class="btn btn-outline-light btn-sm"><i class="fa-solid fa-file-arrow-up"></i> Importar Excel</button>
+          <button id="exportInventoryBtn" class="btn btn-outline-light btn-sm"><i class="fa-solid fa-file-arrow-down"></i> Exportar</button>
           <button id="addProductBtn" class="btn btn-kaja btn-sm">Agregar producto</button>
         </div>
       </div>
+      <input type="file" id="importInventoryFile" accept=".xlsx,.xls" hidden />
       <div class="inventory-panel-box">
         <div class="toolbar-row">
           <div class="category-filter-bar">
@@ -2914,13 +2986,32 @@ function loadSection(section) {
       handleAdminAction(link.dataset.action, link.dataset.id);
     });
 
-    document.getElementById('addEmpresaBtn')?.addEventListener('click', () => {
+    /* ALTA DE EMPRESA: va contra la API (queda en MySQL).
+       El backend solo permite crearla a un DESARROLLADOR. */
+    document.getElementById('addEmpresaBtn')?.addEventListener('click', async () => {
       const nombre = window.prompt('Nombre de la empresa:', 'Empresa nueva');
       if (!nombre) return;
-      const empresas = getEmpresas();
-      empresas.push({ id: Date.now(), nombre: nombre.trim(), nit: '900000000-1', estado: 'Activa' });
-      guardarEmpresas(empresas);
-      loadSection('empresas');
+      const nit = window.prompt('NIT:', '900000000-1');
+      if (!nit) return;
+      const adminNombre = window.prompt('Nombre del administrador:', 'Administrador');
+      if (!adminNombre) return;
+      const adminUsuario = window.prompt('Usuario del administrador:', 'admin.empresa');
+      if (!adminUsuario) return;
+      const password = window.prompt('Contraseña (mínimo 8 caracteres):', '');
+      if (!password || password.length < 8) {
+        toastKaja('LA CONTRASEÑA DEBE TENER AL MENOS 8 CARACTERES', 'warn');
+        return;
+      }
+      try {
+        await KajaApi.crearEmpresa({
+          empresa: { nombre: nombre.trim(), nit: nit.trim() },
+          administrador: { nombre: adminNombre.trim(), usuario: adminUsuario.trim(), password }
+        });
+        toastKaja('EMPRESA Y ADMINISTRADOR CREADOS CORRECTAMENTE', 'ok');
+        loadSection('empresas');
+      } catch (error) {
+        toastKaja(error.message || 'NO SE PUDO CREAR LA EMPRESA', 'err');
+      }
     });
 
     document.getElementById('addUsuarioBtn')?.addEventListener('click', () => {
@@ -3011,28 +3102,23 @@ function renderLogin() {
   const isSelectMode = state.loginMode === 'select';
   const isCompanyMode = state.loginMode === 'company';
   const isStaffMode = state.loginMode === 'staff';
-  const isRegisterMode = state.loginMode === 'register';
+  const isGuestMode = state.loginMode === 'guest';
 
   app.innerHTML = `
     <div class="login-screen">
       <div class="login-shell">
         <div class="login-header">
           <span class="eyebrow">Acceso</span>
-          <h1>${isSelectMode ? 'Selecciona tu tipo de ingreso' : isCompanyMode ? 'Acceso a la empresa' : isRegisterMode ? 'Crear cuenta de empresa' : 'Acceso al sistema'}</h1>
+          <h1>${isSelectMode ? 'Ingresa a KAJA' : isCompanyMode ? 'Valida tu empresa' : isGuestMode ? 'Modo invitado' : 'Acceso al sistema'}</h1>
           <button type="button" class="btn btn-outline-light btn-sm mt-3" id="goToMainPageBtn">← Volver a la página principal</button>
         </div>
 
         <div class="login-brand-bar">
           <div class="brand-mark">
-            <img src="../KAJA-FRONTED/assets/logo-kaja.png" alt="Logo KAJA" class="kaja-logo-mini" />
+            <img src="../landing/assets/logo-kaja.png" alt="Logo KAJA" class="kaja-logo-mini" />
             <div>
-              <span>KAJA</span>
-              <strong>KAJA-2026</strong>
+              <strong>KAJA</strong>
             </div>
-          </div>
-          <div class="brand-company-tag">
-            <span>Empresa activa</span>
-            <strong>${getActiveCompanyLabel()}</strong>
           </div>
         </div>
 
@@ -3042,54 +3128,45 @@ function renderLogin() {
               <div class="login-card-identity company-identity">
                 <div class="card-mark company-mark"><i class="fa-solid fa-building"></i></div>
                 <div>
-                  <span>Empresa</span>
-                  <strong>${getActiveCompanyLabel()}</strong>
+                  <span>Paso 1 de 2</span>
+                  <strong>Validar empresa</strong>
                 </div>
               </div>
-              <h2>Login de empresa</h2>
-              <p class="helper-text">Valida el NIT y la contraseña de la empresa antes de acceder al sistema.</p>
-              <button type="button" class="btn-kaja">Entrar</button>
+              <h2>Ingresa con tu NIT</h2>
+              <p class="helper-text">Valida el NIT de la empresa registrada por el desarrollador.</p>
+              <button type="button" class="btn-kaja">Continuar</button>
             </div>
 
             <div class="login-card admin-card selection-card" data-login-type="staff">
               <div class="login-card-identity admin-identity">
                 <div class="card-mark admin-mark"><i class="fa-solid fa-user-gear"></i></div>
                 <div>
-                  <span>Administración</span>
-                  <strong>Usuarios y caja</strong>
+                  <span>Directo</span>
+                  <strong>Usuario y rol</strong>
                 </div>
               </div>
-              <h2>Login del sistema</h2>
-              <p class="helper-text">Accede con tu usuario y rol del backend de KAJA.</p>
-              <button type="button" class="btn-kaja">Entrar</button>
-            </div>
-
-            <div class="login-card register-card selection-card" data-login-type="register">
-              <div class="login-card-identity admin-identity">
-                <div class="card-mark register-mark"><i class="fa-solid fa-user-plus"></i></div>
-                <div>
-                  <span>Crear cuenta</span>
-                  <strong>Empresa + admin</strong>
-                </div>
-              </div>
-              <h2>Crear empresa</h2>
-              <p class="helper-text">Registra tu empresa y crea el usuario administrador desde la API de KAJA.</p>
-              <button type="button" class="btn-kaja">Registrar</button>
+              <h2>Entrar al sistema</h2>
+              <p class="helper-text">Si ya conoces tu usuario y contraseña, entra directo.</p>
+              <button type="button" class="btn-kaja">Continuar</button>
             </div>
 
             <div class="login-card guest-card selection-card" data-login-type="guest">
               <div class="login-card-identity admin-identity">
                 <div class="card-mark guest-mark"><i class="fa-solid fa-eye"></i></div>
                 <div>
-                  <span>Invitado</span>
-                  <strong>Vista limitada</strong>
+                  <span>Vista rapida</span>
+                  <strong>Sin credenciales</strong>
                 </div>
               </div>
               <h2>Entrar como invitado</h2>
-              <p class="helper-text">Consulta general sin credenciales reales ni permisos administrativos.</p>
-              <button type="button" class="btn-kaja">Entrar</button>
+              <p class="helper-text">Consulta el inventario y los reportes en modo lectura.</p>
+              <button type="button" class="btn-kaja">Continuar</button>
             </div>
           </div>
+          <p class="login-note">
+            <i class="fa-solid fa-circle-info"></i>
+            Las empresas las crea el desarrollador del sistema. Si no tienes cuenta, solicítala al administrador.
+          </p>
         ` : ''}
 
         ${isCompanyMode ? `
@@ -3111,40 +3188,6 @@ function renderLogin() {
                 <button type="submit" class="btn-kaja">Ingresar</button>
               </form>
               <p id="companyMessage" class="login-message" aria-live="polite"></p>
-              <button type="button" class="btn-secondary" id="backToLoginSelect">Volver</button>
-            </div>
-          </div>
-        ` : ''}
-
-        ${isRegisterMode ? `
-          <div class="login-panel register-panel">
-            <div class="login-card admin-card active-card" data-login-type="register">
-              <div class="login-card-identity admin-identity">
-                <div class="card-mark register-mark"><i class="fa-solid fa-user-plus"></i></div>
-                <div>
-                  <span>Registrar</span>
-                  <strong>Empresa + administrador</strong>
-                </div>
-              </div>
-              <h2>Crear empresa</h2>
-              <form id="registerForm" class="login-form" novalidate>
-                <label class="form-label" for="registerCompanyName">Nombre de la empresa</label>
-                <input id="registerCompanyName" type="text" placeholder="Mi empresa S.A.S." />
-                <label class="form-label" for="registerNit">NIT</label>
-                <input id="registerNit" type="text" placeholder="900123456-7" />
-                <label class="form-label" for="registerAdminName">Nombre del administrador</label>
-                <input id="registerAdminName" type="text" placeholder="Ana Gómez" />
-                <label class="form-label" for="registerAdminUser">Usuario administrador</label>
-                <input id="registerAdminUser" type="text" placeholder="ana.admin" autocomplete="username" />
-                <label class="form-label" for="registerAdminEmail">Email</label>
-                <input id="registerAdminEmail" type="email" placeholder="ana@empresa.com" autocomplete="email" />
-                <label class="form-label" for="registerAdminPhone">Teléfono</label>
-                <input id="registerAdminPhone" type="tel" placeholder="3000000000" />
-                <label class="form-label" for="registerPassword">Contraseña</label>
-                <input id="registerPassword" type="password" placeholder="Mínimo 8 caracteres" autocomplete="new-password" />
-                <button type="submit" class="btn-kaja">Crear cuenta</button>
-              </form>
-              <p id="registerMessage" class="login-message" aria-live="polite"></p>
               <button type="button" class="btn-secondary" id="backToLoginSelect">Volver</button>
             </div>
           </div>
@@ -3208,58 +3251,6 @@ function renderLogin() {
         state.loginMode = 'company';
         companyMessage.textContent = error.message || 'Credenciales de empresa incorrectas.';
         companyMessage.className = 'login-message error';
-      }
-    });
-  }
-
-  const registerForm = document.getElementById('registerForm');
-  if (registerForm) {
-    const registerMessage = document.getElementById('registerMessage');
-    registerForm.addEventListener('submit', async (event) => {
-      event.preventDefault();
-      const payload = {
-        empresa: {
-          nombre: document.getElementById('registerCompanyName').value.trim(),
-          nit: document.getElementById('registerNit').value.trim()
-        },
-        administrador: {
-          nombre: document.getElementById('registerAdminName').value.trim(),
-          usuario: document.getElementById('registerAdminUser').value.trim(),
-          email: document.getElementById('registerAdminEmail').value.trim(),
-          telefono: document.getElementById('registerAdminPhone').value.trim(),
-          password: document.getElementById('registerPassword').value
-        }
-      };
-
-      if (!payload.empresa.nombre || !payload.empresa.nit || !payload.administrador.nombre || !payload.administrador.usuario || !payload.administrador.password) {
-        registerMessage.textContent = 'Completa nombre de la empresa, NIT, administrador y contraseña.';
-        registerMessage.className = 'login-message error';
-        return;
-      }
-
-      if (payload.administrador.password.length < 8) {
-        registerMessage.textContent = 'La contraseña debe tener al menos 8 caracteres.';
-        registerMessage.className = 'login-message error';
-        return;
-      }
-
-      try {
-        const response = await KajaApi.registerEmpresa(payload);
-        state.token = response.token;
-        state.user = response.usuario?.username || payload.administrador.usuario;
-        state.role = response.usuario?.rol || 'ADMINISTRADOR';
-        localStorage.removeItem('kajaGuestMode');
-        localStorage.setItem('token', response.token);
-        localStorage.setItem('kajaSessionRole', state.role);
-        localStorage.setItem('kajaSessionUser', JSON.stringify(response.usuario));
-        localStorage.setItem('empresaSession', JSON.stringify(response.empresa || payload.empresa));
-
-        const productosDesdeApi = await fetchProductosApi();
-        localStorage.setItem('kajaProductos', JSON.stringify(productosDesdeApi));
-        renderDashboard();
-      } catch (error) {
-        registerMessage.textContent = error.message || 'No se pudo crear la empresa.';
-        registerMessage.className = 'login-message error';
       }
     });
   }
@@ -3343,11 +3334,11 @@ function renderLogin() {
 
   document.getElementById('goToMainPageBtn')?.addEventListener('click', () => {
     const candidates = [
-      '../KAJA-FRONTED/index.html',
-      '/KAJA-FRONTED/index.html',
+      '../landing/index.html',
+      '/landing/index.html',
       '../index.html',
       '/index.html',
-      'KAJA-FRONTED/index.html'
+      'landing/index.html'
     ];
     const target = candidates.find((candidate) => {
       try {
@@ -3356,7 +3347,7 @@ function renderLogin() {
       } catch (error) {
         return false;
       }
-    }) || '../KAJA-FRONTED/index.html';
+    }) || '../landing/index.html';
     window.location.href = target;
   });
 }

@@ -1,43 +1,102 @@
 # KAJA — Sistema de gestión empresarial
 
-KAJA centraliza inventario, ventas, usuarios, roles y acceso por empresa en una sola interfaz oscura/dorada.
+KAJA centraliza inventario, ventas, usuarios, roles, turnos y acceso por empresa en una sola interfaz.
 Frontend estático + backend Node.js + Express + MySQL + JWT.
 
 ## Estructura
+
 ```text
 PROYECTO KAJA/
-├── KAJA-FRONTED/ (landing pública, assets/logo-kaja.png)
-├── LOGIN-KAJA/ (panel interno: index.html, css/style.css, js/api.js, js/main.js)
-├── kaja-server/ (server.js, config/, routes/, controllers/, services/, database/kaja.sql)
+├── kaja-server/                 Backend Node.js + Express
+│   ├── server.js                Punto de entrada: estáticos, rutas API, health
+│   ├── config/                  conexion.js (pool MySQL)
+│   ├── routes/                  Rutas de la API (auth, empresas, productos, ventas, turnos…)
+│   ├── controllers/             Validan entrada y responden HTTP
+│   ├── services/                Lógica de negocio (auth, empresa, importacion, export)
+│   ├── models/                  Consultas SQL (producto, venta, usuario, turno, categoria…)
+│   ├── middlewares/             Autenticación, empresa y permisos
+│   ├── database/                migrate.js, setup-db.js, schema-guard.js, *.sql
+│   ├── landing/                 Página pública de presentación
+│   └── panel/                   Panel interno: login + sistema
+│       ├── index.html
+│       ├── css/style.css
+│       └── js/api.js, js/main.js
 └── README.md
 ```
 
+### Rutas del servidor
+
+| Ruta | Contenido |
+|------|-----------|
+| `/landing/` | Página pública (antes `KAJA-FRONTED`) |
+| `/panel/` | Login y sistema (antes `LOGIN-KAJA`) |
+| `/api/...` | API REST |
+
+Las rutas viejas `/KAJA-FRONTED` y `/LOGIN-KAJA` redirigen a las nuevas.
+
 ## Tecnologías
-- Frontend: HTML5, CSS3, JS vanilla, Bootstrap 5, Chart.js
-- Backend: Node.js, Express, JWT, bcryptjs, CORS
-- DB: MySQL (Laragon/XAMPP)
-- Herramientas: pnpm/npm, Git
+- Frontend: HTML5, CSS3, JS vanilla, Bootstrap 5, Chart.js, ExcelJS
+- Backend: Node.js, Express, JWT, bcryptjs, CORS, ExcelJS
+- DB: MySQL 8 (Laragon/XAMPP)
+- Herramientas: npm/pnpm, Git
 
 ## Instalación
 ```bash
 # 1. DB
 CREATE DATABASE kaja;
-# importar kaja-server/database/kaja.sql (o node database/migrate.js)
+# importar kaja-server/database/kaja.sql (o ejecutar npm run migrate)
 
 # 2. Backend
 cd "PROYECTO KAJA/kaja-server"
-cp .env.example .env  # DB_HOST=localhost DB_USER=root DB_PASSWORD= DB_NAME=kaja DB_PORT=3306 PORT=3000 JWT_SECRET=...
-pnpm install
-node server.js
-# http://localhost:3000  | front: http://localhost:3000/LOGIN-KAJA/
+cp .env.example .env  # DB_HOST, DB_USER, DB_PASSWORD, DB_NAME, DB_PORT, PORT, JWT_SECRET
+npm install
+npm start
+# página pública: http://localhost:3000/landing/
+# panel:          http://localhost:3000/panel/
 ```
+
+El esquema se sanea solo al arrancar (`database/schema-guard.js`): crea tablas y
+columnas faltantes, de forma compatible con MySQL 8.
+
+## Acceso y empresas
+
+- **No hay registro público.** El login solo autentica cuentas de empresa ya creadas.
+- Las empresas las crea el **desarrollador** desde `Empresas → Nueva empresa`
+  (endpoint `POST /api/empresas`, restringido a los roles `DESARROLLADOR`/`DEVELOPER`).
+- Empresa y usuario administrador quedan guardados en MySQL dentro de una transacción.
+- El usuario desarrollador se crea/habilita al arrancar con las variables
+  `KAJA_DEV_USER` y `KAJA_DEV_PASSWORD` (por defecto `developer` / `KajaDev2026!`).
+- La cabecera del panel muestra siempre **usuario, rol y empresa** de la sesión actual.
+
+## Importar inventario desde Excel
+
+En `Inventario` hay tres botones nuevos:
+
+- **Plantilla** → descarga un `.xlsx` vacío con las columnas esperadas.
+- **Importar Excel** → sube tu archivo; el sistema crea o actualiza productos.
+- **Exportar** → descarga el inventario actual.
+
+Reglas de la importación:
+
+| Columna (acepta alias) | Uso |
+|------------------------|-----|
+| `codigo`, `cod`, `sku` | Clave. Si ya existe, **actualiza**; si no, crea. |
+| `nombre`, `producto` | Obligatorio. Sin código se genera uno `PRD-#####`. |
+| `categoria`, `grupo` | Se busca por nombre y se crea si no existe. |
+| `precio_compra`, `costo` | Acepta formatos colombianos (`1.200,50`). |
+| `precio`, `precio_venta`, `pvp` | Precio de venta. |
+| `stock`, `existencias` | Cantidad inicial. |
+| `descripcion`, `activo` | Opcionales. |
+
+Sin código, la coincidencia se hace por nombre, así que recargar el mismo archivo
+no duplica productos.
 
 ## Credenciales demo
 ```text
-Empresa: Empresa 1 / NIT: 900000001-1 / Pass: Kaja123
-Usuario: admin / Pass: Kaja123 / Rol: ADMINISTRADOR
-Roles: ADMINISTRADOR, CAJERO, INVENTARIO
+Usuario desarrollador: developer / KajaDev2026!  (Rol: DESARROLLADOR)
+Empresa: KAJA Empresa Principal
 ```
+Las cuentas de cajero e inventario las crea el desarrollador.
 
 ## Flujo
 1. Login empresa (NIT+pass) → guarda empresaSession → habilita login staff.

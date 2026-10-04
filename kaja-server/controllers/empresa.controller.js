@@ -5,16 +5,56 @@ const listar = async (req, res) => {
     catch (error) { return res.status(500).json({ mensaje: 'No se pudieron cargar las empresas' }); }
 };
 
+/* ALTA DE EMPRESAS: SOLO para el desarrollador.
+   No hay registro publico en el login: el desarrollador crea la empresa
+   y su usuario administrador desde aqui, y ambos quedan en MySQL. */
 const crear = async (req, res) => {
     try {
+        const rol = String(req.usuario?.rol || '').toUpperCase();
+        const privilegiado = ['DESARROLLADOR', 'DEVELOPER'].includes(rol);
+        if (!privilegiado) {
+            return res.status(403).json({ mensaje: 'Solo el desarrollador puede crear empresas' });
+        }
+
         const { empresa, administrador } = req.body || {};
         if (!empresa?.nombre || !empresa?.nit || !administrador?.nombre || !administrador?.usuario || !administrador?.password) {
             return res.status(400).json({ mensaje: 'Completa los datos de la empresa y del administrador' });
         }
-        const result = await EmpresaService.crearConAdministrador({ empresa, administrador });
-        return res.status(201).json({ mensaje: 'Empresa creada correctamente', empresa: result });
+
+        const nombreEmpresa = String(empresa.nombre).trim();
+        const nitEmpresa = String(empresa.nit).trim();
+        const nombreAdmin = String(administrador.nombre).trim();
+        const usuarioAdmin = String(administrador.usuario).trim();
+        const password = String(administrador.password);
+
+        if (nombreEmpresa.length < 2 || nitEmpresa.length < 5) {
+            return res.status(400).json({ mensaje: 'Nombre de empresa y NIT no son válidos' });
+        }
+        if (nombreAdmin.length < 2 || usuarioAdmin.length < 3) {
+            return res.status(400).json({ mensaje: 'Nombre y usuario del administrador no son válidos' });
+        }
+        if (password.length < 8) {
+            return res.status(400).json({ mensaje: 'La contraseña debe tener al menos 8 caracteres' });
+        }
+
+        const creada = await EmpresaService.crearConAdministrador({
+            empresa: { nombre: nombreEmpresa, nit: nitEmpresa },
+            administrador: {
+                nombre: nombreAdmin,
+                usuario: usuarioAdmin,
+                password,
+                email: administrador.email ? String(administrador.email).trim() : null,
+                telefono: administrador.telefono ? String(administrador.telefono).trim() : null
+            }
+        });
+
+        return res.status(201).json({
+            mensaje: 'Empresa y administrador creados correctamente',
+            empresa: creada.empresa,
+            administrador: creada.administrador
+        });
     } catch (error) {
-        const status = /ya existe/i.test(error.message) ? 409 : 500;
+        const status = /ya existe|duplicad|existe/i.test(error.message || '') ? 409 : 500;
         return res.status(status).json({ mensaje: error.message || 'No se pudo crear la empresa' });
     }
 };

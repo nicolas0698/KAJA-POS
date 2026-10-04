@@ -40,16 +40,22 @@ window.KajaApi = (() => {
           ? await response.json().catch(() => ({}))
           : await response.blob();
 
+        /* Si el servidor RESPONDE, su respuesta es la valida: no se prueban
+           otros servidores (asi no se manda el token a produccion por error). */
         if (response.status === 401) {
           localStorage.removeItem('token');
-          throw new Error(body?.mensaje || 'Sesión expirada');
+          throw Object.assign(new Error(body?.mensaje || 'Sesion expirada'), { respuesta: true });
         }
-        if (!response.ok) throw new Error(body?.mensaje || 'No se pudo completar la solicitud');
+        if (!response.ok) {
+          throw Object.assign(new Error(body?.mensaje || 'No se pudo completar la solicitud'), { respuesta: true });
+        }
         return body;
       } catch (error) {
+        /* Solo se reintenta con otro servidor si fallo la conexion */
+        if (error?.respuesta) throw error;
         const message = String(error?.message || '').toLowerCase();
         lastError = /failed to fetch|network|load failed|fetch/i.test(message)
-          ? new Error('No se pudo conectar con KAJA. Revisa que el backend esté levantado en el puerto correcto.')
+          ? new Error('No se pudo conectar con KAJA. Revisa que el backend este levantado en el puerto correcto.')
           : error;
       }
     }
@@ -94,7 +100,7 @@ window.KajaApi = (() => {
   return {
     login: (usuario, password) => json('/auth/login', 'POST', { usuario, password }),
     companyLogin: (nit, password) => json('/auth/company-login', 'POST', { nit, password }),
-    registerEmpresa: (payload) => json('/auth/register', 'POST', payload),
+    crearEmpresa: (payload) => json('/empresas', 'POST', payload),
     me: () => json('/auth/me'),
     changePassword: (password) => json('/auth/password', 'PATCH', { password }),
 
@@ -206,7 +212,12 @@ window.KajaApi = (() => {
     inventarioReporte: () => json('/reportes/inventario'),
     exportarVentas: (params) => download('/exportaciones/ventas.xlsx', 'kaja-ventas.xlsx', params),
     exportarInventario: () => download('/exportaciones/inventario.xlsx', 'kaja-inventario.xlsx'),
-    exportarUsuarios: () => download('/exportaciones/usuarios.xlsx', 'kaja-usuarios.xlsx')
+    exportarUsuarios: () => download('/exportaciones/usuarios.xlsx', 'kaja-usuarios.xlsx'),
+
+    /* IMPORTACION DE INVENTARIO DESDE EXCEL.
+       El archivo se lee en el navegador y se manda como base64 dentro del JSON. */
+    importarInventario: (archivoBase64) => json('/productos/importar', 'POST', { archivo: archivoBase64 }),
+    plantillaInventario: () => download('/productos/plantilla', 'plantilla-inventario-kaja.xlsx')
   };
 })();
 

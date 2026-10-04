@@ -63,7 +63,7 @@ const crearConAdministrador = async ({ empresa, administrador }) => {
             [empresa.nombre, empresa.nit, passwordHash]
         );
 
-        await connection.query(
+        const [userResult] = await connection.query(
             `INSERT INTO usuarios
              (empresa_id, usuario, password, rol, activo, nombre, email, telefono, rol_id)
              VALUES (?, ?, ?, 'ADMINISTRADOR', 1, ?, ?, ?, ?)`,
@@ -77,9 +77,18 @@ const crearConAdministrador = async ({ empresa, administrador }) => {
                 roleRows[0]?.id || null
             ]
         );
+        const insertedUserId = userResult.insertId;
 
         await connection.commit();
-        return Empresa.obtenerPorId(companyResult.insertId);
+        return {
+            empresa: await Empresa.obtenerPorId(companyResult.insertId),
+            administrador: {
+                id: insertedUserId,
+                usuario: usuarioAdmin,
+                nombre: nombreAdmin,
+                rol: 'ADMINISTRADOR'
+            }
+        };
     } catch (error) {
         await connection.rollback();
         throw error;

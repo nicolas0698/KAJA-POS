@@ -33,12 +33,27 @@ const corsOptions = {
 
 app.use(cors(corsOptions));
 app.options(/.*/, cors(corsOptions));
-app.use(express.json({ limit: '1mb' }));
+/* 1mb alcanza para JSON normal; la importacion de Excel viaja en base64,
+   por eso el limite es mayor (hasta ~10 MB de archivo .xlsx). */
+app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true }));
 
-/* SIRVE LOS FRONTENDS ESTATICOS DESDE EL MISMO BACKEND */
-app.use('/KAJA-FRONTED', express.static(path.join(__dirname, 'KAJA-FRONTED')));
-app.use('/LOGIN-KAJA', express.static(path.join(__dirname, 'LOGIN-KAJA')));
+/* ESTATICOS DEL FRONTEND.
+   landing/ = pagina publica de presentacion.
+   panel/   = panel interno (login + sistema).
+   Se conservan las rutas viejas (KAJA-FRONTED / LOGIN-KAJA) con redireccion
+   para no romper enlaces guardados ni marcadores del navegador. */
+app.use('/landing', express.static(path.join(__dirname, 'landing')));
+app.use('/panel', express.static(path.join(__dirname, 'panel')));
+
+/* Rutas viejas redirigidas a las nuevas (evita romper enlaces guardados).
+   Van DESPUES de las estáticas nuevas y ANTES de servir las viejas. */
+app.get('/KAJA-FRONTED', (req, res) => res.redirect(301, '/landing/'));
+app.get(/^\/KAJA-FRONTED\/.*/, (req, res) => res.redirect(301, '/landing/'));
+app.get('/LOGIN-KAJA', (req, res) => res.redirect(301, '/panel/'));
+app.get(/^\/LOGIN-KAJA\/.*/, (req, res) => res.redirect(301, '/panel/'));
+app.use('/KAJA-FRONTED', express.static(path.join(__dirname, 'landing')));
+app.use('/LOGIN-KAJA', express.static(path.join(__dirname, 'panel')));
 
 /* RUTAS DE LA API ORGANIZADAS */
 app.use('/api/auth', authRoutes);          // login en /api/auth/login
@@ -123,11 +138,11 @@ app.get('/', (req, res) => {
         </head>
         <body>
             <div class="container">
-                <h1>KAJA Sistema Empresarial</h1>
-                <p>Servidor activo y actualizado con mejoras visuales avanzadas. Seleccione el módulo al que desea ingresar:</p>
+                <h1>KAJA</h1>
+                <p>Selecciona el modulo al que deseas ingresar:</p>
                 <div class="btn-group">
-                    <a href="/KAJA-FRONTED/" class="btn btn-secondary">Landing Pública</a>
-                    <a href="/LOGIN-KAJA/" class="btn btn-primary">Sistema / Login</a>
+                    <a href="/landing/" class="btn btn-secondary">Pagina publica</a>
+                    <a href="/panel/" class="btn btn-primary">Sistema / Login</a>
                 </div>
             </div>
         </body>
@@ -253,7 +268,7 @@ const PORT = process.env.PORT || 3000;
     await ensureDeveloperUser();
     app.listen(PORT, () => {
         console.log(`Servidor ejecutándose en http://localhost:${PORT}`);
-        console.log(`Frontend público en http://localhost:${PORT}/KAJA-FRONTED/`);
-        console.log(`Panel interno en http://localhost:${PORT}/LOGIN-KAJA/`);
+        console.log(`Pagina publica: http://localhost:${PORT}/landing/`);
+        console.log(`Panel interno:   http://localhost:${PORT}/panel/`);
     });
 })();
