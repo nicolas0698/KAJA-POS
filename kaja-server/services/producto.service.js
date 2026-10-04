@@ -16,8 +16,9 @@ const actualizar = async (id, producto, empresa_id) => {
     return ProductoModel.actualizar(id, producto, empresa_id);
 };
 
-const eliminar = async (id, empresa_id) => {
-    return ProductoModel.eliminar(id, empresa_id);
+/* forzar DEBE LLEGAR HASTA EL MODELO: sin el, el borrado definitivo se pierde. */
+const eliminar = async (id, empresa_id, forzar = true) => {
+    return ProductoModel.eliminar(id, empresa_id, forzar);
 };
 
 module.exports = {

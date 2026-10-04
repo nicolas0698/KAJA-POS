@@ -1186,9 +1186,12 @@ async function openProductModal(producto = null) {
     };
 
     if (!payload.nombre) {
-      alert('Completa el nombre del producto');
+      toastKaja('ESCRIBE EL NOMBRE DEL PRODUCTO', 'warn');
       return;
     }
+
+    const botonGuardar = form.querySelector('button[type="submit"]');
+    if (botonGuardar) { botonGuardar.disabled = true; botonGuardar.textContent = 'Guardando…'; }
 
     try {
       if (editing) {
@@ -1200,48 +1203,62 @@ async function openProductModal(producto = null) {
       }
 
       close();
-      const frescos = await fetchProductosApi();
-      localStorage.setItem('kajaProductos', JSON.stringify(frescos));
-      if (document.getElementById('content')) {
-        loadSection('inventario');
+      /* SIEMPRE se relee desde la BD: asi lo agregado aparece y lo borrado desaparece. */
+      try {
+        const frescos = await fetchProductosApi();
+        localStorage.setItem('kajaProductos', JSON.stringify(Array.isArray(frescos) ? frescos : []));
+      } catch (errorSync) {
+        localStorage.setItem('kajaProductos', '[]');
       }
+      loadSection('inventario');
     } catch (error) {
-      alert(error.message || 'Error al guardar el producto');
+      if (botonGuardar) { botonGuardar.disabled = false; botonGuardar.textContent = 'Guardar'; }
+      toastKaja(error.message || 'ERROR AL GUARDAR EL PRODUCTO', 'err');
     }
   });
 }
 
 /* ACCIONES DE INVENTARIO: AGREGAR, EDITAR Y ELIMINAR FUNCIONALES CONTRA LA API */
 function bindInventoryActions() {
-  document.getElementById('addProductBtn')?.addEventListener('click', () => openProductModal().catch((error) => alert(error.message)));
-  document.getElementById('manageCategoriesBtn')?.addEventListener('click', () => openCategoryManagerApi().catch((error) => alert(error.message)));
-  document.getElementById('exportInventoryBtn')?.addEventListener('click', () => KajaApi.exportarInventario().catch((error) => alert(error.message)));
+  /* Los botones globales solo se enganchan una vez: bindInventoryActions se llama en
+     cada repintado de la tabla y antes duplicaba los listeners (varias ventanas al guardar). */
+  if (!bindInventoryActions.accionesGlobales) {
+    bindInventoryActions.accionesGlobales = true;
+    document.getElementById('addProductBtn')?.addEventListener('click', () => openProductModal().catch((error) => toastKaja(error.message || 'No se pudo abrir el formulario', 'err')));
+    document.getElementById('manageCategoriesBtn')?.addEventListener('click', () => openCategoryManagerApi().catch((error) => toastKaja(error.message || 'No se pudieron abrir las categorías', 'err')));
+    document.getElementById('exportInventoryBtn')?.addEventListener('click', () => KajaApi.exportarInventario().catch((error) => toastKaja(error.message || 'No se pudo exportar', 'err')));
+  }
+
   document.querySelectorAll('.btn-editar-producto').forEach((button) => {
-    button.addEventListener('click', () => {
+    button.onclick = () => {
       try {
-        const raw = (button.dataset.producto || '{}').replace(/'/g, "'");
-        const producto = JSON.parse(raw);
-        openProductModal(producto).catch((error) => alert(error.message));
-      } catch (e) { alert('NO SE PUDO ABRIR EL PRODUCTO PARA EDITAR'); }
-    });
+        const producto = JSON.parse(button.dataset.producto || '{}');
+        openProductModal(producto).catch((error) => toastKaja(error.message || 'No se pudo abrir el producto', 'err'));
+      } catch (error) { toastKaja('NO SE PUDO ABRIR EL PRODUCTO PARA EDITAR', 'err'); }
+    };
   });
+
   document.querySelectorAll('.btn-eliminar-producto').forEach((button) => {
-    button.addEventListener('click', async () => {
+    button.onclick = async () => {
       const id = Number(button.dataset.id || 0);
       if (!id) { toastKaja('ID DE PRODUCTO INVALIDO', 'err'); return; }
-      if (!window.confirm('¿ELIMINAR ESTE PRODUCTO DE FORMA DEFINITIVA? Esta acción no se puede deshacer.')) return;
+      const nombre = decodeURIComponent(button.dataset.nombre || '');
+      if (!window.confirm(`¿ELIMINAR "${nombre}" DE FORMA DEFINITIVA?\n\nEsta acción no se puede deshacer. Se borrará también su historial de movimientos.`)) return;
+      const textoOriginal = button.textContent;
       button.disabled = true;
+      button.textContent = 'Eliminando…';
       try {
         await KajaApi.eliminarProductoDefinitivo(id);
+        /* Se limpia la caché ANTES de repintar para que no vuelva el producto borrado. */
+        localStorage.setItem('kajaProductos', '[]');
         toastKaja('PRODUCTO ELIMINADO DEFINITIVAMENTE', 'ok');
-        const frescos = await fetchProductosApi();
-        localStorage.setItem('kajaProductos', JSON.stringify(frescos));
         loadSection('inventario');
       } catch (error) {
         button.disabled = false;
+        button.textContent = textoOriginal;
         toastKaja(error.message || 'ERROR AL ELIMINAR. VERIFICA PERMISOS DE EDITOR O ADMINISTRADOR.', 'err');
       }
-    });
+    };
   });
 }
 
@@ -1826,13 +1843,15 @@ function loadSection(section) {
     }
     /* PALETA DOBLE: TEMA OSCURO EN PANTALLA Y PAPEL BLANCO PARA IMPRESION / PDF */
     function paletaFactura(modo) {
+      /* logo: en ambos casos se muestra el LOGO ORIGINAL de KAJA con sus colores.
+         Antes en pantalla se invertia a blanco y no se reconnaia. */
       if (modo === 'impresion') {
         return {
           texto: '#0f172a', suave: '#334155', tenue: '#64748b',
           acento: '#0369a1', resaltado: '#b45309',
           borde: '#cbd5e1', bordeSuave: '#e2e8f0',
           okBg: '#dcfce7', okTexto: '#166534', noBg: '#fee2e2', noTexto: '#991b1b',
-          logo: 'none'
+          logo: 'none', logoFondo: '#ffffff'
         };
       }
       return {
@@ -1840,7 +1859,7 @@ function loadSection(section) {
         acento: '#7dd3fc', resaltado: '#facc15',
         borde: 'rgba(148,163,184,0.25)', bordeSuave: 'rgba(148,163,184,0.1)',
         okBg: 'rgba(34,197,94,.2)', okTexto: '#86efac', noBg: 'rgba(239,68,68,.2)', noTexto: '#fca5a5',
-        logo: 'brightness(0) invert(1)'
+        logo: 'none', logoFondo: 'rgba(255,255,255,0.92)'
       };
     }
 
@@ -1862,8 +1881,8 @@ function loadSection(section) {
           ${estado === 'ANULADA' ? '<div style="position:absolute;top:40%;left:50%;transform:translate(-50%,-50%) rotate(-20deg);border:3px solid #ef4444;color:#ef4444;font-size:2rem;font-weight:900;padding:8px 24px;border-radius:12px;opacity:0.85;pointer-events:none;z-index:2;">ANULADA</div>' : ''}
           <div class="invoice-head">
             <div class="invoice-brand">
-              <div class="ticket-mark" aria-label="KAJA" style="background: transparent; border: none; padding: 0;">
-                <img src="../KAJA-FRONTED/assets/logo-kaja.png" alt="Logo KAJA" style="width: 48px; height: 48px; object-fit: contain; filter: ${c.logo};" />
+              <div class="ticket-mark" aria-label="KAJA" style="background:${c.logoFondo}; border:1px solid ${c.borde}; padding:4px; border-radius:12px; display:flex; align-items:center; justify-content:center;">
+                <img src="../KAJA-FRONTED/assets/logo-kaja.png" alt="Logo KAJA" style="width: 54px; height: 54px; object-fit: contain; filter: ${c.logo};" />
               </div>
               <div>
                 <h4 style="margin:0;color:${c.texto};font-size:1.15rem;">${emp.nombre}</h4>
@@ -2430,7 +2449,7 @@ function loadSection(section) {
               <td>
                 <div class="d-flex gap-2">
                   <button type="button" class="btn btn-editar-producto" data-producto='${JSON.stringify(producto).replace(/'/g, '&#39;')}'>Editar</button>
-                  <button type="button" class="btn btn-eliminar-producto" data-id="${producto.id}">Eliminar</button>
+                  <button type="button" class="btn btn-eliminar-producto" data-id="${producto.id}" data-nombre="${encodeURIComponent(producto.nombre || '')}">Eliminar</button>
                 </div>
               </td>
             </tr>

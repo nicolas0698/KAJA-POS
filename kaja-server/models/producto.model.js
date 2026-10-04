@@ -88,29 +88,50 @@ const Producto = {
     },
 
     /* ELIMINADO DEFINITIVO DE PRODUCTO POR ID Y EMPRESA.
-       Se elimina físicamente del catálogo para cumplir la regla del sistema.
-       El historial de ventas y movimientos se conserva desasociando el producto, sin borrar la venta ni dejarlo activo. */
+       Se elimina fisicamente del catalogo para cumplir la regla del sistema.
+       El historial de ventas se conserva: se desasocian los detalles (SET NULL cuando
+       la columna lo permite) y los movimientos de inventario del producto se borran,
+       porque su producto_id es NOT NULL y bloqueaba el DELETE con error de FK. */
     async eliminar(id, empresa_id, forzar = true) {
         const connection = await conexion.getConnection();
         try {
             await connection.beginTransaction();
 
-            const [ventaDetalleColumns] = await connection.query(
-                `SELECT 1 FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'venta_detalles' AND column_name = 'empresa_id' LIMIT 1`
+            /* 1) DETALLES DE VENTA: se desasocian (NULL) si la columna lo admite. */
+            const [detalleCols] = await connection.query(
+                `SELECT is_nullable FROM information_schema.columns
+                 WHERE table_schema = DATABASE() AND table_name = 'venta_detalles' AND column_name = 'producto_id' LIMIT 1`
             );
-            if (ventaDetalleColumns.length) {
-                await connection.query('UPDATE venta_detalles SET producto_id = NULL WHERE producto_id = ? AND empresa_id = ?', [id, empresa_id]).catch(() => {});
+            if (detalleCols.length && String(detalleCols[0].is_nullable).toUpperCase() === 'YES') {
+                await connection.query('UPDATE venta_detalles SET producto_id = NULL WHERE producto_id = ?', [id]);
+            }
+
+            /* 2) MOVIMIENTOS DE INVENTARIO: producto_id es NOT NULL, por eso se BORRAN
+                  los movimientos del producto en vez de dejarlos huerfanos. */
+            const [movCols] = await connection.query(
+                `SELECT is_nullable FROM information_schema.columns
+                 WHERE table_schema = DATABASE() AND table_name = 'movimientos_inventario' AND column_name = 'producto_id' LIMIT 1`
+            );
+            if (movCols.length && String(movCols[0].is_nullable).toUpperCase() === 'YES') {
+                await connection.query('UPDATE movimientos_inventario SET producto_id = NULL WHERE producto_id = ?', [id]);
             } else {
-                await connection.query('UPDATE venta_detalles SET producto_id = NULL WHERE producto_id = ?', [id]).catch(() => {});
+                await connection.query('DELETE FROM movimientos_inventario WHERE producto_id = ?', [id]);
             }
 
-            const [movimientoColumns] = await connection.query(
-                `SELECT 1 FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'movimientos_inventario' AND column_name = 'producto_id' LIMIT 1`
+            /* 3) AUDITORIA: si existe la columna producto_id, se desasocia igual. */
+            const [audCols] = await connection.query(
+                `SELECT is_nullable FROM information_schema.columns
+                 WHERE table_schema = DATABASE() AND table_name = 'auditoria' AND column_name = 'producto_id' LIMIT 1`
             );
-            if (movimientoColumns.length) {
-                await connection.query('UPDATE movimientos_inventario SET producto_id = NULL WHERE producto_id = ?', [id]).catch(() => {});
+            if (audCols.length) {
+                if (String(audCols[0].is_nullable).toUpperCase() === 'YES') {
+                    await connection.query('UPDATE auditoria SET producto_id = NULL WHERE producto_id = ?', [id]);
+                } else {
+                    await connection.query('DELETE FROM auditoria WHERE producto_id = ?', [id]);
+                }
             }
 
+            /* 4) BORRADO DEL PRODUCTO */
             let resultado;
             if (empresa_id == null || empresa_id === undefined || Number(empresa_id) === 0) {
                 [resultado] = await connection.query('DELETE FROM productos_producto WHERE id = ?', [id]);
