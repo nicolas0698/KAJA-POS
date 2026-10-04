@@ -55,7 +55,12 @@ const eliminarProducto = async (req, res) => {
         return res.status(200).json({ mensaje: forzar ? 'Producto eliminado definitivamente' : 'Producto eliminado correctamente' });
     } catch (error) {
         console.error('❌ Error al eliminar el producto:', error.message || error);
-        return res.status(500).json({ mensaje: 'Error al eliminar el producto' });
+        /* SE DEVUELVE EL MOTIVO REAL PARA PODER DIAGNOSTICAR (FK, columnas, permisos). */
+        return res.status(500).json({
+            mensaje: 'Error al eliminar el producto',
+            detalle: error.message || String(error),
+            codigo_sql: error.code || error.sqlState || null
+        });
     }
 };
 
