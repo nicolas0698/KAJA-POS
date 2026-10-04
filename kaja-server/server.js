@@ -13,6 +13,7 @@ const usuarioRoutes = require('./routes/usuario.routes');
 const rolRoutes = require('./routes/rol.routes');
 const categoriaRoutes = require('./routes/categoria.routes');
 const ventaRoutes = require('./routes/venta.routes');
+const turnoRoutes = require('./routes/turno.routes');
 const reporteRoutes = require('./routes/reporte.routes');
 const exportRoutes = require('./routes/export.routes');
 
@@ -46,6 +47,7 @@ app.use('/api/usuarios', usuarioRoutes);
 app.use('/api/roles', rolRoutes);
 app.use('/api/categorias', categoriaRoutes);
 app.use('/api/ventas', ventaRoutes);
+app.use('/api/turnos', turnoRoutes);
 app.use('/api/reportes', reporteRoutes);
 app.use('/api/exportaciones', exportRoutes);
 app.use('/api/productos', productoRoutes); // productos en /api/productos

@@ -137,6 +137,25 @@ const TABLE_DDLS = [
         CONSTRAINT fk_ventas_empresa FOREIGN KEY (empresa_id) REFERENCES empresas (id),
         CONSTRAINT fk_ventas_usuario FOREIGN KEY (usuario_id) REFERENCES usuarios (id)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`],
+    ['turnos', `CREATE TABLE IF NOT EXISTS turnos (
+        id INT NOT NULL AUTO_INCREMENT,
+        empresa_id INT NOT NULL,
+        nombre VARCHAR(60) NOT NULL,
+        fecha DATE NOT NULL,
+        hora_inicio TIME NOT NULL,
+        hora_fin TIME NOT NULL,
+        usuario_id INT NULL,
+        estado ENUM('PROGRAMADO','EN_CURSO','CERRADO') NOT NULL DEFAULT 'PROGRAMADO',
+        notas VARCHAR(255) NULL,
+        fecha_creacion DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY (id),
+        KEY idx_turnos_empresa_fecha (empresa_id, fecha),
+        CONSTRAINT fk_turnos_empresa FOREIGN KEY (empresa_id) REFERENCES empresas (id),
+        CONSTRAINT fk_turnos_usuario FOREIGN KEY (usuario_id) REFERENCES usuarios (id)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`],
+    ['auditoria', `CREATE TABLE IF NOT EXISTS auditoria (
+        CONSTRAINT fk_ventas_usuario FOREIGN KEY (usuario_id) REFERENCES usuarios (id)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`],
     ['venta_detalles', `CREATE TABLE IF NOT EXISTS venta_detalles (
         id BIGINT NOT NULL AUTO_INCREMENT,
         venta_id BIGINT NOT NULL,
@@ -207,6 +226,13 @@ const COLUMNS = [
    venta se conserva (codigo, nombre, cantidad y precio) y solo se desasocia del producto. */
 const NULLABLES = [
     ['venta_detalles', 'producto_id']
+];
+
+/* PERMISOS BASE (idempotente: INSERT IGNORE es valido en MySQL).
+   Sin la fila en la tabla permisos, authService no podria asignar el permiso al rol. */
+const PERMISOS = [
+    ['TURNO_GESTIONAR', 'Programar y eliminar turnos'],
+    ['REPORTE_EXPORTAR', 'Exportar reportes']
 ];
 
 const ROLES = [
@@ -288,6 +314,17 @@ const ensureSchema = async (db = conexionPool) => {
             NOT NULL DEFAULT 'CAJERO'`);
     } catch (error) {
         console.warn('⚠️ No se pudo ampliar el ENUM de roles:', error.message || error);
+    }
+
+    /* PERMISOS BASE */
+    try {
+        for (const [codigo, nombre] of PERMISOS) {
+            const [existentes] = await db.query('SELECT id FROM permisos WHERE codigo = ? LIMIT 1', [codigo]);
+            if (existentes.length) continue;
+            await db.query('INSERT IGNORE INTO permisos (codigo, nombre) VALUES (?, ?)', [codigo, nombre]);
+        }
+    } catch (error) {
+        console.warn('⚠️ No se pudieron sembrar los permisos:', error.message || error);
     }
 
     /* ROLES BASE (por nombre, sin depender de claves unicas heredadas) */

@@ -1,5 +1,38 @@
 const conexion = require('../config/conexion');
 
+/* RESUELVE LA CATEGORIA DE UN PRODUCTO.
+   El formulario puede mandar la categoria por NOMBRE (lista desplegable o texto libre),
+   por eso aqui se busca por nombre y, si no existe, se crea para esa empresa.
+   Asi el producto siempre queda con categoria_id real y nunca se muestra como "General". */
+const GENERAL = 'general';
+
+const normalizar = (texto) => String(texto || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .trim()
+    .toLowerCase();
+
+const resolverCategoriaId = async (empresa_id, { categoria_id, categoria }) => {
+    /* 1) Si llega el ID y existe en esa empresa, se usa tal cual */
+    const idNumerico = Number(categoria_id);
+    if (Number.isInteger(idNumerico) && idNumerico > 0) {
+        const [porId] = await conexion.query('SELECT id FROM categorias WHERE id = ? AND empresa_id = ? LIMIT 1', [idNumerico, empresa_id]);
+        if (porId.length) return porId[0].id;
+    }
+
+    /* 2) Si no hay ID valido, se busca por nombre (ignora mayusculas y acentos) */
+    const nombre = String(categoria || '').trim();
+    if (!nombre || normalizar(nombre) === GENERAL) return null;
+
+    const [existentes] = await conexion.query('SELECT id, nombre FROM categorias WHERE empresa_id = ?', [empresa_id]);
+    const coincide = existentes.find((fila) => normalizar(fila.nombre) === normalizar(nombre));
+    if (coincide) return coincide.id;
+
+    /* 3) Categoria nueva: se registra para que pueda reutilizarse */
+    const [creada] = await conexion.query('INSERT INTO categorias (empresa_id, nombre, icono, activo) VALUES (?, ?, NULL, 1)', [empresa_id, nombre]);
+    return creada.insertId;
+};
+
 const generarCodigoAutomatico = async (empresa_id) => {
     const [rows] = await conexion.query(
         'SELECT COALESCE(MAX(id), 0) + 1 AS siguiente FROM productos_producto WHERE empresa_id = ?',
@@ -64,25 +97,27 @@ const Producto = {
 
     async crear(producto, empresa_id) {
         const codigoGenerado = (producto.codigo || '').trim() || await generarCodigoAutomatico(empresa_id);
+        const categoriaId = await resolverCategoriaId(empresa_id, producto);
         const precioCompra = Number(producto.precio_compra ?? producto.precioCompra ?? 0);
         const precioVenta = Number(producto.precio ?? producto.precioVenta ?? 0);
         const [resultado] = await conexion.query(
             `INSERT INTO productos_producto
              (empresa_id, categoria_id, codigo, nombre, descripcion, precio_compra, precio, stock, activo, fecha_creacion)
              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())`,
-            [empresa_id, producto.categoria_id || null, codigoGenerado, producto.nombre, producto.descripcion || '', precioCompra, precioVenta, producto.stock, producto.activo ?? 1]
+            [empresa_id, categoriaId, codigoGenerado, producto.nombre, producto.descripcion || '', precioCompra, precioVenta, producto.stock, producto.activo ?? 1]
         );
         return resultado;
     },
 
     async actualizar(id, producto, empresa_id) {
+        const categoriaId = await resolverCategoriaId(empresa_id, producto);
         const precioCompra = Number(producto.precio_compra ?? producto.precioCompra ?? 0);
         const precioVenta = Number(producto.precio ?? producto.precioVenta ?? 0);
         const [resultado] = await conexion.query(
             `UPDATE productos_producto
              SET categoria_id = ?, codigo = ?, nombre = ?, descripcion = ?, precio_compra = ?, precio = ?, stock = ?, activo = ?
              WHERE id = ? AND empresa_id = ?`,
-            [producto.categoria_id || null, producto.codigo, producto.nombre, producto.descripcion || '', precioCompra, precioVenta, producto.stock, producto.activo ?? 1, id, empresa_id]
+            [categoriaId, producto.codigo, producto.nombre, producto.descripcion || '', precioCompra, precioVenta, producto.stock, producto.activo ?? 1, id, empresa_id]
         );
         return resultado;
     },

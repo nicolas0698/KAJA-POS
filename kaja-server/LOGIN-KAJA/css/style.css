@@ -2575,6 +2575,119 @@ p, span, small, label, td, th, li, button, input, select, textarea, .status-badg
 .kaja-rotate-bar { height: 6px; border-radius: 999px; background: rgba(148,163,184,.15); overflow: hidden; margin-top: 10px; }
 .kaja-rotate-bar span { display: block; height: 100%; width: 0%; background: linear-gradient(90deg,#38bdf8,#facc15); transition: width .2s linear; }
 .kaja-viewer-nav { display: flex; flex-wrap: wrap; gap: 8px; }
+/* ============================================================
+   DASHBOARD CLICKEABLE + ESTILO SUIZO
+   Tarjetas y paneles navegables con retícula mínima, acento único
+   y mucho aire. Sin sombras pesadas ni degradados.
+   ============================================================ */
+.dash-go {
+  display: block;
+  width: 100%;
+  text-align: left;
+  cursor: pointer;
+  font: inherit;
+  color: inherit;
+  border: 1px solid rgba(148, 163, 184, .18);
+  background: rgba(15, 23, 42, .55);
+  transition: border-color .18s ease, background .18s ease, transform .18s ease;
+}
+.dash-go:hover,
+.dash-go:focus-visible {
+  border-color: rgba(250, 204, 21, .55);
+  background: rgba(15, 23, 42, .85);
+  transform: translateY(-2px);
+  outline: none;
+}
+.dash-go:hover::after,
+.dash-go:focus-visible::after {
+  content: "\f061";
+  font-family: "Font Awesome 6 Free";
+  font-weight: 900;
+  position: absolute;
+  top: 12px; right: 14px;
+  font-size: 11px;
+  color: rgba(250, 204, 21, .85);
+}
+.cards .card.dash-go,
+.dashboard-insights .dash-go,
+.analytics-grid .dash-go { position: relative; padding: 16px; border-radius: 4px; }
+.analytics-grid .dash-go .panel-header { pointer-events: none; }
+.kaja-viewer-box canvas { cursor: pointer; }
+.dash-turno-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 14px;
+  border: 1px solid rgba(250, 204, 21, .28);
+  border-radius: 2px;
+  background: rgba(250, 204, 21, .06);
+  color: #e2e8f0;
+  font-size: .72rem;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+}
+.dash-turno-chip b { color: #facc15; font-weight: 600; }
+
+/* PROGRAMACION DE TURNOS */
+.turnos-panel { padding: 16px; border-radius: 4px; }
+.turno-form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 10px;
+  align-items: end;
+  margin: 12px 0 16px;
+  padding: 14px 0 16px;
+  border-top: 1px solid rgba(148, 163, 184, .14);
+  border-bottom: 1px solid rgba(148, 163, 184, .14);
+}
+.turno-campo { display: flex; flex-direction: column; gap: 6px; }
+.turno-campo label {
+  font-size: 10px;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  color: #94a3b8;
+}
+.turno-campo input,
+.turno-campo select {
+  background: #0f172a;
+  border: 1px solid rgba(148, 163, 184, .22);
+  border-radius: 2px;
+  color: #f8fafc;
+  padding: 8px 10px;
+  font-size: .85rem;
+}
+.turno-campo input:focus,
+.turno-campo select:focus { outline: none; border-color: rgba(250, 204, 21, .6); }
+.turnos-list { display: flex; flex-direction: column; }
+.turno-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 2px;
+  border-bottom: 1px solid rgba(148, 163, 184, .1);
+}
+.turno-row:last-child { border-bottom: none; }
+.turno-info { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
+.turno-info strong { font-size: .85rem; color: #f8fafc; font-weight: 600; }
+.turno-info small { font-size: .72rem; color: #94a3b8; }
+.turno-estado {
+  font-size: 9px;
+  letter-spacing: .12em;
+  padding: 4px 9px;
+  border-radius: 2px;
+  border: 1px solid rgba(148, 163, 184, .3);
+  color: #cbd5e1;
+  white-space: nowrap;
+}
+.turno-estado.estado-en_curso { border-color: rgba(250, 204, 21, .6); color: #facc15; }
+.turno-estado.estado-cerrado { border-color: rgba(148, 163, 184, .18); color: #64748b; }
+.turno-acciones { display: flex; gap: 10px; }
+.turno-acciones .btn-link { font-size: .72rem; text-transform: none; letter-spacing: .04em; }
+@media (max-width: 720px) {
+  .turno-row { flex-wrap: wrap; }
+  .turno-acciones { width: 100%; justify-content: flex-end; }
+}
+
 
 /* PIE LEGAL DE LA FACTURA (LEGISLACION COLOMBIANA DIAN) */
 .ticket-legal {
@@ -3230,5 +3343,58 @@ table tbody tr:hover {
 
 .ticket-preview .ticket-box {
   margin: 0;
+}
+
+
+/* ─────────────────────────────────────────────────────────────
+   OVERRIDE FINAL: ESTILO SUIZO PLANO EN LOS ELEMENTOS CLICKEABLES
+   (debe ir al final para ganar a los degradados y al glow previo)
+   ───────────────────────────────────────────────────────────── */
+.cards .card.dash-go,
+.analytics-grid .dash-go,
+.dashboard-insights .dash-go {
+  background: #0b1220;
+  border: 1px solid rgba(148, 163, 184, .18);
+  border-radius: 3px;
+  box-shadow: none;
+  padding: 18px;
+}
+.cards .card.dash-go:hover,
+.analytics-grid .dash-go:hover,
+.dashboard-insights .dash-go:hover {
+  background: #0f172a;
+  border-color: rgba(250, 204, 21, .5);
+  box-shadow: none !important;
+  transform: translateY(-2px);
+}
+.cards .card.dash-go .card-icon { border-radius: 2px; }
+.turnos-panel {
+  background: #0b1220;
+  border: 1px solid rgba(148, 163, 184, .18);
+  border-radius: 3px;
+  box-shadow: none;
+}
+/* Visor estadistico: lienzo plano, fondo sobrio y rejilla minima */
+.kaja-viewer {
+  background: #0b1220;
+  border: 1px solid rgba(148, 163, 184, .18);
+  border-radius: 3px;
+  box-shadow: none;
+}
+.kaja-viewer canvas { cursor: pointer; }
+.kaja-rotate-bar { background: rgba(148, 163, 184, .12); border-radius: 999px; height: 4px; }
+.kaja-rotate-bar span { background: #facc15; }
+.insight-panel .insight-header h2 {
+  font-size: 1.15rem;
+  font-weight: 600;
+  letter-spacing: .18em;
+  text-transform: uppercase;
+  color: #f8fafc;
+}
+.chart-toggle {
+  border-radius: 2px;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  font-size: .68rem;
 }
 

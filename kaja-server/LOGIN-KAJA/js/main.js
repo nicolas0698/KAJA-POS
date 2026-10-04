@@ -576,6 +576,17 @@ function renderDashboardChart(view, productos) {
 
 /* VISOR ESTADISTICO: UN GRAFICO VISIBLE CON SELECTOR MANUAL Y ROTACION AUTOMATICA CON BARRA DE TIEMPO */
 let kajaStatActual = 'barras'; let kajaStatTimer = null; let kajaStatProg = 0;
+/* PALETA SUIZA: un solo acento (amarillo KAJA) + grises neutros, sin degradados ni sombras.
+   Se declara a nivel de modulo para que todas las graficas usen exactamente los mismos tonos. */
+const KAJA_PALETA = {
+  acento: '#facc15',
+  acentoSuave: 'rgba(250,204,21,.14)',
+  acentoHover: 'rgba(250,204,21,.26)',
+  neutro: 'rgba(148,163,184,.34)',
+  neutroHover: 'rgba(203,213,225,.62)',
+  texto: '#94a3b8',
+  tinta: '#0b1220'
+};
 const KAJA_STAT_META = { barras: ['Barras por categoría', 'Comparar valores', 'Barras rectangulares para comparar valores entre categorías.'], linea: ['Línea en el tiempo', 'Tendencia', 'Puntos unidos por líneas: cambio numérico en el tiempo.'], pastel: ['Circular / Pastel', 'Proporción', 'Porciones del total por categoría.'], histograma: ['Histograma precios', 'Intervalos', 'Barras juntas por intervalos de precio.'], dispersion: ['Dispersión', 'Stock vs Precio', 'Puntos en plano cartesiano: relación stock-precio.'], caja: ['Caja / Boxplot precios', 'Mediana y cuartiles', 'Mediana, cuartiles y extremos.'] };
 function dibujarEstadisticasKaja(report) {
   if (!window.Chart) return;
@@ -606,10 +617,51 @@ function mostrarStatKaja(tipo) {
   if (!canvas || !window.Chart) return;
   if (canvas._chart) canvas._chart.destroy();
   const ctx = canvas.getContext('2d');
-  const gradAzul = ctx.createLinearGradient(0, 0, 0, 340); gradAzul.addColorStop(0, 'rgba(56,189,248,.95)'); gradAzul.addColorStop(1, 'rgba(99,102,241,.55)');
-  const gradOro = ctx.createLinearGradient(0, 0, 0, 340); gradOro.addColorStop(0, 'rgba(250,204,21,.95)'); gradOro.addColorStop(1, 'rgba(245,158,11,.45)');
-  const gradVerde = ctx.createLinearGradient(0, 0, 0, 340); gradVerde.addColorStop(0, 'rgba(52,211,153,.45)'); gradVerde.addColorStop(1, 'rgba(52,211,153,.05)');
-  const base = { responsive: true, maintainAspectRatio: false, animation: { duration: 900, easing: 'easeOutQuart' }, plugins: { legend: { labels: { color: '#e2e8f0', font: { size: 12, weight: 'bold' }, padding: 16 } }, tooltip: { backgroundColor: '#0f172a', borderColor: 'rgba(250,204,21,.4)', borderWidth: 1, titleColor: '#facc15', bodyColor: '#f8fafc', padding: 12, callbacks: { label: (c) => ' ' + formatMoney(c.parsed.y ?? c.parsed ?? c.raw) } } }, scales: { x: { grid: { color: 'rgba(148,163,184,.08)' }, ticks: { color: '#cbd5e1', font: { size: 11 } } }, y: { grid: { color: 'rgba(148,163,184,.1)' }, ticks: { color: '#cbd5e1', callback: (v) => v >= 1000 ? (v / 1000) + 'k' : v } } } };
+  /* PALETA SUIZA (ver KAJA_PALETA arriba): un acento y grises, sin degradados */
+  const ACENTO = KAJA_PALETA.acento;
+  const ACENTO_SUAVE = KAJA_PALETA.acentoSuave;
+  const NEUTRO = KAJA_PALETA.neutro;
+  const NEUTRO_HOVER = KAJA_PALETA.neutroHover;
+  const gradAzul = ACENTO_SUAVE;
+  const gradOro = ACENTO_SUAVE;
+  const gradVerde = 'transparent';
+  /* ESTILO "SUIZO": paleta monocroma, sin degradados ni sombras, rejilla minima,
+   trazo fino y mucho aire. Tipografia pequena, mayusculas espaciadas y mucho blanco. */
+const base = {
+  responsive: true,
+  maintainAspectRatio: false,
+  animation: { duration: 420, easing: 'easeOutQuart' },
+  layout: { padding: { top: 8, right: 12, bottom: 0, left: 4 } },
+  plugins: {
+    legend: { display: false },
+    tooltip: {
+      backgroundColor: 'rgba(2,6,23,.96)',
+      borderColor: 'rgba(148,163,184,.28)',
+      borderWidth: 1,
+      cornerRadius: 4,
+      titleColor: '#f8fafc',
+      titleFont: { size: 11, weight: '600', family: 'Inter, system-ui, sans-serif' },
+      bodyColor: '#cbd5e1',
+      bodyFont: { size: 11, weight: '400', family: 'Inter, system-ui, sans-serif' },
+      padding: 10,
+      displayColors: false,
+      callbacks: { label: (c) => ' ' + formatMoney(c.parsed.y ?? c.parsed ?? c.raw) }
+    }
+  },
+  scales: {
+    x: {
+      grid: { display: false },
+      border: { color: 'rgba(148,163,184,.22)' },
+      ticks: { color: '#94a3b8', font: { size: 10, weight: '500', letterSpacing: '.08em' }, padding: 6, maxRotation: 0, autoSkip: true }
+    },
+    y: {
+      beginAtZero: true,
+      grid: { color: 'rgba(148,163,184,.10)', drawTicks: false },
+      border: { display: false, dash: [2, 3] },
+      ticks: { color: '#94a3b8', font: { size: 10, weight: '500' }, padding: 8, maxTicksLimit: 5, callback: (v) => v >= 1000000 ? (v / 1000000).toFixed(1) + 'M' : v >= 1000 ? (v / 1000) + 'k' : v }
+    }
+  }
+};
   let cfg = null;
   if (tipo === 'barras') {
     const hayVentas = (datos.top && datos.top.length && datos.top.some((t) => Number(t.total || 0) > 0)) ||
@@ -630,10 +682,11 @@ function mostrarStatKaja(tipo) {
           label: dsLabel,
           data: items.length ? items.map((c) => Number(c.total || 0)) : [0],
           backgroundColor: gradAzul,
-          borderColor: '#38bdf8',
+          borderColor: ACENTO,
           borderWidth: 1,
-          borderRadius: 10,
-          maxBarThickness: 42
+          borderRadius: 0,
+          hoverBackgroundColor: 'rgba(250,204,21,.26)',
+          maxBarThickness: 26
         }]
       },
       options: {
@@ -661,14 +714,15 @@ function mostrarStatKaja(tipo) {
         datasets: [{
           label: 'VENTAS DIARIAS',
           data: dias.map((d) => Number(d.total || 0)),
-          borderColor: '#34d399',
+          borderColor: ACENTO,
           backgroundColor: gradVerde,
-          fill: true,
-          tension: .45,
-          pointRadius: 5,
-          pointBackgroundColor: '#facc15',
+          fill: false,
+          tension: 0,
+          pointRadius: 0,
+          pointHoverRadius: 4,
+          pointBackgroundColor: ACENTO,
           pointBorderColor: '#0f172a',
-          borderWidth: 3
+          borderWidth: 2
         }]
       },
       options: base
@@ -702,20 +756,29 @@ function mostrarStatKaja(tipo) {
         datasets: [{
           label: dsLabel,
           data: vals,
-          backgroundColor: ['#38bdf8', '#facc15', '#34d399', '#f87171', '#a78bfa', '#fb923c', '#38bdf8'],
-          borderColor: '#0f172a',
-          borderWidth: 3,
-          hoverOffset: 10
+          backgroundColor: [KAJA_PALETA.acento, KAJA_PALETA.neutro, 'rgba(250,204,21,.45)', 'rgba(148,163,184,.22)', 'rgba(148,163,184,.14)', 'rgba(148,163,184,.30)', 'rgba(250,204,21,.30)'],
+          borderColor: 'rgba(2,6,23,1)',
+          borderWidth: 2,
+          hoverOffset: 4
         }]
       },
       options: {
         responsive: true,
         maintainAspectRatio: false,
-        cutout: '62%',
-        animation: { animateRotate: true, duration: 1000 },
+        cutout: '68%',
+        animation: { animateRotate: true, duration: 480 },
         plugins: {
-          legend: { position: 'bottom', labels: { color: '#e2e8f0', padding: 14 } },
+          legend: {
+            position: 'bottom',
+            labels: { color: '#94a3b8', boxWidth: 8, boxHeight: 8, usePointStyle: true, pointStyle: 'rect', padding: 14, font: { size: 10, weight: '500', letterSpacing: '.06em' } }
+          },
           tooltip: {
+            backgroundColor: 'rgba(2,6,23,.96)',
+            borderColor: 'rgba(148,163,184,.28)',
+            borderWidth: 1,
+            cornerRadius: 4,
+            displayColors: false,
+            padding: 10,
             callbacks: {
               label: (c) => ' ' + c.label + ': ' + (dsLabel.includes('STOCK') ? (c.parsed + ' und') : formatMoney(c.parsed))
             }
@@ -727,7 +790,7 @@ function mostrarStatKaja(tipo) {
   if (tipo === 'histograma') {
     const precios = (datos.inv || []).map((p) => Number(p.precio || 0)).filter((v) => v > 0);
     if (!precios.length) {
-      cfg = { type: 'bar', data: { labels: ['Sin inventario'], datasets: [{ label: 'PRODUCTOS POR RANGO DE PRECIO', data: [0], backgroundColor: gradOro, borderRadius: 8 }] }, options: base };
+      cfg = { type: 'bar', data: { labels: ['Sin inventario'], datasets: [{ label: 'PRODUCTOS POR RANGO DE PRECIO', data: [0], backgroundColor: gradOro, borderRadius: 0 }] }, options: base };
     } else {
       const min = Math.min(...precios);
       const max = Math.max(...precios);
@@ -743,7 +806,7 @@ function mostrarStatKaja(tipo) {
         labels.push('$' + labelA + '-$' + labelB);
         counts.push(precios.filter((v) => v >= a && (i === n - 1 ? v <= b : v < b)).length);
       }
-      cfg = { type: 'bar', data: { labels, datasets: [{ label: 'PRODUCTOS POR RANGO DE PRECIO', data: counts, backgroundColor: gradOro, borderRadius: 8, maxBarThickness: 54 }] }, options: base };
+      cfg = { type: 'bar', data: { labels, datasets: [{ label: 'PRODUCTOS POR RANGO DE PRECIO', data: counts, backgroundColor: gradOro, borderRadius: 0, maxBarThickness: 30 }] }, options: base };
     }
   }
   if (tipo === 'dispersion') {
@@ -753,17 +816,29 @@ function mostrarStatKaja(tipo) {
       data: {
         datasets: [{
           label: 'STOCK VS PRECIO (TAMAÑO = VALOR EN INVENTARIO)',
-          data: pts.length ? pts.map((p) => ({ x: p.x, y: p.y, r: Math.max(5, Math.min(18, ((p.x * p.y) / 1000000) * 3 + 5)) })) : [{ x: 0, y: 0, r: 0 }],
-          backgroundColor: 'rgba(56,189,248,.65)',
-          borderColor: '#facc15',
-          borderWidth: 1.5
+          data: pts.length ? pts.map((p) => ({ x: p.x, y: p.y, r: Math.max(4, Math.min(14, ((p.x * p.y) / 1000000) * 3 + 4)) })) : [{ x: 0, y: 0, r: 0 }],
+          backgroundColor: 'rgba(250,204,21,.42)',
+          borderColor: ACENTO,
+          borderWidth: 1
         }]
       },
       options: {
         ...base,
         scales: {
-          x: { title: { display: true, text: 'STOCK DISPONIBLE', color: '#facc15' }, ticks: { color: '#cbd5e1' }, grid: { color: 'rgba(148,163,184,.08)' } },
-          y: { title: { display: true, text: 'PRECIO UNITARIO', color: '#facc15' }, ticks: { color: '#cbd5e1', callback: (v) => '$' + (v / 1000) + 'k' }, grid: { color: 'rgba(148,163,184,.1)' } }
+          x: {
+            beginAtZero: true,
+            title: { display: true, text: 'STOCK DISPONIBLE', color: '#94a3b8', font: { size: 10, weight: '500', letterSpacing: '.12em' } },
+            ticks: { color: '#94a3b8', font: { size: 10 } },
+            grid: { display: false },
+            border: { color: 'rgba(148,163,184,.22)' }
+          },
+          y: {
+            beginAtZero: true,
+            title: { display: true, text: 'PRECIO UNITARIO', color: '#94a3b8', font: { size: 10, weight: '500', letterSpacing: '.12em' } },
+            ticks: { color: '#94a3b8', font: { size: 10 }, callback: (v) => '$' + (v / 1000) + 'k' },
+            grid: { color: 'rgba(148,163,184,.10)', drawTicks: false },
+            border: { display: false }
+          }
         }
       }
     };
@@ -1021,12 +1096,17 @@ async function openProductModal(producto = null) {
   const editing = Boolean(producto && producto.id);
   let categorias = [];
   let productosExistentes = [];
+  /* Se usan los REGISTROS de categoria (id + nombre), no solo los nombres:
+     el select debe enviar categoria_id porque es la FK que guarda la agrupacion real. */
   try {
-    categorias = normalizeCategoriaList(await KajaApi.categorias({ activo: 1 }));
+    categorias = normalizeCategoriaRecords(await KajaApi.categorias({ activo: 1 }));
   } catch (error) {
-    categorias = getCategoriasDisponibles();
+    categorias = normalizeCategoriaRecords(getCategoriasDisponibles());
   }
-  if (!categorias.length) categorias = getCategoriasDisponibles();
+  if (!categorias.length) categorias = normalizeCategoriaRecords(getCategoriasDisponibles());
+  /* "General" como categoria real de la BD duplica la opcion "sin categoria":
+     se quita del desplegable para que el usuario no vea dos opciones iguales. */
+  categorias = categorias.filter((categoria) => String(categoria.nombre || '').trim().toLowerCase() !== 'general');
 
   try {
     productosExistentes = await fetchProductosApi();
@@ -1048,10 +1128,19 @@ async function openProductModal(producto = null) {
   const siguienteNum = maxId + 1;
   const generatedProductCode = editing ? (producto?.codigo || '') : `PRD-${String(siguienteNum).padStart(5, '0')}`;
 
-  const categoriaActual = producto?.categoria_id || categorias.find((categoria) => String(categoria).toLowerCase() === String(producto?.categoria || '').toLowerCase()) || categorias[0] || '';
-  const categoriaOptions = categorias.map((categoria) => `
-    <option value="${categoria}" ${String(categoria).toLowerCase() === String(categoriaActual || '').toLowerCase() ? 'selected' : ''}>${categoria}</option>
-  `).join('') || '<option value="General">General</option>';
+  /* El option guarda el id en value y el nombre en data-nombre.
+     Al editar se marca la categoria real del producto (por id y, si no hay, por nombre). */
+  const nombreActual = String(producto?.categoria || '').trim().toLowerCase();
+  const idActual = Number(producto?.categoria_id || 0) || null;
+  const categoriaOptions = [
+    '<option value="" data-nombre="General">General (sin categoría)</option>',
+    ...categorias.map((categoria) => {
+      const id = Number(categoria.id || 0) || '';
+      const nombre = categoria.nombre;
+      const seleccionada = (idActual && id === idActual) || (!idActual && nombre.toLowerCase() === nombreActual);
+      return `<option value="${id}" data-nombre="${nombre}" ${seleccionada ? 'selected' : ''}>${nombre}</option>`;
+    })
+  ].join('');
 
   const modalHtml = `
     <div class="modal fade show" tabindex="-1" style="display:block; background: rgba(15, 23, 42, 0.72);">
@@ -1134,7 +1223,7 @@ async function openProductModal(producto = null) {
   modal.querySelector('#clearCategoryBtn')?.addEventListener('click', () => {
     const sel = modal.querySelector('select[name="categoria"]');
     const man = modal.querySelector('input[name="categoria_manual"]');
-    if (sel) sel.value = 'General';
+    if (sel) sel.value = '';
     if (man) man.value = '';
   });
 
@@ -1157,27 +1246,32 @@ async function openProductModal(producto = null) {
     event.preventDefault();
     const form = event.currentTarget;
     const manualCategory = String(form.categoria_manual.value || '').trim();
-    const selectedCategory = form.categoria.value;
-    const categoriaNombre = manualCategory || selectedCategory || 'General';
-    const normalizedCategory = categoriaNombre.trim();
+    const seleccion = form.categoria;
+    const selectedId = Number(seleccion.value || 0) || null;
+    const selectedName = String(seleccion.selectedOptions?.[0]?.dataset.nombre || '').trim();
 
-    let categoriaId = null;
+    /* Categoria definitiva: la escrita a mano tiene prioridad sobre la del desplegable */
+    const normalizedCategory = manualCategory || selectedName;
+    const esGeneral = !normalizedCategory || normalizedCategory.toLowerCase() === 'general';
+
+    let categoriaId = selectedId;
     if (manualCategory) {
+      /* Categoria nueva escrita a mano: se registra en la BD y se reutiliza */
       const nextCategories = [...new Set([...getCategoriasDisponibles(), manualCategory])];
       guardarCategorias(nextCategories);
       try {
         const createdCategory = await KajaApi.crearCategoria(manualCategory, inferCategoryIcon(manualCategory));
-        categoriaId = Number(createdCategory?.id || 0) || null;
+        categoriaId = Number(createdCategory?.id || 0) || categoriaId;
       } catch (error) {
-        categoriaId = null;
+        /* Si la categoria ya existe, el backend la resuelve por nombre */
       }
     }
 
     const payload = {
       codigo: form.codigo.value.trim() || (editing ? '' : `PRD-${String(siguienteNum).padStart(5, '0')}`),
       nombre: form.nombre.value.trim(),
-      categoria_id: categoriaId,
-      categoria: normalizedCategory,
+      categoria_id: esGeneral ? null : categoriaId,
+      categoria: esGeneral ? 'General' : normalizedCategory,
       descripcion: form.descripcion.value.trim(),
       precio_compra: Number(form.precio_compra.value || 0),
       precio: Number(form.precio.value || 0),
@@ -1425,25 +1519,25 @@ function loadSection(section) {
       </div>
 
       <div class="cards kaja-kpi-compact" id="dashboardCards">
-        <div class="card"><div class="card-icon icon-blue"><i class="fa-solid fa-sack-dollar"></i></div><div class="card-copy"><h3>Ventas del día</h3><span id="ventasDia">$0</span></div></div>
-        <div class="card"><div class="card-icon icon-gold"><i class="fa-solid fa-file-invoice"></i></div><div class="card-copy"><h3>Facturas del día</h3><span id="facturasDia">0</span></div></div>
-        <div class="card"><div class="card-icon icon-gold"><i class="fa-solid fa-receipt"></i></div><div class="card-copy"><h3>Ticket promedio</h3><span id="ticketPromedio">$0</span></div></div>
-        <div class="card"><div class="card-icon icon-red"><i class="fa-solid fa-boxes-stacked"></i></div><div class="card-copy"><h3>Valor inventario</h3><span id="valorInventario">$0</span></div></div>
+        <button type="button" class="card dash-go" data-go="ventas"><div class="card-icon icon-blue"><i class="fa-solid fa-sack-dollar"></i></div><div class="card-copy"><h3>Ventas del día</h3><span id="ventasDia">$0</span></div></button>
+        <button type="button" class="card dash-go" data-go="ventas"><div class="card-icon icon-gold"><i class="fa-solid fa-file-invoice"></i></div><div class="card-copy"><h3>Facturas del día</h3><span id="facturasDia">0</span></div></button>
+        <button type="button" class="card dash-go" data-go="ventas"><div class="card-icon icon-gold"><i class="fa-solid fa-receipt"></i></div><div class="card-copy"><h3>Ticket promedio</h3><span id="ticketPromedio">$0</span></div></button>
+        <button type="button" class="card dash-go" data-go="inventario"><div class="card-icon icon-red"><i class="fa-solid fa-boxes-stacked"></i></div><div class="card-copy"><h3>Valor inventario</h3><span id="valorInventario">$0</span></div></button>
       </div>
       <div style="display:none;">
-        <span id="totalProductos">0</span><span id="productosActivos">0</span><span id="productosInactivos">0</span><span id="estadoSistema">Activo</span><span id="cajaActual">$0</span><span id="turnoActual">Mañana</span><span id="cajerosActivos">0</span><span id="stockBajo">0</span>
+        <span id="totalProductos">0</span><span id="productosActivos">0</span><span id="productosInactivos">0</span><span id="estadoSistema">Activo</span><span id="cajaActual">$0</span><span>Mañana</span><span id="cajerosActivos">0</span><span id="stockBajo">0</span>
       </div>
 
       <div class="dashboard-insights">
-        <div class="ring-panel">
+        <button type="button" class="ring-panel dash-go" data-go="inventario">
           <div class="progress-ring" id="stockRing"><span id="stockPercent">0%</span></div>
           <div>
             <h3>Disponibilidad</h3>
             <p id="stockHealth">Sin datos</p>
           </div>
-        </div>
+        </button>
 
-        <div class="bars-panel">
+        <button type="button" class="bars-panel dash-go" data-go="inventario">
           <h3>Stock por nivel</h3>
           <div class="level-row"><span>Alto</span><div class="progress-bar"><span id="stockAlta" style="width:0%"></span></div></div>
           <div class="level-row"><span>Medio</span><div class="progress-bar"><span id="stockMedia" style="width:0%"></span></div></div>
@@ -1455,36 +1549,48 @@ function loadSection(section) {
         <label>Desde<input id="dashDesde" type="date" /></label>
         <label>Hasta<input id="dashHasta" type="date" /></label>
         <button id="dashFiltrar" class="btn btn-kaja btn-sm" type="button">Filtrar</button>
-        <div class="ms-auto d-flex align-items-center gap-2">
-          <label class="mb-0 text-sm">Turno actual:</label>
-          <select id="turnoSelect" class="form-select form-select-sm bg-dark text-white border-secondary" style="width: 140px;">
-            <option value="Mañana">Mañana (06:00)</option>
-            <option value="Tarde" selected>Tarde (14:00)</option>
-            <option value="Noche">Noche (22:00)</option>
-          </select>
+          <div class="ms-auto d-flex align-items-center gap-2">
+            <span class="dash-turno-chip"><i class="fa-regular fa-clock"></i> Turno vigente: <b id="turnoActual">--</b></span>
+          </div>
         </div>
-      </div>
+
+        <!-- PROGRAMACION DE TURNOS (GUARDADA EN LA BASE DE DATOS) -->
+        <div class="panel-box turnos-panel" style="margin-top:14px;">
+          <div class="panel-header">
+            <h3>Programación de turnos</h3>
+            <span id="turnosResumen">Cargando...</span>
+          </div>
+          <form id="turnoForm" class="turno-form">
+            <div class="turno-campo"><label for="turnoNombre">Turno</label><input id="turnoNombre" name="nombre" type="text" value="Tarde" required></div>
+            <div class="turno-campo"><label for="turnoFecha">Fecha</label><input id="turnoFecha" name="fecha" type="date" required></div>
+            <div class="turno-campo"><label for="turnoInicio">Inicio</label><input id="turnoInicio" name="hora_inicio" type="time" value="14:00" required></div>
+            <div class="turno-campo"><label for="turnoFin">Fin</label><input id="turnoFin" name="hora_fin" type="time" value="22:00" required></div>
+            <div class="turno-campo"><label for="turnoCajero">Cajero</label><select id="turnoCajero" name="usuario_id"></select></div>
+            <button type="submit" class="btn btn-kaja btn-sm" id="turnoGuardar">Programar</button>
+          </form>
+          <div id="turnosList" class="turnos-list"></div>
+        </div>
 
       <div class="analytics-grid">
         <div class="panel-box">
           <div class="panel-header"><h3>Top productos</h3><span>Por stock</span></div>
           <div id="topProductosList" class="product-list"></div>
         </div>
-        <div class="panel-box">
+        <button type="button" class="panel-box dash-go" data-go="inventario">
           <div class="panel-header"><h3>Revisión rápida</h3><span>Stock crítico</span></div>
           <div id="stockCritico" class="alert-list"></div>
-        </div>
+        </button>
       </div>
 
       <div class="analytics-grid">
-        <div class="panel-box">
+        <button type="button" class="panel-box dash-go" data-go="developer">
           <div class="panel-header"><h3>Cajeros activos</h3><span>Turno actual</span></div>
           <div id="cajerosList" class="ranking-list"></div>
-        </div>
-        <div class="panel-box">
+        </button>
+        <button type="button" class="panel-box dash-go" data-go="ventas">
           <div class="panel-header"><h3>Resumen del día</h3><span>Operación</span></div>
           <div id="resumenDiaList" class="ranking-list"></div>
-        </div>
+        </button>
       </div>
 
       <div class="panel-box" style="margin-top:22px;border:1px dashed rgba(56,189,248,.5);background:linear-gradient(120deg,rgba(56,189,248,.12),rgba(250,204,21,.1));">
@@ -1519,18 +1625,142 @@ function loadSection(section) {
     document.getElementById('stockMedia').style.width = `${(stockMedia / Math.max(total, 1)) * 100}%`;
     document.getElementById('stockBaja').style.width = `${(stockBaja / Math.max(total, 1)) * 100}%`;
     document.getElementById('resumenInventarioTag').textContent = `Stock ${stockTotal} · Valor $${valorTotal.toLocaleString('es-CO')}`;
-    const turnoSelect = document.getElementById('turnoSelect');
-    if (turnoSelect) {
-      const savedTurno = localStorage.getItem('kajaTurnoActual') || 'Tarde';
-      turnoSelect.value = savedTurno;
-      document.getElementById('turnoActual').textContent = savedTurno;
-      turnoSelect.addEventListener('change', () => {
-        const val = turnoSelect.value;
-        localStorage.setItem('kajaTurnoActual', val);
-        document.getElementById('turnoActual').textContent = val;
-        toastKaja('TURNO PROGRAMADO: ' + val, 'ok');
-      });
+
+    /* DASHBOARD CLICKEABLE: cada tarjeta/panel navega a su seccion */
+    const irA = (seccion) => {
+      const item = document.querySelector(`.menu-item[data-section="${seccion}"]`);
+      if (!item) { toastKaja('Tu rol no tiene acceso a esa sección', 'warn'); return; }
+      document.querySelectorAll('.menu-item').forEach((btn) => btn.classList.remove('active'));
+      item.classList.add('active');
+      loadSection(seccion);
+    };
+    document.querySelectorAll('.dash-go').forEach((tarjeta) => {
+      tarjeta.onclick = () => irA(tarjeta.dataset.go || 'dashboard');
+    });
+    document.getElementById('statViewer')?.addEventListener('click', () => irA('ventas'));
+    /* TURNO VIGENTE: se calcula desde los turnos programados en la base de datos */
+    const pintarTurnoVigente = async () => {
+      try {
+        const hoy = new Date().toISOString().slice(0, 10);
+        const respuesta = await KajaApi.turnos({ desde: hoy, hasta: hoy });
+        const turnos = (respuesta && respuesta.data) || [];
+        const ahora = new Date();
+        const minutos = ahora.getHours() * 60 + ahora.getMinutes();
+        const aMinutos = (hora) => {
+          const [h, m] = String(hora || '0:0').split(':').map(Number);
+          return (h || 0) * 60 + (m || 0);
+        };
+        const actual = turnos.find((t) => minutos >= aMinutos(t.hora_inicio) && minutos < aMinutos(t.hora_fin));
+        const etiqueta = document.getElementById('turnoActual');
+        if (etiqueta) etiqueta.textContent = actual ? `${actual.nombre} · ${String(actual.hora_inicio).slice(0, 5)}-${String(actual.hora_fin).slice(0, 5)}` : 'Sin turno activo';
+      } catch (error) {
+        const etiqueta = document.getElementById('turnoActual');
+        if (etiqueta) etiqueta.textContent = 'No disponible';
+      }
+    };
+
+    /* PANEL DE PROGRAMACION DE TURNOS */
+    const hoyISO = new Date().toISOString().slice(0, 10);
+    const inputFecha = document.getElementById('turnoFecha');
+    if (inputFecha && !inputFecha.value) inputFecha.value = hoyISO;
+
+    const selectCajero = document.getElementById('turnoCajero');
+    if (selectCajero) {
+      selectCajero.innerHTML = '<option value="">Sin asignar</option>';
+      /* Los cajeros se piden a la API: el id debe existir en la tabla usuarios (FK fk_turnos_usuario).
+         Si el rol no puede ver usuarios, el turno se programa sin asignar. */
+      KajaApi.usuarios({ page: 1, pageSize: 100 })
+        .then((respuesta) => {
+          const cajeros = (respuesta && respuesta.data ? respuesta.data : respuesta || []).filter((u) => u.activo !== 0);
+          if (!Array.isArray(cajeros) || !cajeros.length) return;
+          window._kajaUsuariosApi = cajeros;
+          selectCajero.innerHTML = '<option value="">Sin asignar</option>' +
+            cajeros.map((c) => `<option value="${c.id}">${c.nombre || c.usuario}</option>`).join('');
+          if (typeof window._kajaPintarPanelesTurno === 'function') window._kajaPintarPanelesTurno();
+        })
+        .catch(() => { /* sin permiso USUARIO_VER: se deja "Sin asignar" */ });
     }
+
+    const listaTurnos = document.getElementById('turnosList');
+    const resumenTurnos = document.getElementById('turnosResumen');
+
+    const cargarTurnos = async () => {
+      if (!listaTurnos) return;
+      try {
+        const respuesta = await KajaApi.turnos({});
+        const turnos = (respuesta && respuesta.data) || [];
+        /* Se comparte con el panel de cajeros/resumen que se dibuja despues */
+        window._kajaTurnosHoy = turnos;
+        if (resumenTurnos) resumenTurnos.textContent = `${turnos.length} turno(s) programados`;
+        if (!turnos.length) {
+          listaTurnos.innerHTML = '<div class="empty-sale">No hay turnos programados. Crea el primero con el formulario.</div>';
+          return;
+        }
+        listaTurnos.innerHTML = turnos.slice(0, 12).map((t) => `
+          <div class="turno-row">
+            <div class="turno-info">
+              <strong>${t.nombre}</strong>
+              <small>${String(t.fecha).slice(0, 10)} · ${String(t.hora_inicio).slice(0, 5)} a ${String(t.hora_fin).slice(0, 5)}${t.cajero ? ' · ' + t.cajero : ''}</small>
+            </div>
+            <span class="turno-estado estado-${String(t.estado || '').toLowerCase()}">${t.estado || 'PROGRAMADO'}</span>
+            <div class="turno-acciones">
+              ${t.estado !== 'CERRADO' ? `<button type="button" class="btn-link light" data-turno-estado="${t.id}" data-estado="${t.estado === 'EN_CURSO' ? 'CERRADO' : 'EN_CURSO'}">${t.estado === 'EN_CURSO' ? 'Cerrar' : 'Iniciar'}</button>` : ''}
+              <button type="button" class="btn-link danger" data-turno-borrar="${t.id}">Eliminar</button>
+            </div>
+          </div>
+        `).join('');
+      } catch (error) {
+        listaTurnos.innerHTML = `<div class="empty-sale">${error.message || 'No se pudieron cargar los turnos'}</div>`;
+      }
+      pintarTurnoVigente();
+      if (typeof window._kajaPintarPanelesTurno === 'function') window._kajaPintarPanelesTurno();
+    };
+
+    document.getElementById('turnoForm')?.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const form = event.currentTarget;
+      const boton = document.getElementById('turnoGuardar');
+      if (boton) { boton.disabled = true; boton.textContent = 'Guardando…'; }
+      try {
+        await KajaApi.crearTurno({
+          nombre: form.nombre.value.trim(),
+          fecha: form.fecha.value,
+          hora_inicio: form.hora_inicio.value,
+          hora_fin: form.hora_fin.value,
+          usuario_id: form.usuario_id.value ? Number(form.usuario_id.value) : null,
+          notas: ''
+        });
+        toastKaja('TURNO PROGRAMADO CORRECTAMENTE', 'ok');
+        await cargarTurnos();
+      } catch (error) {
+        toastKaja(error.message || 'No se pudo programar el turno', 'err');
+      } finally {
+        if (boton) { boton.disabled = false; boton.textContent = 'Programar'; }
+      }
+    });
+
+    listaTurnos?.addEventListener('click', async (event) => {
+      const botonEstado = event.target.closest('[data-turno-estado]');
+      const botonBorrar = event.target.closest('[data-turno-borrar]');
+      try {
+        if (botonEstado) {
+          await KajaApi.cambiarEstadoTurno(botonEstado.dataset.turnoEstado, botonEstado.dataset.estado);
+          toastKaja('Turno actualizado', 'ok');
+          await cargarTurnos();
+          return;
+        }
+        if (botonBorrar) {
+          if (!window.confirm('¿Eliminar este turno programado?')) return;
+          await KajaApi.eliminarTurno(botonBorrar.dataset.turnoBorrar);
+          toastKaja('Turno eliminado', 'ok');
+          await cargarTurnos();
+        }
+      } catch (error) {
+        toastKaja(error.message || 'No se pudo actualizar el turno', 'err');
+      }
+    });
+
+    cargarTurnos();
     document.getElementById('facturasDia').textContent = Math.max(8, Math.round(total / 2));
     document.getElementById('cajerosActivos').textContent = getUsuarios().filter((u) => u.rol === 'CAJERO').length;
     document.getElementById('ventasDia').textContent = formatMoney(ventasDelDia);
@@ -1662,13 +1892,31 @@ function loadSection(section) {
       `).join('')
       : "<p class='empty-state-small'>Sin alertas por stock</p>";
 
-    document.getElementById('cajerosList').innerHTML = getUsuarios().filter((u) => u.rol === 'CAJERO').map((cajero, index) => `
-      <div class="ranking-row">
-        <div class="ranking-copy"><strong>${cajero.nombre}</strong><small>${cajero.usuario}</small></div>
-        <span class="ranking-value ${index === 0 ? 'warning' : ''}">${index === 0 ? 'Turno 1' : 'Turno 2'}</span>
-      </div>
-    `).join('') || '<div class="state-item"><div><strong>Sin cajeros</strong><small>No hay registro activo</small></div></div>';
+    /* Se expone en window para poder repintarla cuando llegan los turnos de la BD */
+    window._kajaPintarPanelesTurno = () => {
+    /* Cajeros reales de la API si estan disponibles; si no, la coleccion local */
+    const cajeros = (window._kajaUsuariosApi || getUsuarios()).filter((u) => u.rol === 'CAJERO');
+    const hoyTexto = new Date().toISOString().slice(0, 10);
+    const minutosAhora = new Date().getHours() * 60 + new Date().getMinutes();
+    const aMinutos = (hora) => {
+      const partes = String(hora || '0:0').split(':').map(Number);
+      return (partes[0] || 0) * 60 + (partes[1] || 0);
+    };
+    const turnosDeHoy = (window._kajaTurnosHoy || []).filter((t) => String(t.fecha).slice(0, 10) === hoyTexto);
+    const listaCajeros = cajeros.length
+      ? cajeros.map((cajero) => {
+          const suyo = turnosDeHoy.find((t) => String(t.usuario_id) === String(cajero.id));
+          const activo = suyo && minutosAhora >= aMinutos(suyo.hora_inicio) && minutosAhora < aMinutos(suyo.hora_fin);
+          return `
+            <div class="ranking-row">
+              <div class="ranking-copy"><strong>${cajero.nombre}</strong><small>${suyo ? `${suyo.nombre} · ${String(suyo.hora_inicio).slice(0, 5)}-${String(suyo.hora_fin).slice(0, 5)}` : 'Sin turno asignado'}</small></div>
+              <span class="ranking-value ${activo ? 'warning' : ''}">${activo ? 'EN CURSO' : (suyo ? suyo.estado : '—')}</span>
+            </div>`;
+        }).join('')
+      : '<div class="state-item"><div><strong>Sin cajeros</strong><small>No hay registro activo</small></div></div>';
+    document.getElementById('cajerosList').innerHTML = listaCajeros;
 
+    const turnoVigente = turnosDeHoy.find((t) => minutosAhora >= aMinutos(t.hora_inicio) && minutosAhora < aMinutos(t.hora_fin));
     document.getElementById('resumenDiaList').innerHTML = `
       <div class="ranking-row">
         <div class="ranking-copy"><strong>Ventas estimadas</strong><small>Según operación del día</small></div>
@@ -1680,10 +1928,15 @@ function loadSection(section) {
       </div>
       <div class="ranking-row">
         <div class="ranking-copy"><strong>Turno vigente</strong><small>Estado de atención</small></div>
-        <span class="ranking-value">${new Date().getHours() < 12 ? 'Mañana' : new Date().getHours() < 18 ? 'Tarde' : 'Noche'}</span>
+        <span class="ranking-value">${turnoVigente ? turnoVigente.nombre : 'Sin turno activo'}</span>
+      </div>
+      <div class="ranking-row">
+        <div class="ranking-copy"><strong>Turnos de hoy</strong><small>Programados en la base de datos</small></div>
+        <span class="ranking-value">${turnosDeHoy.length}</span>
       </div>
     `;
-
+    };
+    if (typeof window._kajaPintarPanelesTurno === 'function') window._kajaPintarPanelesTurno();
 
     return;
   }

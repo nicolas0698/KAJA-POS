@@ -23,6 +23,7 @@ const PERMISSIONS = [
     ['VENTA_CREAR', 'Crear ventas'],
     ['VENTA_VER', 'Ver ventas'],
     ['VENTA_ANULAR', 'Anular ventas'],
+    ['TURNO_GESTIONAR', 'Programar y eliminar turnos'],
     ['REPORTE_VER', 'Ver reportes'],
     ['REPORTE_EXPORTAR', 'Exportar reportes']
 ];
@@ -32,7 +33,7 @@ const ROLE_PERMISSIONS = {
     DESARROLLADOR: PERMISSIONS.map(([codigo]) => codigo),
     EDITOR: PERMISSIONS.map(([codigo]) => codigo),
     DEVELOPER: PERMISSIONS.map(([codigo]) => codigo),
-    CAJERO: ['PRODUCTO_VER', 'VENTA_CREAR', 'VENTA_VER', 'REPORTE_VER'],
+    CAJERO: ['PRODUCTO_VER', 'VENTA_CREAR', 'VENTA_VER', 'VENTA_ANULAR', 'TURNO_GESTIONAR', 'REPORTE_VER'],
     INVENTARIO: ['PRODUCTO_VER', 'PRODUCTO_CREAR', 'PRODUCTO_EDITAR', 'PRODUCTO_DESACTIVAR', 'CATEGORIA_VER', 'CATEGORIA_CREAR', 'CATEGORIA_EDITAR', 'CATEGORIA_DESACTIVAR']
 };
 

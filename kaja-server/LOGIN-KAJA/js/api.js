@@ -197,6 +197,11 @@ window.KajaApi = (() => {
     anularVenta: (id) => json(`/ventas/${id}/anular`, 'PATCH'),
     eliminarVenta: (id) => json(`/ventas/${id}`, 'DELETE'),
 
+    turnos: (params) => json(`/turnos${queryString(params)}`),
+    crearTurno: (payload) => json('/turnos', 'POST', payload),
+    cambiarEstadoTurno: (id, estado) => json(`/turnos/${id}/estado`, 'PATCH', { estado }),
+    eliminarTurno: (id) => json(`/turnos/${id}`, 'DELETE'),
+
     dashboard: (params) => json(`/reportes/dashboard${queryString(params)}`),
     inventarioReporte: () => json('/reportes/inventario'),
     exportarVentas: (params) => download('/exportaciones/ventas.xlsx', 'kaja-ventas.xlsx', params),
