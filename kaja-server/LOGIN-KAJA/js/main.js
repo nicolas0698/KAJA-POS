@@ -1220,14 +1220,16 @@ async function openProductModal(producto = null) {
 
 /* ACCIONES DE INVENTARIO: AGREGAR, EDITAR Y ELIMINAR FUNCIONALES CONTRA LA API */
 function bindInventoryActions() {
-  /* Los botones globales solo se enganchan una vez: bindInventoryActions se llama en
-     cada repintado de la tabla y antes duplicaba los listeners (varias ventanas al guardar). */
-  if (!bindInventoryActions.accionesGlobales) {
-    bindInventoryActions.accionesGlobales = true;
-    document.getElementById('addProductBtn')?.addEventListener('click', () => openProductModal().catch((error) => toastKaja(error.message || 'No se pudo abrir el formulario', 'err')));
-    document.getElementById('manageCategoriesBtn')?.addEventListener('click', () => openCategoryManagerApi().catch((error) => toastKaja(error.message || 'No se pudieron abrir las categorías', 'err')));
-    document.getElementById('exportInventoryBtn')?.addEventListener('click', () => KajaApi.exportarInventario().catch((error) => toastKaja(error.message || 'No se pudo exportar', 'err')));
-  }
+  /* IMPORTANTE: se usa onclick (y no addEventListener) porque estos botones se recrean
+     cada vez que loadSection('inventario') vuelve a pintar el contenido. Con addEventListener
+     el boton nuevo quedaba sin evento (no se podia agregar producto) y ademas se acumulaban
+     listeners duplicados en el mismo boton. onclick reemplaza siempre: nunca duplica ni se pierde. */
+  const agregar = document.getElementById('addProductBtn');
+  if (agregar) agregar.onclick = () => openProductModal().catch((error) => toastKaja(error.message || 'No se pudo abrir el formulario', 'err'));
+  const categorias = document.getElementById('manageCategoriesBtn');
+  if (categorias) categorias.onclick = () => openCategoryManagerApi().catch((error) => toastKaja(error.message || 'No se pudieron abrir las categorías', 'err'));
+  const exportar = document.getElementById('exportInventoryBtn');
+  if (exportar) exportar.onclick = () => KajaApi.exportarInventario().catch((error) => toastKaja(error.message || 'No se pudo exportar', 'err'));
 
   document.querySelectorAll('.btn-editar-producto').forEach((button) => {
     button.onclick = () => {
@@ -1812,6 +1814,7 @@ function loadSection(section) {
               <div class="report-actions">
                 <button type="button" class="mini-btn mini-btn-light" data-action="select-invoice" data-invoice-id="${factura.id}">Ver</button>
                 ${factura.estado === 'EMITIDA' ? `<button type="button" class="mini-btn mini-btn-danger" data-action="annul-invoice" data-invoice-id="${factura.id}">Anular</button>` : ''}
+                <button type="button" class="mini-btn mini-btn-danger" data-action="delete-invoice" data-invoice-id="${factura.id}" title="Eliminar definitivamente">Eliminar</button>
               </div>
               <span>${formatMoney(factura.total)}</span>
             </div>
@@ -2290,6 +2293,16 @@ function loadSection(section) {
           if (!window.confirm('¿Deseas anular esta factura?')) return;
           await KajaApi.anularVenta(invoiceId);
           renderReports();
+          renderFacturasTabla();
+          toastKaja('Factura anulada y stock devuelto', 'ok');
+          return;
+        }
+        if (actionButton.dataset.action === 'delete-invoice') {
+          if (!window.confirm('¿ELIMINAR DEFINITIVAMENTE ESTA FACTURA?\n\nSe borrará del sistema y no se podrá recuperar. El stock volverá al inventario.')) return;
+          const r = await KajaApi.eliminarVenta(invoiceId);
+          renderReports();
+          renderFacturasTabla();
+          toastKaja(r.mensaje || 'Factura eliminada', 'ok');
         }
       } catch (error) { toastKaja(error.message || 'No se pudo cargar el reporte diario', 'err'); }
     });
@@ -2333,7 +2346,7 @@ function loadSection(section) {
         let rows = (resp && resp.data) || [];
         if (buscar) rows = rows.filter((f) => String(f.numero_factura || '').toLowerCase().includes(buscar));
         if (!rows.length) { body.innerHTML = '<tr><td colspan="7" class="text-center text-muted">Sin facturas guardadas en ese rango.</td></tr>'; return; }
-        body.innerHTML = rows.map((f) => '<tr><td>' + f.numero_factura + '</td><td>' + new Date(f.fecha_creacion).toLocaleString('es-CO') + '</td><td>' + (f.caja || 'Caja principal') + '</td><td>' + (f.metodo_pago || 'EFECTIVO') + '</td><td><span class="admin-badge ' + (f.estado === 'EMITIDA' ? 'active' : 'inactive') + '">' + f.estado + '</span></td><td>' + formatMoney(f.total) + '</td><td><div class="admin-actions"><button class="btn-link" data-fac-ver="' + f.id + '">Ver</button>' + (f.estado === 'EMITIDA' ? '<button class="btn-link danger" data-fac-anular="' + f.id + '">Anular</button>' : '') + '</div></td></tr>').join('');
+        body.innerHTML = rows.map((f) => '<tr><td>' + f.numero_factura + '</td><td>' + new Date(f.fecha_creacion).toLocaleString('es-CO') + '</td><td>' + (f.caja || 'Caja principal') + '</td><td>' + (f.metodo_pago || 'EFECTIVO') + '</td><td><span class="admin-badge ' + (f.estado === 'EMITIDA' ? 'active' : 'inactive') + '">' + f.estado + '</span></td><td>' + formatMoney(f.total) + '</td><td><div class="admin-actions"><button class="btn-link" data-fac-ver="' + f.id + '">Ver</button>' + (f.estado === 'EMITIDA' ? '<button class="btn-link danger" data-fac-anular="' + f.id + '">Anular</button>' : '') + '<button class="btn-link danger" data-fac-eliminar="' + f.id + '" title="Eliminar definitivamente la factura">Eliminar</button></div></td></tr>').join('');
       }).catch((e) => { body.innerHTML = '<tr><td colspan="7" class="text-center text-danger">' + (e.message || 'No se pudo cargar') + '</td></tr>'; });
     }
     if (document.getElementById('facDesde')) document.getElementById('facDesde').value = new Date().toISOString().slice(0, 10);
@@ -2342,12 +2355,24 @@ function loadSection(section) {
     document.getElementById('facturasBody')?.addEventListener('click', (ev) => {
       const ver = ev.target.closest('[data-fac-ver]');
       const anular = ev.target.closest('[data-fac-anular]');
+      const eliminar = ev.target.closest('[data-fac-eliminar]');
       if (ver) {
         KajaApi.obtenerVenta(ver.dataset.facVer)
           .then((fac) => mostrarVentaEnPantalla(fac))
           .catch((e) => toastKaja('No se pudo cargar la venta: ' + e.message, 'err'));
       }
-      if (anular) { if (!window.confirm('¿Anular factura?')) return; KajaApi.anularVenta(anular.dataset.facAnular).then(() => { renderFacturasTabla(); renderReports(); toastKaja('Factura anulada y stock devuelto', 'ok'); }).catch((e) => toastKaja('No se pudo anular: ' + e.message, 'err')); }
+      if (anular) {
+        if (!window.confirm('¿Anular esta factura? Quedará registrada como ANULADA y el stock vuelve al inventario.')) return;
+        KajaApi.anularVenta(anular.dataset.facAnular)
+          .then(() => { renderFacturasTabla(); renderReports(); toastKaja('Factura anulada y stock devuelto', 'ok'); })
+          .catch((e) => toastKaja('No se pudo anular: ' + e.message, 'err'));
+      }
+      if (eliminar) {
+        if (!window.confirm('¿ELIMINAR DEFINITIVAMENTE ESTA FACTURA?\n\nSe borrará del sistema y no se podrá recuperar. El stock volverá al inventario.')) return;
+        KajaApi.eliminarVenta(eliminar.dataset.facEliminar)
+          .then((r) => { renderFacturasTabla(); renderReports(); toastKaja(r.mensaje || 'Factura eliminada', 'ok'); })
+          .catch((e) => toastKaja('No se pudo eliminar: ' + e.message, 'err'));
+      }
     });
     renderSalesCart();
     renderReports();

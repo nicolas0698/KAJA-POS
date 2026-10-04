@@ -37,12 +37,16 @@ const dashboard = async (empresaId, query = {}) => {
          GROUP BY DATE(v.fecha_creacion) ORDER BY fecha`,
         params
     );
+    /* TOP PRODUCTOS: INNER JOIN con productos_producto para que solo salgan los que SIGUEN
+       en el inventario. Con LEFT JOIN el historial de ventas mantenia en el dashboard
+       productos ya eliminados del catalogo y los datos no cuadraban con el inventario. */
     const [topProducts] = await conexion.query(
         `SELECT d.producto_id, d.nombre_producto AS nombre, SUM(d.cantidad) AS unidades,
                 SUM(d.subtotal) AS total,
                 SUM(d.cantidad * (COALESCE(d.precio_unitario, 0) - COALESCE(p.precio_compra, 0))) AS utilidad
-         FROM venta_detalles d INNER JOIN ventas v ON v.id = d.venta_id
-         LEFT JOIN productos_producto p ON p.id = d.producto_id
+         FROM venta_detalles d
+         INNER JOIN ventas v ON v.id = d.venta_id
+         INNER JOIN productos_producto p ON p.id = d.producto_id AND p.empresa_id = v.empresa_id
          WHERE ${where} AND v.estado = 'EMITIDA'
          GROUP BY d.producto_id, d.nombre_producto ORDER BY unidades DESC LIMIT 8`,
         params
@@ -63,11 +67,13 @@ const dashboard = async (empresaId, query = {}) => {
          ORDER BY p.stock ASC, p.nombre LIMIT 10`,
         [empresaId]
     );
+    /* VENTAS POR CATEGORIA: tambien INNER JOIN para no inventar la categoria "General"
+       con productos que ya no existen en el catalogo. */
     const [byCategory] = await conexion.query(
         `SELECT COALESCE(c.nombre, 'General') AS categoria, COALESCE(SUM(d.subtotal), 0) AS total
          FROM venta_detalles d
          INNER JOIN ventas v ON v.id = d.venta_id
-         LEFT JOIN productos_producto p ON p.id = d.producto_id
+         INNER JOIN productos_producto p ON p.id = d.producto_id AND p.empresa_id = v.empresa_id
          LEFT JOIN categorias c ON c.id = p.categoria_id
          WHERE ${where} AND v.estado = 'EMITIDA'
          GROUP BY COALESCE(c.nombre, 'General') ORDER BY total DESC`,

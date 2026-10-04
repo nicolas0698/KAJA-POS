@@ -10,5 +10,6 @@ router.post('/', requirePermission('VENTA_CREAR'), controller.crear);
 router.get('/', requirePermission('VENTA_VER'), controller.listar);
 router.get('/:id', requirePermission('VENTA_VER'), controller.obtener);
 router.patch('/:id/anular', requirePermission('VENTA_ANULAR'), controller.anular);
+router.delete('/:id', requirePermission('VENTA_ANULAR'), controller.eliminar);
 
 module.exports = router;

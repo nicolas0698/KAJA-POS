@@ -203,4 +203,43 @@ const anular = async (id, empresaId, usuarioId) => {
     } finally { connection.release(); }
 };
 
-module.exports = { crear, listar, getById, anular };
+/* BORRADO DEFINITIVO DE UNA FACTURA.
+   Devuelve el stock al inventario si la factura sigue EMITIDA y luego elimina
+   venta_detalles y la venta. Es la opcion "eliminar" que pide el usuario desde el panel,
+   distinta de "anular" (que solo cambia el estado y conserva el registro). */
+const eliminar = async (id, empresaId, usuarioId) => {
+    const connection = await conexion.getConnection();
+    try {
+        await connection.beginTransaction();
+
+        const [sales] = await connection.query('SELECT * FROM ventas WHERE id = ? AND empresa_id = ? FOR UPDATE', [id, empresaId]);
+        const sale = sales[0];
+        if (!sale) throw new Error('La venta no existe');
+
+        const [details] = await connection.query('SELECT * FROM venta_detalles WHERE venta_id = ?', [id]);
+
+        /* Si estaba EMITIDA, el stock todavia esta descontado: se devuelve. */
+        if (sale.estado !== 'ANULADA') {
+            for (const detail of details) {
+                if (!detail.producto_id) continue;
+                await connection.query(
+                    'UPDATE productos_producto SET stock = stock + ? WHERE id = ? AND empresa_id = ?',
+                    [detail.cantidad, detail.producto_id, empresaId]
+                );
+            }
+        }
+
+        await connection.query('DELETE FROM venta_detalles WHERE venta_id = ?', [id]);
+        await connection.query('DELETE FROM ventas WHERE id = ? AND empresa_id = ?', [id, empresaId]);
+
+        await connection.commit();
+        return { id, numero_factura: sale.numero_factura, estado: 'ELIMINADA', detalles: details.length };
+    } catch (error) {
+        await connection.rollback();
+        throw error;
+    } finally {
+        connection.release();
+    }
+};
+
+module.exports = { crear, listar, getById, anular, eliminar };

@@ -195,6 +195,7 @@ window.KajaApi = (() => {
     crearVenta: (payload) => json('/ventas', 'POST', payload),
     obtenerVenta: (id) => json(`/ventas/${id}`),
     anularVenta: (id) => json(`/ventas/${id}/anular`, 'PATCH'),
+    eliminarVenta: (id) => json(`/ventas/${id}`, 'DELETE'),
 
     dashboard: (params) => json(`/reportes/dashboard${queryString(params)}`),
     inventarioReporte: () => json('/reportes/inventario'),

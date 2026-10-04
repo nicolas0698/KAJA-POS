@@ -37,4 +37,14 @@ const anular = async (req, res) => {
     } catch (error) { return res.status(400).json({ mensaje: error.message || 'No se pudo anular la venta' }); }
 };
 
-module.exports = { crear, listar, obtener, anular };
+/* BORRADO DEFINITIVO: la factura desaparece del panel y el stock vuelve al inventario. */
+const eliminar = async (req, res) => {
+    try {
+        const result = await Venta.eliminar(req.params.id, req.usuario.empresa_id, req.usuario.id);
+        return res.json({ mensaje: `Factura ${result.numero_factura} eliminada definitivamente`, data: result });
+    } catch (error) {
+        return res.status(400).json({ mensaje: error.message || 'No se pudo eliminar la venta' });
+    }
+};
+
+module.exports = { crear, listar, obtener, anular, eliminar };
