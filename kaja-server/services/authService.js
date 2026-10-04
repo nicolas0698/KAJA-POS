@@ -167,7 +167,27 @@ const validateCompany = async (nit, password) => {
     const passwordValida = await verifyPassword(password, empresa.password_hash);
     if (!passwordValida) throw new Error('Credenciales de empresa incorrectas');
 
-    return { id: empresa.id, nombre: empresa.nombre, nit: empresa.nit };
+    /* LISTA DE USUARIOS DE LA EMPRESA (para el paso 2 del login).
+       Solo se devuelve tras validar la contraseña de la empresa y sin exponer hashes. */
+    const [usuarios] = await conexion.query(
+        `SELECT u.id, u.usuario, u.nombre, u.rol
+         FROM usuarios u
+         WHERE u.empresa_id = ? AND u.activo = 1
+         ORDER BY u.rol, u.nombre`,
+        [empresa.id]
+    );
+
+    return {
+        id: empresa.id,
+        nombre: empresa.nombre,
+        nit: empresa.nit,
+        usuarios: usuarios.map((u) => ({
+            id: u.id,
+            usuario: u.usuario,
+            nombre: u.nombre || u.usuario,
+            rol: String(u.rol || '').toUpperCase()
+        }))
+    };
 };
 
 const changePassword = async (usuarioId, password) => {

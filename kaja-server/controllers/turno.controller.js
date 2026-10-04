@@ -43,4 +43,23 @@ const eliminar = async (req, res) => {
     }
 };
 
-module.exports = { listar, crear, cambiarEstado, eliminar };
+/* GUARDADO MASIVO desde la rejilla (arrastrar y soltar estilo Excel) */
+const asignar = async (req, res) => {
+    try {
+        const resumen = await Turno.asignar(req.usuario.empresa_id, req.body || {});
+        return res.json({ mensaje: 'Turnos actualizados', ...resumen });
+    } catch (error) {
+        return res.status(400).json({ mensaje: error.message || 'No se pudieron guardar los turnos' });
+    }
+};
+
+/* Empleados activos: son las filas de la rejilla */
+const listarEmpleados = async (req, res) => {
+    try {
+        return res.json({ data: await Turno.empleados(req.usuario.empresa_id) });
+    } catch (error) {
+        return res.status(500).json({ mensaje: 'No se pudieron cargar los empleados' });
+    }
+};
+
+module.exports = { listar, crear, cambiarEstado, eliminar, asignar, listarEmpleados };

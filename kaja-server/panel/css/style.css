@@ -3452,4 +3452,223 @@ table tbody tr:hover {
 @media (max-width: 720px) {
   .subheader { flex-direction: column; align-items: flex-start; }
   .session-badge { width: 100%; justify-content: center; }
+
+/* ============================================================
+   FORMULARIOS MODALES Y ANIMACIONES
+   ============================================================ */
+.kaja-modal {
+  background: #0b1220;
+  color: #f8fafc;
+  border: 1px solid rgba(250, 204, 21, .28);
+  border-radius: 4px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, .55);
+  animation: kajaPop .28s cubic-bezier(.22, 1, .36, 1) both;
+}
+.kaja-modal-ok { border-color: rgba(52, 211, 153, .45); }
+.kaja-modal .modal-header,
+.kaja-modal .modal-footer { border-color: rgba(148, 163, 184, .16); }
+.kaja-modal-sub { color: #94a3b8; font-size: .76rem; }
+.kaja-form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 16px;
+}
+.kaja-form-card {
+  border: 1px solid rgba(148, 163, 184, .18);
+  border-radius: 3px;
+  padding: 14px 16px 16px;
+  background: rgba(2, 6, 23, .45);
+}
+.kaja-form-card legend {
+  font-size: .68rem;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  color: #facc15;
+  padding: 0 6px;
+}
+.kaja-form-card .form-control,
+.kaja-form-card .form-select {
+  background: #0f172a;
+  border: 1px solid rgba(148, 163, 184, .22);
+  border-radius: 2px;
+  margin-bottom: 10px;
+}
+.kaja-form-card .form-control:focus,
+.kaja-form-card .form-select:focus { border-color: rgba(250, 204, 21, .6); box-shadow: none; }
+.kaja-form-hint { color: #94a3b8; font-size: .76rem; margin: 6px 0 0; }
+.kaja-form-hint i { color: #facc15; margin-right: 6px; }
+.kaja-credential-lead { color: #cbd5e1; font-size: .86rem; }
+.kaja-credentials { display: grid; gap: 10px; margin-top: 14px; }
+.kaja-credentials > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  border: 1px solid rgba(148, 163, 184, .18);
+  border-radius: 3px;
+  background: rgba(2, 6, 23, .5);
+}
+.kaja-credentials span {
+  font-size: .66rem;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  color: #94a3b8;
+}
+.kaja-credentials strong { color: #facc15; font-family: ui-monospace, monospace; }
+
+/* SELECTOR DE USUARIOS (paso 2 del login) */
+.kaja-card-wide { width: min(520px, 100%); }
+.kaja-picker-label {
+  display: block;
+  font-size: .66rem;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  color: #94a3b8;
+  margin: 16px 0 8px;
+}
+.kaja-user-picker { display: grid; gap: 8px; max-height: 230px; overflow-y: auto; padding-right: 4px; }
+.kaja-user-chip {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid rgba(148, 163, 184, .18);
+  border-radius: 3px;
+  background: rgba(2, 6, 23, .45);
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color .18s ease, background .18s ease, transform .18s ease;
+}
+.kaja-user-chip:hover { border-color: rgba(250, 204, 21, .5); background: rgba(15, 23, 42, .85); transform: translateX(4px); }
+.kaja-user-chip.selected { border-color: #facc15; background: rgba(250, 204, 21, .08); }
+.kaja-user-avatar {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  flex: 0 0 34px;
+  border-radius: 50%;
+  background: rgba(250, 204, 21, .14);
+  color: #facc15;
+  font-weight: 700;
+  font-size: .85rem;
+}
+.kaja-user-data { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.kaja-user-data strong { font-size: .86rem; color: #f8fafc; }
+.kaja-user-data small { font-size: .7rem; color: #94a3b8; }
+.kaja-user-chip > i { color: #475569; font-size: .7rem; }
+.kaja-company-ok {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 14px 0;
+  padding: 10px 14px;
+  border: 1px solid rgba(52, 211, 153, .3);
+  border-radius: 3px;
+  background: rgba(52, 211, 153, .07);
+  color: #6ee7b7;
+  font-size: .82rem;
+  animation: kajaPop .3s cubic-bezier(.22, 1, .36, 1) both;
+}
+.kaja-company-ok small { margin-left: auto; color: #94a3b8; }
+
+
+/* ============================================================
+   REJILLA DE TURNOS (estilo Excel, arrastrar y soltar)
+   ============================================================ */
+.turnos-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 14px 18px;
+  margin-bottom: 14px;
+}
+.turnos-palette { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.turnos-palette .kaja-picker-label { margin: 0; }
+.turno-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 14px;
+  border: 1px solid currentColor;
+  border-radius: 2px;
+  font-size: .7rem;
+  letter-spacing: .1em;
+  cursor: grab;
+  user-select: none;
+  transition: transform .18s ease, box-shadow .18s ease;
+}
+.turno-chip:hover { transform: translateY(-2px) scale(1.03); }
+.turno-chip:active { cursor: grabbing; }
+.turno-manana { color: #fbbf24; background: rgba(251, 191, 36, .10); }
+.turno-tarde { color: #38bdf8; background: rgba(56, 189, 248, .10); }
+.turno-noche { color: #a78bfa; background: rgba(167, 139, 250, .10); }
+.turno-finde { color: #34d399; background: rgba(52, 211, 153, .10); }
+
+.turnos-grid-wrap { padding: 0; overflow-x: auto; }
+.turnos-grid { width: 100%; border-collapse: collapse; min-width: 860px; }
+.turnos-grid th,
+.turnos-grid td { border: 1px solid rgba(148, 163, 184, .14); padding: 8px 10px; text-align: center; }
+.turnos-grid thead th {
+  position: sticky;
+  top: 0;
+  background: #0f172a;
+  color: #94a3b8;
+  font-size: .66rem;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  z-index: 2;
+}
+.turnos-grid thead th span { display: block; }
+.turnos-grid thead th strong { display: block; color: #f8fafc; font-size: .78rem; }
+.turnos-grid thead th.hoy { background: rgba(250, 204, 21, .12); color: #facc15; }
+.turnos-col-empleado {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-align: left !important;
+  min-width: 210px;
+  background: rgba(2, 6, 23, .4);
+}
+.turnos-grid tbody tr { transition: background .15s ease; }
+.turnos-grid tbody tr:hover { background: rgba(148, 163, 184, .05); }
+.turnos-celda { cursor: grab; transition: background .15s ease, box-shadow .15s ease; }
+.turnos-celda.arrastrando { opacity: .45; }
+.turnos-celda.soltando { background: rgba(250, 204, 21, .12); box-shadow: inset 0 0 0 2px rgba(250, 204, 21, .5); }
+.turnos-vacio-celda { color: #334155; font-size: .9rem; }
+.turnos-vacio { padding: 26px; color: #94a3b8; text-align: center; }
+.turno-pill {
+  display: inline-block;
+  padding: 5px 10px;
+  border: 1px solid currentColor;
+  border-radius: 2px;
+  font-size: .66rem;
+  letter-spacing: .1em;
+  animation: kajaPop .22s ease both;
+}
+.kaja-flash { animation: kajaFlash .6s ease; }
+
+/* ============================================================
+   ANIMACIONES
+   ============================================================ */
+@keyframes kajaPop {
+  from { opacity: 0; transform: translateY(12px) scale(.97); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes kajaFlash {
+  0% { box-shadow: inset 0 0 0 2px rgba(250, 204, 21, .9); }
+  100% { box-shadow: inset 0 0 0 2px rgba(250, 204, 21, 0); }
+}
+@keyframes kajaGlow {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(250, 204, 21, 0); }
+  50% { box-shadow: 0 0 0 6px rgba(250, 204, 21, .12); }
+}
+.kaja-pulse { animation: kajaGlow .9s ease; }
+.login-panel > div { animation: kajaPop .32s cubic-bezier(.22, 1, .36, 1) both; }
+
 }

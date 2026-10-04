@@ -61,12 +61,43 @@ columnas faltantes, de forma compatible con MySQL 8.
 ## Acceso y empresas
 
 - **No hay registro público.** El login solo autentica cuentas de empresa ya creadas.
-- Las empresas las crea el **desarrollador** desde `Empresas → Nueva empresa`
-  (endpoint `POST /api/empresas`, restringido a los roles `DESARROLLADOR`/`DEVELOPER`).
-- Empresa y usuario administrador quedan guardados en MySQL dentro de una transacción.
-- El usuario desarrollador se crea/habilita al arrancar con las variables
-  `KAJA_DEV_USER` y `KAJA_DEV_PASSWORD` (por defecto `developer` / `KajaDev2026!`).
+- El acceso es en **dos pasos**:
+  1. Se valida el **NIT** y la contraseña de la empresa.
+  2. El sistema muestra los **usuarios activos** de esa empresa; eliges uno y escribes su contraseña.
+- Las empresas las crea el **desarrollador** desde `Empresas → Nueva empresa` (formulario con datos de la empresa, del administrador y del rol). Al guardar, se muestran las **credenciales** creadas y quedan en MySQL (endpoint `POST /api/empresas`, solo `DESARROLLADOR`/`DEVELOPER`).
+- El usuario desarrollador se crea/habilita al arrancar con `KAJA_DEV_USER` y `KAJA_DEV_PASSWORD`.
 - La cabecera del panel muestra siempre **usuario, rol y empresa** de la sesión actual.
+
+## Turnos (rejilla tipo Excel)
+
+Sección **Turnos** del menú: las filas son los **empleados activos** de la empresa y las
+columnas los días de la semana.
+
+- Arrastra una etiqueta (`MANANA`, `TARDE`, `NOCHE`, `FINDE`) sobre la celda y se guarda sola.
+- Arrastra una celda ya rellena a otra para mover el turno.
+- Doble clic en la celda para quitar el turno.
+- Botones para cambiar de semana y volver a la actual.
+
+Endpoints: `GET /api/turnos/empleados`, `GET /api/turnos?desde&hasta`,
+`POST /api/turnos/asignar` (guardado masivo de celdas). Los horarios se definen en el
+servidor según el tipo de turno.
+
+## Asistente virtual (chatbot)
+
+Widget flotante disponible en la página pública y en el panel.
+Archivos compartidos en `shared/chatbot/`:
+
+```text
+shared/chatbot/kaja-chatbot.js    Lógica y base de conocimiento
+shared/chatbot/kaja-chatbot.css   Estilos y animaciones
+```
+
+Se carga con:
+
+```html
+<link rel="stylesheet" href="/shared/chatbot/kaja-chatbot.css">
+<script src="/shared/chatbot/kaja-chatbot.js" data-logo="/landing/assets/logo-kaja.png"></script>
+```
 
 ## Importar inventario desde Excel
 

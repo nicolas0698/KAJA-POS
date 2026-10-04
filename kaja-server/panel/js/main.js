@@ -23,6 +23,7 @@ const API_URL = getApiBase();
 
 const state = {
   companyValidated: false,
+  usuariosEmpresa: [],
   token: null,
   user: null,
   role: null,
@@ -404,6 +405,7 @@ function renderDashboard() {
       <li class="menu-item active" data-section="dashboard">Dashboard</li>
       <li class="menu-item" data-section="ventas">Ventas</li>
       <li class="menu-item" data-section="inventario">Inventario</li>
+      <li class="menu-item" data-section="turnos">Turnos</li>
       <li class="menu-item" data-section="empresas">Empresas</li>
       <li class="menu-item" data-section="usuarios">Usuarios</li>
       <li class="menu-item" data-section="roles">Roles</li>
@@ -1424,6 +1426,324 @@ function bindInventoryActions() {
       }
     };
   });
+/* ============================================================
+   SECCION TURNOS: rejilla tipo Excel con arrastrar y soltar
+   - Filas = empleados activos de la empresa
+   - Columnas = dias de la semana visible
+   - Cada celda guarda el turno de ese empleado en ese dia
+   ============================================================ */
+const TURNOS_DISPONIBLES = ['MANANA', 'TARDE', 'NOCHE', 'FINDE'];
+
+const formatoFechaCorta = (fecha) => {
+  const d = new Date(`${fecha}T00:00:00`);
+  return String(d.getDate()).padStart(2, '0') + '/' + String(d.getMonth() + 1).padStart(2, '0');
+};
+
+const diaSemana = (fecha) => {
+  const d = new Date(`${fecha}T00:00:00`);
+  return ['Dom', 'Lun', 'Mar', 'Mie', 'Jue', 'Vie', 'Sab'][d.getDay()];
+};
+
+/* Lunes de la semana indicada */
+const lunesDe = (fecha) => {
+  const d = new Date(`${fecha}T00:00:00`);
+  d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
+  return d.toISOString().slice(0, 10);
+};
+
+async function loadTurnosSection(semanaBase) {
+  const content = document.getElementById('content');
+  if (!content) return;
+
+  const base = semanaBase || new Date().toISOString().slice(0, 10);
+  const desde = lunesDe(base);
+  const fechas = Array.from({ length: 7 }, (_, i) => {
+    const d = new Date(`${desde}T00:00:00`);
+    d.setDate(d.getDate() + i);
+    return d.toISOString().slice(0, 10);
+  });
+  const hasta = fechas[6];
+  const hoyISO = new Date().toISOString().slice(0, 10);
+
+  content.innerHTML = `
+    <div class="subheader">
+      <div>
+        <h1>Turnos</h1>
+        <p>Arrastra un turno sobre la celda del empleado y del dia. Se guarda solo.</p>
+      </div>
+      <div class="d-flex flex-wrap gap-2 align-items-center">
+        <button class="btn btn-outline-light btn-sm" id="turnosSemanaAnterior" title="Semana anterior"><i class="fa-solid fa-chevron-left"></i></button>
+        <span class="dash-turno-chip">Semana ${formatoFechaCorta(desde)} - ${formatoFechaCorta(hasta)}</span>
+        <button class="btn btn-outline-light btn-sm" id="turnosSemanaSiguiente" title="Semana siguiente"><i class="fa-solid fa-chevron-right"></i></button>
+        <button class="btn btn-kaja btn-sm" id="turnosHoy">Esta semana</button>
+      </div>
+    </div>
+
+    <div class="turnos-toolbar panel-box">
+      <div class="turnos-palette">
+        <span class="kaja-picker-label">Arrastra un turno</span>
+        ${TURNOS_DISPONIBLES.map((turno) => `
+          <span class="turno-chip turno-${turno.toLowerCase()}" draggable="true" data-turno="${turno}">
+            <i class="fa-solid fa-grip-vertical"></i> ${turno}
+          </span>
+        `).join('')}
+      </div>
+      <span class="session-badge" id="turnosResumen">Cargando...</span>
+    </div>
+
+    <div class="turnos-grid-wrap panel-box">
+      <table class="turnos-grid">
+        <thead>
+          <tr>
+            <th class="turnos-col-empleado">Empleado</th>
+            ${fechas.map((f) => `
+              <th class="${f === hoyISO ? 'hoy' : ''}">
+                <span>${diaSemana(f)}</span><strong>${formatoFechaCorta(f)}</strong>
+              </th>
+            `).join('')}
+          </tr>
+        </thead>
+        <tbody id="turnosCuerpo">
+          <tr><td colspan="8" class="turnos-vacio">Cargando empleados...</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="kaja-form-hint" style="margin-top:12px">
+      <i class="fa-solid fa-circle-info"></i>
+      Arrastra una etiqueta sobre la celda para asignar el turno. Doble clic en la celda para quitarlo.
+    </p>`;
+
+  /* Navegacion entre semanas */
+  const mover = async (delta) => {
+    const d = new Date(`${desde}T00:00:00`);
+    d.setDate(d.getDate() + delta * 7);
+    await loadTurnosSection(d.toISOString().slice(0, 10));
+  };
+  document.getElementById('turnosSemanaAnterior')?.addEventListener('click', () => mover(-1));
+  document.getElementById('turnosSemanaSiguiente')?.addEventListener('click', () => mover(1));
+  document.getElementById('turnosHoy')?.addEventListener('click', () => loadTurnosSection());
+
+  await pintarRejillaTurnos(fechas, desde, hasta);
+}
+
+}
+
+/* FORMULARIO DE ALTA DE EMPRESA (solo desarrollador).
+   Sustituye los antiguos window.prompt por un formulario dentro de la seccion. */
+async function abrirFormularioEmpresa() {
+  const roles = ['ADMINISTRADOR', 'CAJERO', 'INVENTARIO', 'EDITOR', 'DESARROLLADOR'];
+  const sugerencia = `admin.${String(Date.now()).toString().slice(-5)}`;
+
+  const html = `
+    <div class="modal fade show" tabindex="-1" style="display:block;background:rgba(2,6,23,.78);backdrop-filter:blur(3px)">
+      <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content kaja-modal">
+          <div class="modal-header">
+            <div>
+              <h5 class="modal-title">Crear empresa</h5>
+              <small class="kaja-modal-sub">Se guarda en la base de datos junto con su usuario administrador</small>
+            </div>
+            <button type="button" class="btn-close btn-close-white" data-close-modal="true" aria-label="Cerrar"></button>
+          </div>
+          <form id="empresaForm" novalidate>
+            <div class="modal-body">
+              <div class="kaja-form-grid">
+                <fieldset class="kaja-form-card">
+                  <legend><i class="fa-solid fa-building"></i> Datos de la empresa</legend>
+                  <label class="form-label" for="empresaNombre">Nombre o razon social</label>
+                  <input id="empresaNombre" class="form-control" placeholder="Comercializadora del Norte S.A.S." required>
+                  <label class="form-label" for="empresaNit">NIT</label>
+                  <input id="empresaNit" class="form-control" placeholder="900123456-7" required>
+                  <label class="form-label" for="empresaTelefono">Telefono (opcional)</label>
+                  <input id="empresaTelefono" class="form-control" placeholder="3000000000">
+                </fieldset>
+                <fieldset class="kaja-form-card">
+                  <legend><i class="fa-solid fa-user-gear"></i> Usuario administrador</legend>
+                  <label class="form-label" for="adminNombre">Nombre completo</label>
+                  <input id="adminNombre" class="form-control" placeholder="Ana Gomez" required>
+                  <label class="form-label" for="adminUsuario">Usuario</label>
+                  <input id="adminUsuario" class="form-control" value="${sugerencia}" required>
+                  <label class="form-label" for="adminEmail">Correo (opcional)</label>
+                  <input id="adminEmail" type="email" class="form-control" placeholder="ana@empresa.com">
+                  <label class="form-label" for="adminRol">Rol</label>
+                  <select id="adminRol" class="form-select">
+                    ${roles.map((rol) => `<option value="${rol}">${rol}</option>`).join('')}
+                  </select>
+                </fieldset>
+                <fieldset class="kaja-form-card">
+                  <legend><i class="fa-solid fa-key"></i> Contrasena de acceso</legend>
+                  <label class="form-label" for="adminPassword">Contrasena (minimo 8 caracteres)</label>
+                  <input id="adminPassword" type="password" class="form-control" placeholder="Minimo 8 caracteres" required>
+                  <label class="form-label" for="adminPassword2">Repetir contrasena</label>
+                  <input id="adminPassword2" type="password" class="form-control" placeholder="Repite la contrasena" required>
+                  <p class="kaja-form-hint"><i class="fa-solid fa-circle-info"></i> Guarda esta contrasena: es la que usara el usuario para entrar.</p>
+                </fieldset>
+              </div>
+              <p id="empresaMessage" class="login-message" aria-live="polite"></p>
+            </div>
+            <div class="modal-footer">
+              <button type="button" class="btn btn-secondary" data-close-modal="true">Cancelar</button>
+              <button type="submit" class="btn btn-kaja">Crear empresa</button>
+            </div>
+          </form>
+
+
+        </div>
+      </div>
+    </div>`;
+
+  document.body.insertAdjacentHTML('beforeend', html);
+  const modal = document.querySelector('.modal.show');
+  const cerrar = () => modal?.remove();
+  modal.querySelectorAll('[data-close-modal="true"]').forEach((boton) => boton.addEventListener('click', cerrar));
+  conectarFormularioEmpresa(modal, cerrar);
+}
+
+/* PINTA LA REJILLA: una fila por empleado, una columna por dia */
+async function pintarRejillaTurnos(fechas, desde, hasta) {
+  const cuerpo = document.getElementById('turnosCuerpo');
+  if (!cuerpo) return;
+
+  let empleados = [];
+  let turnos = [];
+  try {
+    empleados = (await KajaApi.empleadosTurno()).data || [];
+  } catch (error) {
+    cuerpo.innerHTML = `<tr><td colspan="8" class="turnos-vacio">${error.message || 'No se pudieron cargar los empleados'}</td></tr>`;
+    return;
+  }
+  try {
+    turnos = (await KajaApi.turnos({ desde, hasta })).data || [];
+  } catch (error) {
+    turnos = [];
+  }
+
+  if (!empleados.length) {
+    cuerpo.innerHTML = '<tr><td colspan="8" class="turnos-vacio">Esta empresa aun no tiene empleados. Crea usuarios desde la seccion Usuarios.</td></tr>';
+    return;
+  }
+
+  /* Indice rapido "usuarioId|fecha" -> turno */
+  const indice = new Map();
+  turnos.forEach((t) => indice.set(`${t.usuario_id}|${String(t.fecha).slice(0, 10)}`, t));
+
+  cuerpo.innerHTML = empleados.map((empleado) => `
+    <tr>
+      <td class="turnos-col-empleado">
+        <span class="kaja-user-avatar">${String(empleado.nombre || empleado.usuario).trim().charAt(0).toUpperCase()}</span>
+        <span class="kaja-user-data">
+          <strong>${empleado.nombre || empleado.usuario}</strong>
+          <small>${empleado.rol}</small>
+        </span>
+      </td>
+      ${fechas.map((fecha) => {
+        const turno = indice.get(`${empleado.id}|${fecha}`);
+        const valor = turno ? turno.nombre : '';
+        return `<td class="turnos-celda" draggable="true" data-usuario="${empleado.id}" data-fecha="${fecha}" data-turno-actual="${valor}">
+          ${valor ? `<span class="turno-pill turno-${valor.toLowerCase()}">${valor}</span>` : '<span class="turnos-vacio-celda">+</span>'}
+        </td>`;
+      }).join('')}
+    </tr>
+  `).join('');
+
+  const resumen = document.getElementById('turnosResumen');
+  if (resumen) resumen.textContent = `${empleados.length} empleado(s) · ${turnos.length} turno(s) esta semana`;
+
+  activarArrastreTurnos(fechas, desde, hasta);
+}
+
+/* ARRASTRAR Y SOLTAR sobre las celdas de la rejilla */
+function activarArrastreTurnos(fechas, desde, hasta) {
+  let turnoArrastrado = null;
+  const clase = (valor) => String(valor || '').toLowerCase();
+
+  document.querySelectorAll('.turnos-palette .turno-chip').forEach((chip) => {
+    chip.addEventListener('dragstart', (event) => {
+      turnoArrastrado = chip.dataset.turno;
+      event.dataTransfer?.setData('text/plain', turnoArrastrado);
+      if (event.dataTransfer) event.dataTransfer.effectAllowed = 'copy';
+    });
+    chip.addEventListener('dragend', () => { turnoArrastrado = null; });
+  });
+
+  /* Tambien se puede arrastrar una celda ya rellena hacia otra */
+  document.querySelectorAll('.turnos-celda').forEach((celda) => {
+    celda.addEventListener('dragstart', (event) => {
+      const actual = celda.dataset.turnoActual;
+      if (!actual) { turnoArrastrado = null; return; }
+      turnoArrastrado = actual;
+      event.dataTransfer?.setData('text/plain', actual);
+      if (event.dataTransfer) event.dataTransfer.effectAllowed = 'move';
+      celda.classList.add('arrastrando');
+    });
+
+    celda.addEventListener('dragend', () => {
+      turnoArrastrado = null;
+      celda.classList.remove('arrastrando');
+      document.querySelectorAll('.turnos-celda').forEach((otra) => otra.classList.remove('soltando'));
+    });
+
+    celda.addEventListener('dragover', (event) => {
+      event.preventDefault();
+      celda.classList.add('soltando');
+    });
+
+    celda.addEventListener('dragleave', () => celda.classList.remove('soltando'));
+
+    celda.addEventListener('drop', async (event) => {
+      event.preventDefault();
+      celda.classList.remove('soltando');
+      const turno = turnoArrastrado || event.dataTransfer?.getData('text/plain') || '';
+      if (!turno || turno === celda.dataset.turnoActual) return;
+      aplicarTurnoEnCelda(celda, turno);
+      await guardarCeldaTurno(desde, hasta, Number(celda.dataset.usuario), celda.dataset.fecha, turno);
+    });
+
+    /* Doble clic: quitar el turno de esa celda */
+    celda.addEventListener('dblclick', async () => {
+      if (!celda.dataset.turnoActual) return;
+      aplicarTurnoEnCelda(celda, '');
+      await guardarCeldaTurno(desde, hasta, Number(celda.dataset.usuario), celda.dataset.fecha, '');
+    });
+  });
+}
+
+/* Pinta el turno dentro de la celda (sin tocar la base de datos) */
+function aplicarTurnoEnCelda(celda, turno) {
+  celda.dataset.turnoActual = turno;
+  celda.innerHTML = turno
+    ? `<span class="turno-pill turno-${String(turno).toLowerCase()}">${turno}</span>`
+    : '<span class="turnos-vacio-celda">+</span>';
+  celda.classList.add('kaja-flash');
+  setTimeout(() => celda.classList.remove('kaja-flash'), 700);
+}
+
+/* ENVIA LA CELDA MODIFICADA AL BACKEND */
+async function guardarCeldaTurno(desde, hasta, usuario_id, fecha, turno) {
+  try {
+    const respuesta = await KajaApi.asignarTurnos({ desde, hasta, celdas: [{ usuario_id, fecha, turno }] });
+    const resumen = document.getElementById('turnosResumen');
+    if (resumen) {
+      resumen.textContent = `${respuesta.creados} nuevo(s) · ${respuesta.actualizados} actualizado(s) · ${respuesta.eliminados} eliminado(s)`;
+    }
+    toastKaja(turno ? `TURNO ${turno} ASIGNADO` : 'TURNO QUITADO', 'ok');
+  } catch (error) {
+    toastKaja(error.message || 'No se pudo guardar el turno', 'err');
+    await pintarRejillaTurnos(fechasDe(desde, hasta), desde, hasta);
+  }
+}
+
+/* Las 7 fechas del rango (para repintar tras un error) */
+function fechasDe(desde, hasta) {
+  const fechas = [];
+  let actual = desde;
+  while (actual <= hasta) {
+    fechas.push(actual);
+    const d = new Date(`${actual}T00:00:00`);
+    d.setDate(d.getDate() + 1);
+    actual = d.toISOString().slice(0, 10);
+  }
+  return fechas;
 }
 
 async function loadAdminSectionApi(section) {
@@ -1450,16 +1770,11 @@ async function loadAdminSectionApi(section) {
           </table>
         </div></section></div>`;
 
-      document.getElementById('addEmpresaBtn')?.addEventListener('click', async () => {
-        const nombre = window.prompt('Nombre de la empresa:', 'Empresa nueva');
-        const nit = nombre && window.prompt('NIT de la empresa:', '900000000-1');
-        const adminNombre = nit && window.prompt('Nombre del administrador:', 'Administrador principal');
-        const adminUsuario = adminNombre && window.prompt('Usuario administrador:', 'admin.nueva');
-        const password = adminUsuario && window.prompt('Contraseña (mínimo 8 caracteres):', 'Kaja123');
-        if (!nombre || !nit || !adminNombre || !adminUsuario || !password) return;
-        if (String(password).length < 8) { alert('La contraseña debe tener al menos 8 caracteres'); return; }
-        try { await KajaApi.crearEmpresa({ empresa: { nombre, nit }, administrador: { nombre: adminNombre, usuario: adminUsuario, password } }); loadSection('empresas'); }
-        catch (error) { alert(error.message); }
+      document.getElementById('addEmpresaBtn')?.addEventListener('click', () => {
+        abrirFormularioEmpresa().catch((error) => {
+          console.error('ERROR ABRIENDO FORMULARIO DE EMPRESA:', error && error.stack ? error.stack : String(error));
+          toastKaja(error.message || 'No se pudo abrir el formulario', 'err');
+        });
       });
     }
 
@@ -1542,12 +1857,18 @@ async function loadAdminSectionApi(section) {
 
 function loadSection(section) {
   const content = document.getElementById('content');
-  if (isGuestSession() && ['ventas', 'empresas', 'usuarios', 'roles', 'developer'].includes(section)) {
+  if (isGuestSession() && ['ventas', 'empresas', 'usuarios', 'roles', 'developer', 'turnos'].includes(section)) {
     toastKaja('Modo invitado: solo puedes consultar información general.', 'warn');
     section = 'dashboard';
   }
   if (section === 'empresas' || section === 'usuarios' || section === 'roles') {
     loadAdminSectionApi(section);
+    return;
+  }
+
+  /* Turnos: rejilla semanal arrastrable (empleados x dias) */
+  if (section === 'turnos') {
+    loadTurnosSection();
     return;
   }
   if (!content) return;
@@ -3170,22 +3491,23 @@ function renderLogin() {
         ` : ''}
 
         ${isCompanyMode ? `
-          <div class="login-panel company-panel">
+          <div class="login-panel company-panel kaja-step">
             <div class="login-card company-card active-card" data-login-type="company">
               <div class="login-card-identity company-identity">
                 <div class="card-mark company-mark"><i class="fa-solid fa-building"></i></div>
                 <div>
-                  <span>Empresa</span>
-                  <strong>${getActiveCompanyLabel()}</strong>
+                  <span>Paso 1 de 2</span>
+                  <strong>Valida la empresa</strong>
                 </div>
               </div>
-              <h2>Login de empresa</h2>
+              <h2> Datos de la empresa</h2>
+              <p class="helper-text">Usa el NIT y la contrasena que te dio el desarrollador.</p>
               <form id="companyForm" class="login-form" novalidate>
-                <label class="form-label" for="companyNit">NIT o usuario de la empresa</label>
-                <input id="companyNit" type="text" value="" placeholder="NIT o usuario de la empresa" autocomplete="username" />
-                <label class="form-label" for="companyPassword">Contraseña</label>
-                <input id="companyPassword" type="password" value="" placeholder="••••••••" autocomplete="current-password" />
-                <button type="submit" class="btn-kaja">Ingresar</button>
+                <label class="form-label" for="companyNit">NIT de la empresa</label>
+                <input id="companyNit" type="text" placeholder="900123456-7" autocomplete="username" />
+                <label class="form-label" for="companyPassword">Contrasena de la empresa</label>
+                <input id="companyPassword" type="password" placeholder="Contrasena" autocomplete="current-password" />
+                <button type="submit" class="btn-kaja">Validar empresa</button>
               </form>
               <p id="companyMessage" class="login-message" aria-live="polite"></p>
               <button type="button" class="btn-secondary" id="backToLoginSelect">Volver</button>
@@ -3194,19 +3516,47 @@ function renderLogin() {
         ` : ''}
 
         ${isStaffMode ? `
-          <div class="login-panel staff-panel">
-            <div class="login-card admin-card active-card" data-login-type="staff">
+          <div class="login-panel staff-panel kaja-step">
+            <div class="login-card admin-card active-card kaja-card-wide" data-login-type="staff">
               <div class="login-card-identity admin-identity">
                 <div class="card-mark admin-mark"><i class="fa-solid fa-user-gear"></i></div>
                 <div>
-                  <span>Administración</span>
-                  <strong>Usuarios y caja</strong>
+                  <span>${state.companyValidated ? 'Paso 2 de 2' : 'Acceso directo'}</span>
+                  <strong>${state.companyValidated ? 'Elige tu usuario' : 'Usuario y rol'}</strong>
                 </div>
               </div>
-              <h2>Login del sistema</h2>
+
+              ${state.companyValidated ? `
+                <div class="kaja-company-ok">
+                  <i class="fa-solid fa-building"></i>
+                  <span>${getActiveCompanyLabel()}</span>
+                  <small>NIT ${(JSON.parse(localStorage.getItem('empresaSession') || '{}').nit) || ''}</small>
+                </div>
+              ` : ''}
+
+              ${(state.usuariosEmpresa || []).length ? `
+                <p class="kaja-picker-label">Usuarios de la empresa</p>
+                <div class="kaja-user-picker">
+                  ${state.usuariosEmpresa.map((usuario) => `
+                    <button type="button" class="kaja-user-chip" data-user="${usuario.usuario}" data-rol="${usuario.rol}">
+                      <span class="kaja-user-avatar">${String(usuario.nombre || usuario.usuario).trim().charAt(0).toUpperCase()}</span>
+                      <span class="kaja-user-data">
+                        <strong>${usuario.nombre || usuario.usuario}</strong>
+                        <small>${usuario.usuario} &middot; ${usuario.rol}</small>
+                      </span>
+                      <i class="fa-solid fa-chevron-right"></i>
+                    </button>
+                  `).join('')}
+                </div>
+              ` : ''}
+
+              <h2>${(state.usuariosEmpresa || []).length ? 'Confirma tu acceso' : 'Login del sistema'}</h2>
               <form id="staffForm" class="login-form" novalidate>
                 <label class="form-label" for="staffUser">Usuario</label>
-                <input id="staffUser" type="text" placeholder="Usuario" autocomplete="username" />
+                <input id="staffUser" type="text" placeholder="Usuario" autocomplete="username" list="kajaUsuariosList" />
+                <datalist id="kajaUsuariosList">
+                  ${(state.usuariosEmpresa || []).map((u) => `<option value="${u.usuario}">${u.rol}</option>`).join('')}
+                </datalist>
                 <label class="form-label" for="staffRole">Rol</label>
                 <select id="staffRole" class="role-select">
                   <option value="ADMINISTRADOR">Administrador</option>
@@ -3215,9 +3565,9 @@ function renderLogin() {
                   <option value="EDITOR">Editor (edita todo)</option>
                   <option value="DESARROLLADOR" selected>Desarrollador (acceso total)</option>
                 </select>
-                <label class="form-label" for="staffPassword">Contraseña</label>
-                <input id="staffPassword" type="password" placeholder="••••••••" autocomplete="current-password" />
-                <button type="submit" class="btn-kaja">Ingresar</button>
+                <label class="form-label" for="staffPassword">Contrasena</label>
+                <input id="staffPassword" type="password" placeholder="Contrasena" autocomplete="current-password" />
+                <button type="submit" class="btn-kaja">Entrar al sistema</button>
               </form>
               <p id="staffMessage" class="login-message" aria-live="polite"></p>
               <button type="button" class="btn-secondary" id="backToLoginSelect">Volver</button>
@@ -3242,10 +3592,11 @@ function renderLogin() {
         const response = await KajaApi.companyLogin(nit, password);
         state.companyValidated = true;
         state.loginMode = 'staff';
+        /* Guardamos la lista de usuarios de la empresa para el paso 2 */
+        state.usuariosEmpresa = Array.isArray(response.empresa?.usuarios) ? response.empresa.usuarios : [];
         localStorage.setItem('empresaSession', JSON.stringify(response.empresa));
-        companyMessage.textContent = 'Empresa autenticada. Puedes ingresar al backend con tu usuario.';
-        companyMessage.className = 'login-message success';
         renderLogin();
+        toastKaja(`EMPRESA VALIDADA · ${state.usuariosEmpresa.length} usuario(s) disponible(s)`, 'ok');
       } catch (error) {
         state.companyValidated = false;
         state.loginMode = 'company';
@@ -3300,6 +3651,20 @@ function renderLogin() {
     });
   }
 
+  /* SELECCION DE USUARIO: al hacer clic se rellena el formulario del paso 2 */
+  document.querySelectorAll('.kaja-user-chip').forEach((chip) => {
+    chip.addEventListener('click', () => {
+      const usuario = document.getElementById('staffUser');
+      const rol = document.getElementById('staffRole');
+      const clave = document.getElementById('staffPassword');
+      if (usuario) usuario.value = chip.dataset.user || '';
+      if (rol && chip.dataset.rol) rol.value = chip.dataset.rol;
+      if (clave) { clave.focus(); clave.closest('.login-card')?.classList.add('kaja-pulse'); setTimeout(() => clave.closest('.login-card')?.classList.remove('kaja-pulse'), 900); }
+      document.querySelectorAll('.kaja-user-chip').forEach((otro) => otro.classList.remove('selected'));
+      chip.classList.add('selected');
+    });
+  });
+
   document.querySelectorAll('[data-login-type]').forEach((card) => {
     card.addEventListener('click', (event) => {
       const selectedType = card.dataset.loginType;
@@ -3312,7 +3677,9 @@ function renderLogin() {
         return;
       }
 
-      if (clickedBackButton || event.target.closest('input, select, textarea, label, form')) {
+      /* Clic dentro del selector de usuarios o de la empresa validada:
+         no debe re-dibujar el login (borraria lo ya escrito). */
+      if (clickedBackButton || event.target.closest('input, select, textarea, label, form, .kaja-user-picker, .kaja-company-ok')) {
         return;
       }
 
@@ -3329,6 +3696,8 @@ function renderLogin() {
 
   document.getElementById('backToLoginSelect')?.addEventListener('click', () => {
     state.loginMode = 'select';
+    state.companyValidated = false;
+    state.usuariosEmpresa = [];
     renderLogin();
   });
 
@@ -3354,3 +3723,102 @@ function renderLogin() {
 
 renderLogin();
 
+
+/* ENVIA EL FORMULARIO DE EMPRESA Y MUESTRA LAS CREDENCIALES CREADAS */
+function conectarFormularioEmpresa(modal, cerrar) {
+  const roles = null;
+  const mensaje = modal.querySelector('#empresaMessage');
+  const boton = modal.querySelector('button[type="submit"]');
+
+  modal.querySelector('#empresaForm').addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const empresa = {
+      nombre: modal.querySelector('#empresaNombre').value.trim(),
+      nit: modal.querySelector('#empresaNit').value.trim()
+    };
+    const administrador = {
+      nombre: modal.querySelector('#adminNombre').value.trim(),
+      usuario: modal.querySelector('#adminUsuario').value.trim(),
+      email: modal.querySelector('#adminEmail').value.trim(),
+      telefono: modal.querySelector('#empresaTelefono').value.trim(),
+      rol: modal.querySelector('#adminRol').value,
+      password: modal.querySelector('#adminPassword').value
+    };
+    const repetir = modal.querySelector('#adminPassword2').value;
+
+    if (!empresa.nombre || !empresa.nit || !administrador.nombre || !administrador.usuario) {
+      mensaje.textContent = 'Completa los datos de la empresa y del administrador.';
+      mensaje.className = 'login-message error';
+      return;
+    }
+    if (administrador.password.length < 8) {
+      mensaje.textContent = 'La contrasena debe tener al menos 8 caracteres.';
+      mensaje.className = 'login-message error';
+      return;
+    }
+    if (administrador.password !== repetir) {
+      mensaje.textContent = 'Las contrasenas no coinciden.';
+      mensaje.className = 'login-message error';
+      return;
+    }
+
+    boton.disabled = true;
+    boton.textContent = 'Guardando...';
+    try {
+      const respuesta = await KajaApi.crearEmpresa({ empresa, administrador });
+      toastKaja('EMPRESA Y ADMINISTRADOR CREADOS', 'ok');
+      mostrarCredencialesCreadas(respuesta, empresa, administrador, cerrar);
+    } catch (error) {
+      mensaje.textContent = error.message || 'No se pudo crear la empresa.';
+      mensaje.className = 'login-message error';
+      boton.disabled = false;
+      boton.textContent = 'Crear empresa';
+    }
+  });
+}
+
+/* MUESTRA LAS CREDENCIALES para que el desarrollador no las pierda */
+function mostrarCredencialesCreadas(respuesta, empresa, administrador, cerrar) {
+  const usuarioCreado = (respuesta && respuesta.administrador && respuesta.administrador.usuario) || administrador.usuario;
+  const texto = `NIT: ${empresa.nit}\nUsuario: ${usuarioCreado}\nContrasena: ${administrador.password}`;
+
+  const html = `
+    <div class="modal fade show" tabindex="-1" style="display:block;background:rgba(2,6,23,.82);backdrop-filter:blur(4px)">
+      <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content kaja-modal kaja-modal-ok">
+          <div class="modal-header">
+            <div>
+              <h5 class="modal-title"><i class="fa-solid fa-circle-check"></i> Empresa creada</h5>
+              <small class="kaja-modal-sub">${empresa.nombre} &middot; NIT ${empresa.nit}</small>
+            </div>
+            <button type="button" class="btn-close btn-close-white" data-close-ok="true" aria-label="Cerrar"></button>
+          </div>
+          <div class="modal-body">
+            <p class="kaja-credential-lead">Guarda estas credenciales: son la unica forma de entrar al sistema.</p>
+            <div class="kaja-credentials">
+              <div><span>NIT de la empresa</span><strong>${empresa.nit}</strong></div>
+              <div><span>Usuario</span><strong>${usuarioCreado}</strong></div>
+              <div><span>Contrasena</span><strong>${administrador.password}</strong></div>
+            </div>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-secondary" data-close-ok="true">Cerrar</button>
+            <button type="button" class="btn btn-kaja" id="copiarCredenciales">Copiar</button>
+          </div>
+        </div>
+      </div>
+    </div>`;
+
+  document.body.insertAdjacentHTML('beforeend', html);
+  const modal = document.querySelector('.kaja-modal-ok')?.closest('.modal');
+  const cerrarOk = () => { modal?.remove(); cerrar?.(); loadSection('empresas'); };
+  modal.querySelectorAll('[data-close-ok="true"]').forEach((boton) => boton.addEventListener('click', cerrarOk));
+  modal.querySelector('#copiarCredenciales')?.addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(texto);
+      toastKaja('CREDENCIALES COPIADAS', 'ok');
+    } catch (error) {
+      toastKaja('Copia manualmente los datos mostrados', 'warn');
+    }
+  });
+}

@@ -1,0 +1,174 @@
+/* ==========================================================================
+   ASISTENTE VIRTUAL KAJA (widget flotante)
+   Se usa en la pagina publica (landing) y en el panel interno.
+   Es autonomo: no depende de frameworks, solo del DOM.
+
+   Uso en cualquier pagina:
+     <link rel="stylesheet" href="/shared/chatbot/kaja-chatbot.css">
+     <script src="/shared/chatbot/kaja-chatbot.js"
+             data-logo="/landing/assets/logo-kaja.png"></script>
+   ========================================================================== */
+(function () {
+  'use strict';
+
+  const script = document.currentScript;
+  const LOGO = (script && script.dataset && script.dataset.logo) || '/landing/assets/logo-kaja.png';
+
+  /* Base de conocimiento: cada entrada tiene un patron y una respuesta */
+  const CONOCIMIENTO = [
+    {
+      patron: /(hola|buenas|buen dia|buenas tardes|buenas noches|hey)/i,
+      respuesta: 'Hola 👋 Soy el asistente de <strong>KAJA</strong>. Preguntame por inventario, ventas, turnos, usuarios o empresas.'
+    },
+    {
+      patron: /(que es kaja|que hace kaja|kaja)/i,
+      respuesta: '<strong>KAJA</strong> es un sistema de gestion empresarial: inventario, ventas con factura, usuarios por rol, roles y permisos, programacion de turnos y reportes.'
+    },
+    {
+      patron: /(inventario|stock|existencias|producto|categoria)/i,
+      respuesta: 'En <strong>Inventario</strong> puedes agregar productos, editarlos, categorizarlos, importarlos desde <strong>Excel</strong> y exportarlos. El boton <em>Importar Excel</em> crea o actualiza segun el codigo del producto.'
+    },
+    {
+      patron: /(excel|importar|cargar|plantilla)/i,
+      respuesta: 'Para cargar inventario: en Inventario pulsa <strong>Plantilla</strong>, descargas el archivo, lo llenas y luego <strong>Importar Excel</strong>. Las columnas aceptadas son codigo, nombre, categoria, precio_compra, precio, stock, descripcion y activo.'
+    },
+    {
+      patron: /(venta|ventas|caja|factura|ticket)/i,
+      respuesta: 'En <strong>Ventas</strong> registras la venta, generas la factura y puedes <strong>anular</strong> o <strong>eliminar</strong> el registro. Al anular o eliminar se devuelve el stock del inventario.'
+    },
+    {
+      patron: /(turno|turnos|horario|agenda)/i,
+      respuesta: 'En <strong>Turnos</strong> hay una rejilla por semana: cada fila es un empleado y cada columna un dia. Arrastra un turno (MANANA, TARDE, NOCHE o FINDE) sobre la celda y se guarda solo. Doble clic quita el turno.'
+    },
+    {
+      patron: /(empresa|empresas|crear empresa|registro)/i,
+      respuesta: 'Las empresas las crea el <strong>desarrollador</strong> desde Empresas &rarr; Nueva empresa. Se guardan en la base de datos junto con su usuario administrador, y sus credenciales se muestran al crearlas.'
+    },
+    {
+      patron: /(login|entrar|acceso|contrasena)/i,
+      respuesta: 'El acceso tiene dos pasos: primero validas el <strong>NIT</strong> y la contrasena de la empresa, luego eliges tu usuario y escribes tu contrasena. Las cuentas las crea el desarrollador.'
+    },
+    {
+      patron: /(rol|roles|permiso|permisos)/i,
+      respuesta: 'Los roles son <strong>ADMINISTRADOR</strong>, <strong>CAJERO</strong>, <strong>INVENTARIO</strong>, <strong>EDITOR</strong> y <strong>DESARROLLADOR</strong>. Cada rol tiene permisos distintos sobre productos, ventas, usuarios y empresas.'
+    },
+    {
+      patron: /(gracias|que mas)/i,
+      respuesta: 'Con gusto. Si necesitas ayuda con algo mas, escribe tu pregunta.'
+    }
+  ];
+
+  /* Estructura del widget */
+  const contenedor = document.createElement('div');
+  contenedor.className = 'kaja-chat';
+  contenedor.innerHTML = `
+    <button class="kaja-chat-fab" id="kajaChatFab" aria-label="Abrir asistente KAJA">
+      <span class="kaja-chat-fab-icon"><i class="fa-solid fa-comment-dots"></i></span>
+      <span class="kaja-chat-fab-label">Asistente</span>
+      <span class="kaja-chat-ping" aria-hidden="true"></span>
+    </button>
+
+    <section class="kaja-chat-panel" id="kajaChatPanel" aria-hidden="true">
+      <header class="kaja-chat-head">
+        <img src="${LOGO}" alt="" class="kaja-chat-avatar">
+        <div class="kaja-chat-title">
+          <strong>Asistente KAJA</strong>
+          <small><span class="kaja-chat-dot"></span> En linea</small>
+        </div>
+        <button class="kaja-chat-close" id="kajaChatClose" aria-label="Cerrar">&times;</button>
+      </header>
+
+      <div class="kaja-chat-body" id="kajaChatBody">
+        <div class="kaja-bubble bot">
+          Hola 👋 Soy el asistente de <strong>KAJA</strong>.<br><br>
+          Preguntame por inventario, ventas, turnos, usuarios o empresas.
+        </div>
+      </div>
+
+      <div class="kaja-chat-quick">
+        <button data-q="¿Qué puedo hacer en el inventario?">Inventario</button>
+        <button data-q="¿Cómo importo desde Excel?">Importar Excel</button>
+        <button data-q="¿Cómo funcionan los turnos?">Turnos</button>
+        <button data-q="¿Quién crea las empresas?">Empresas</button>
+      </div>
+
+      <footer class="kaja-chat-foot">
+        <input type="text" id="kajaChatInput" placeholder="Escribe tu pregunta..." autocomplete="off" />
+        <button id="kajaChatSend" aria-label="Enviar"><i class="fa-solid fa-paper-plane"></i></button>
+      </footer>
+    </section>`;
+
+  document.body.appendChild(contenedor);
+
+  const fab = contenedor.querySelector('#kajaChatFab');
+  const panel = contenedor.querySelector('#kajaChatPanel');
+  const botonCerrar = contenedor.querySelector('#kajaChatClose');
+  const cuerpo = contenedor.querySelector('#kajaChatBody');
+  const entrada = contenedor.querySelector('#kajaChatInput');
+  const botonEnviar = contenedor.querySelector('#kajaChatSend');
+  const rapidas = contenedor.querySelector('.kaja-chat-quick');
+
+  const abrir = () => {
+    panel.classList.add('abierto');
+    panel.setAttribute('aria-hidden', 'false');
+    fab.classList.add('oculto');
+    setTimeout(() => entrada.focus(), 220);
+  };
+
+  const ocultar = () => {
+    panel.classList.remove('abierto');
+    panel.setAttribute('aria-hidden', 'true');
+    fab.classList.remove('oculto');
+  };
+
+  fab.addEventListener('click', abrir);
+  botonCerrar.addEventListener('click', ocultar);
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && panel.classList.contains('abierto')) ocultar();
+  });
+
+  /* Agrega una burbuja; el bot usa animacion de "escribiendo" */
+  function burbuja(texto, tipo) {
+    const nodo = document.createElement('div');
+    nodo.className = 'kaja-bubble ' + tipo;
+    nodo.innerHTML = texto;
+    cuerpo.appendChild(nodo);
+    cuerpo.scrollTop = cuerpo.scrollHeight;
+    return nodo;
+  }
+
+  function escribiendo() {
+    return burbuja('<span class="kaja-puntos"><i></i><i></i><i></i></span>', 'bot');
+  }
+
+  function responder(pregunta) {
+    const encontrado = CONOCIMIENTO.find((item) => item.patron.test(pregunta));
+    const espera = escribiendo();
+    setTimeout(() => {
+      espera.remove();
+      burbuja(
+        encontrado
+          ? encontrado.respuesta
+          : 'No tengo esa informacion todavia. Prueba con <strong>inventario</strong>, <strong>ventas</strong>, <strong>turnos</strong> o <strong>empresas</strong>.',
+        'bot'
+      );
+    }, 420);
+  }
+
+  function preguntar(texto) {
+    const limpio = String(texto || '').trim();
+    if (!limpio) return;
+    burbuja(limpio, 'user');
+    entrada.value = '';
+    responder(limpio);
+  }
+
+  botonEnviar.addEventListener('click', () => preguntar(entrada.value));
+  entrada.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter') preguntar(entrada.value);
+  });
+  rapidas.addEventListener('click', (event) => {
+    const boton = event.target.closest('[data-q]');
+    if (boton) preguntar(boton.dataset.q);
+  });
+})();

@@ -37,11 +37,18 @@ const crear = async (req, res) => {
             return res.status(400).json({ mensaje: 'La contraseña debe tener al menos 8 caracteres' });
         }
 
+        const rolAdmin = String(administrador.rol || 'ADMINISTRADOR').toUpperCase();
+        const ROLES_VALIDOS = ['ADMINISTRADOR', 'CAJERO', 'INVENTARIO', 'EDITOR', 'DESARROLLADOR'];
+        if (!ROLES_VALIDOS.includes(rolAdmin)) {
+            return res.status(400).json({ mensaje: 'El rol seleccionado no es válido' });
+        }
+
         const creada = await EmpresaService.crearConAdministrador({
             empresa: { nombre: nombreEmpresa, nit: nitEmpresa },
             administrador: {
                 nombre: nombreAdmin,
                 usuario: usuarioAdmin,
+                rol: rolAdmin,
                 password,
                 email: administrador.email ? String(administrador.email).trim() : null,
                 telefono: administrador.telefono ? String(administrador.telefono).trim() : null

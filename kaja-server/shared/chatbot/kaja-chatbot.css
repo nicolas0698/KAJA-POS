@@ -1,0 +1,164 @@
+/* ==========================================================================
+   ASISTENTE VIRTUAL KAJA (widget flotante)
+   Se carga en la pagina publica y en el panel interno.
+   ========================================================================== */
+.kaja-chat { position: fixed; right: 20px; bottom: 20px; z-index: 9999; font-family: inherit; }
+
+/* --- Boton flotante --- */
+.kaja-chat-fab {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 18px 12px 14px;
+  border: 1px solid rgba(250, 204, 21, .5);
+  border-radius: 40px;
+  background: linear-gradient(135deg, #0b1220, #111c33);
+  color: #f8fafc;
+  cursor: pointer;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, .45);
+  transition: transform .2s ease, box-shadow .2s ease, opacity .2s ease;
+  animation: kajaChatFloat 3.2s ease-in-out infinite;
+}
+.kaja-chat-fab:hover { transform: translateY(-3px) scale(1.03); box-shadow: 0 18px 40px rgba(250, 204, 21, .18); }
+.kaja-chat-fab.oculto { opacity: 0; pointer-events: none; transform: scale(.7); }
+.kaja-chat-fab-icon {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: rgba(250, 204, 21, .18);
+  color: #facc15;
+  font-size: .8rem;
+}
+.kaja-chat-fab-label { font-size: .78rem; letter-spacing: .1em; text-transform: uppercase; }
+.kaja-chat-ping {
+  position: absolute;
+  top: 8px;
+  right: 10px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #34d399;
+  animation: kajaChatPing 1.8s ease-in-out infinite;
+}
+
+/* --- Panel del chat --- */
+.kaja-chat-panel {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: min(370px, calc(100vw - 32px));
+  height: min(520px, calc(100vh - 120px));
+  display: flex;
+  flex-direction: column;
+  border: 1px solid rgba(148, 163, 184, .22);
+  border-radius: 6px;
+  background: #0b1220;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, .6);
+  overflow: hidden;
+  opacity: 0;
+  transform: translateY(16px) scale(.97);
+  pointer-events: none;
+  transition: opacity .22s ease, transform .22s cubic-bezier(.22, 1, .36, 1);
+}
+.kaja-chat-panel.abierto { opacity: 1; transform: translateY(0) scale(1); pointer-events: auto; }
+
+.kaja-chat-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  border-bottom: 1px solid rgba(148, 163, 184, .16);
+  background: rgba(250, 204, 21, .06);
+}
+.kaja-chat-avatar { width: 38px; height: 38px; object-fit: contain; }
+.kaja-chat-title { flex: 1; display: flex; flex-direction: column; }
+.kaja-chat-title strong { color: #f8fafc; font-size: .92rem; }
+.kaja-chat-title small { color: #94a3b8; font-size: .7rem; display: flex; align-items: center; gap: 6px; }
+.kaja-chat-dot { width: 7px; height: 7px; border-radius: 50%; background: #34d399; display: inline-block; }
+.kaja-chat-close {
+  width: 30px;
+  height: 30px;
+  border: 1px solid rgba(148, 163, 184, .22);
+  border-radius: 3px;
+  background: transparent;
+  color: #cbd5e1;
+  font-size: 1.1rem;
+  cursor: pointer;
+  transition: border-color .18s ease, color .18s ease;
+}
+.kaja-chat-close:hover { border-color: #facc15; color: #facc15; }
+
+.kaja-chat-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  background: #0f172a;
+}
+.kaja-bubble {
+  max-width: 88%;
+  padding: 10px 13px;
+  border-radius: 4px;
+  font-size: .84rem;
+  line-height: 1.5;
+  animation: kajaChatIn .24s cubic-bezier(.22, 1, .36, 1) both;
+}
+.kaja-bubble.bot { align-self: flex-start; border: 1px solid rgba(148, 163, 184, .2); background: rgba(2, 6, 23, .6); color: #cbd5e1; }
+.kaja-bubble.user { align-self: flex-end; border: 1px solid rgba(250, 204, 21, .4); background: rgba(250, 204, 21, .1); color: #f8fafc; }
+.kaja-bubble strong { color: #facc15; }
+
+.kaja-puntos { display: inline-flex; gap: 4px; }
+.kaja-puntos i { width: 6px; height: 6px; border-radius: 50%; background: #facc15; animation: kajaChatDot 1.1s ease-in-out infinite; }
+.kaja-puntos i:nth-child(2) { animation-delay: .15s; }
+.kaja-puntos i:nth-child(3) { animation-delay: .3s; }
+
+.kaja-chat-quick { display: flex; flex-wrap: wrap; gap: 6px; padding: 10px 14px; border-top: 1px solid rgba(148, 163, 184, .14); }
+.kaja-chat-quick button {
+  padding: 6px 10px;
+  border: 1px solid rgba(148, 163, 184, .22);
+  border-radius: 20px;
+  background: transparent;
+  color: #cbd5e1;
+  font-size: .7rem;
+  cursor: pointer;
+  transition: border-color .18s ease, color .18s ease, transform .18s ease;
+}
+.kaja-chat-quick button:hover { border-color: #facc15; color: #facc15; transform: translateY(-1px); }
+
+.kaja-chat-foot { display: flex; gap: 8px; padding: 12px 14px; border-top: 1px solid rgba(148, 163, 184, .16); }
+.kaja-chat-foot input {
+  flex: 1;
+  padding: 10px 12px;
+  border: 1px solid rgba(148, 163, 184, .22);
+  border-radius: 3px;
+  background: #0f172a;
+  color: #f8fafc;
+  font-size: .84rem;
+}
+.kaja-chat-foot input:focus { outline: none; border-color: rgba(250, 204, 21, .6); }
+.kaja-chat-foot button {
+  width: 42px;
+  border: 1px solid rgba(250, 204, 21, .5);
+  border-radius: 3px;
+  background: rgba(250, 204, 21, .14);
+  color: #facc15;
+  cursor: pointer;
+  transition: background .18s ease, transform .18s ease;
+}
+.kaja-chat-foot button:hover { background: rgba(250, 204, 21, .26); transform: translateY(-1px); }
+
+/* --- Animaciones --- */
+@keyframes kajaChatIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes kajaChatFloat { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
+@keyframes kajaChatPing { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(1.5); opacity: .5; } }
+@keyframes kajaChatDot { 0%, 100% { transform: translateY(0); opacity: .5; } 50% { transform: translateY(-4px); opacity: 1; } }
+
+@media (max-width: 520px) {
+  .kaja-chat { right: 12px; bottom: 12px; }
+  .kaja-chat-panel { width: calc(100vw - 24px); height: min(460px, calc(100vh - 90px)); }
+  .kaja-chat-fab-label { display: none; }
+}

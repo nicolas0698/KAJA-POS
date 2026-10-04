@@ -54,7 +54,8 @@ const crearConAdministrador = async ({ empresa, administrador }) => {
         if (existingUser.length) throw new Error('El usuario ya existe');
 
         const [roleRows] = await connection.query(
-            "SELECT id FROM roles WHERE nombre = 'ADMINISTRADOR' LIMIT 1"
+            'SELECT id FROM roles WHERE nombre = ? LIMIT 1',
+            [administrador.rol || 'ADMINISTRADOR']
         );
         const passwordHash = await bcrypt.hash(administrador.password, 12);
         const [companyResult] = await connection.query(
@@ -66,11 +67,12 @@ const crearConAdministrador = async ({ empresa, administrador }) => {
         const [userResult] = await connection.query(
             `INSERT INTO usuarios
              (empresa_id, usuario, password, rol, activo, nombre, email, telefono, rol_id)
-             VALUES (?, ?, ?, 'ADMINISTRADOR', 1, ?, ?, ?, ?)`,
+             VALUES (?, ?, ?, ?, 1, ?, ?, ?, ?)`,
             [
                 companyResult.insertId,
                 administrador.usuario,
                 passwordHash,
+                administrador.rol || 'ADMINISTRADOR',
                 administrador.nombre,
                 administrador.email || null,
                 administrador.telefono || null,

@@ -207,6 +207,8 @@ window.KajaApi = (() => {
     crearTurno: (payload) => json('/turnos', 'POST', payload),
     cambiarEstadoTurno: (id, estado) => json(`/turnos/${id}/estado`, 'PATCH', { estado }),
     eliminarTurno: (id) => json(`/turnos/${id}`, 'DELETE'),
+    empleadosTurno: () => json('/turnos/empleados'),
+    asignarTurnos: (payload) => json('/turnos/asignar', 'POST', payload),
 
     dashboard: (params) => json(`/reportes/dashboard${queryString(params)}`),
     inventarioReporte: () => json('/reportes/inventario'),

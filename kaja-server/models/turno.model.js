@@ -55,4 +55,100 @@ const eliminar = async (id, empresaId) => {
     return resultado;
 };
 
-module.exports = { listar, crear, actualizarEstado, eliminar };
+/* ASIGNACION MASIVA DE TURNOS (rejilla tipo Excel).
+   Recibe celdas { usuario_id, fecha, turno } y sincroniza lo que haya cambiado:
+   si el turno viene vacio se elimina; si ya existe se actualiza. */
+const asignar = async (empresaId, { desde, hasta, celdas }) => {
+    const inicio = String(desde || '').trim();
+    const fin = String(hasta || '').trim();
+    if (!inicio || !fin) throw new Error('Se necesita el rango de fechas');
+    if (!Array.isArray(celdas)) throw new Error('No se recibieron celdas');
+
+    /* Horarios por tipo de turno */
+    const HORARIOS = {
+        'MAÑANA': ['06:00', '14:00'],
+        'TARDE': ['14:00', '22:00'],
+        'NOCHE': ['22:00', '06:00'],
+        'FINDE': ['08:00', '14:00'],
+        'LIBRE': ['00:00', '00:00']
+    };
+
+    const resumen = { creados: 0, actualizados: 0, eliminados: 0, omitidos: 0 };
+
+    for (const celda of celdas) {
+        const usuarioId = Number(celda?.usuario_id || 0);
+        const fecha = String(celda?.fecha || '').trim();
+        const turno = String(celda?.turno || '').trim().toUpperCase();
+
+        /* Celda incompleta o fuera del rango: se ignora */
+        if (!usuarioId || !/^\d{4}-\d{2}-\d{2}$/.test(fecha) || fecha < inicio || fecha > fin) {
+            resumen.omitidos++;
+            continue;
+        }
+
+        /* El usuario debe existir y pertenecer a la empresa */
+        const [usuarios] = await conexion.query(
+            'SELECT id FROM usuarios WHERE id = ? AND empresa_id = ? LIMIT 1',
+            [usuarioId, empresaId]
+        );
+        if (!usuarios.length) {
+            resumen.omitidos++;
+            continue;
+        }
+
+        const [existentes] = await conexion.query(
+            'SELECT id FROM turnos WHERE empresa_id = ? AND usuario_id = ? AND fecha = ? LIMIT 1',
+            [empresaId, usuarioId, fecha]
+        );
+        const existente = existentes[0];
+
+        /* Celda vacia = quitar el turno de ese dia */
+        if (!turno) {
+            if (existente) {
+                await conexion.query('DELETE FROM turnos WHERE id = ? AND empresa_id = ?', [existente.id, empresaId]);
+                resumen.eliminados++;
+            }
+            continue;
+        }
+
+        const horario = HORARIOS[turno] || HORARIOS.LIBRE;
+
+        if (existente) {
+            await conexion.query(
+                `UPDATE turnos SET nombre = ?, hora_inicio = ?, hora_fin = ?, estado = 'PROGRAMADO'
+                 WHERE id = ? AND empresa_id = ?`,
+                [turno, horario[0], horario[1], existente.id, empresaId]
+            );
+            resumen.actualizados++;
+            continue;
+        }
+
+        await conexion.query(
+            `INSERT INTO turnos (empresa_id, usuario_id, nombre, fecha, hora_inicio, hora_fin, estado)
+             VALUES (?, ?, ?, ?, ?, ?, 'PROGRAMADO')`,
+            [empresaId, usuarioId, turno, fecha, horario[0], horario[1]]
+        );
+        resumen.creados++;
+    }
+
+    return resumen;
+};
+
+/* USUARIOS ACTIVOS DE LA EMPRESA: son las filas de la rejilla */
+const empleados = async (empresaId) => {
+    const [rows] = await conexion.query(
+        `SELECT u.id, u.usuario, u.nombre, u.rol
+         FROM usuarios u
+         WHERE u.empresa_id = ? AND u.activo = 1
+         ORDER BY u.rol, u.nombre`,
+        [empresaId]
+    );
+    return rows.map((u) => ({
+        id: u.id,
+        usuario: u.usuario,
+        nombre: u.nombre || u.usuario,
+        rol: String(u.rol || '').toUpperCase()
+    }));
+};
+
+module.exports = { listar, crear, actualizarEstado, eliminar, asignar, empleados };

@@ -45,6 +45,8 @@ app.use(express.urlencoded({ extended: true }));
    para no romper enlaces guardados ni marcadores del navegador. */
 app.use('/landing', express.static(path.join(__dirname, 'landing')));
 app.use('/panel', express.static(path.join(__dirname, 'panel')));
+/* Archivos compartidos entre landing y panel (asistente virtual) */
+app.use('/shared', express.static(path.join(__dirname, 'shared')));
 
 /* Rutas viejas redirigidas a las nuevas (evita romper enlaces guardados).
    Van DESPUES de las estáticas nuevas y ANTES de servir las viejas. */
