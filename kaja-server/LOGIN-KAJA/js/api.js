@@ -206,7 +206,18 @@ window.KajaApi = (() => {
 
 /* PUENTE FRONTEND-BACKEND: VERIFICA SALUD DEL SERVIDOR Y SINCRONIZA PRODUCTOS Y CATEGORIAS AL CACHE LOCAL */
 (() => {
-    const API_BASE = getApiBase();
+  /* getApiBase vive dentro del cierre de window.KajaApi: aqui se replica la misma
+     resolucion de candidatos (config, origen, localhost y produccion). */
+  const resolveApiBase = () => {
+    const configured = (window.KAJA_CONFIG && window.KAJA_CONFIG.apiCandidates) || [];
+    const candidatos = [
+      ...configured,
+      (window.KAJA_CONFIG && window.KAJA_CONFIG.apiBase) || window.__KAJA_API_BASE__ || '',
+      window.location.protocol !== 'file:' ? `${window.location.origin}/api` : ''
+    ].filter(Boolean).map((value) => String(value).replace(/\/+$/, ''));
+    return candidatos[0] || 'https://proyecto-kaja-production.up.railway.app/api';
+  };
+  const API_BASE = resolveApiBase();
   async function health() {
     try {
       const r = await fetch(`${API_BASE}/health`);
