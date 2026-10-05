@@ -1229,7 +1229,44 @@ section { scroll-margin-top: 84px; }
   box-sizing: border-box;
   margin: 0;
 }
+
+/* La pista NUNCA se desborda. Con overflow visible en movil las pantallas
+   quedaban fuera de la caja y solo se veia el Dashboard. */
 @media (max-width: 768px) {
-  .kaja-carrusel { overflow: visible; }
-  .kaja-carrusel-pista { overflow: visible; }
+  .kaja-carrusel { overflow: hidden; }
+  .kaja-carrusel-pista { overflow: hidden; }
+}
+/* ==========================================================
+   BUG CORREGIDO: el carrusel se rompia en movil
+   .hero-panel es un elemento flex con min-width:auto, y el contenido
+   del mock (tabla de turnos + KPIs) tiene un ancho minimo de ~700px.
+   Eso impedia que la caja se encogiera: en una pantalla de 390px la caja
+   media 761px, se salia de la vista y al cambiar de pantalla las demas
+   quedaban fuera. Con min-width:0 la cadena flex puede encogerse.
+   ========================================================== */
+.hero-panel { min-width: 0; }
+.kaja-dash-body,
+.kaja-dash-main,
+.kaja-dash-side { min-width: 0; }
+.kaja-dash-top,
+.kaja-dash-brand,
+.kaja-dash-brand > div { min-width: 0; }
+.kaja-dash-brand strong,
+.kaja-dash-brand small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-width: 640px) {
+  .hero-panel { width: 100%; max-width: 100%; }
+  .kaja-dash-side { display: none; }
+  .kaja-dash-mock { padding: .8rem; }
+  .kaja-dash-th,
+  .kaja-dash-tr { font-size: .58rem; gap: .2rem; }
+  .kaja-dash-tr .turno-pill { font-size: .52rem; padding: .1rem .25rem; }
+  .kaja-kpi { padding: .45rem .5rem; }
+  .kaja-kpi small { font-size: .52rem; }
+  .kaja-kpi strong { font-size: .82rem; }
 }

@@ -431,29 +431,60 @@ function renderCategoryBadge(icono, nombre = '') {
   return `<span class="category-badge-icon" aria-label="${String(nombre || 'Categoría').replace(/"/g, '&quot;')}">${value}</span>`;
 }
 
+/* TITULOS DE CADA SECCION.
+   Antes el encabezado decia siempre "Panel KAJA", repetido justo debajo del
+   logo KAJA de la barra lateral. Ahora el titulo muestra la seccion activa,
+   asi el nombre de la marca aparece una sola vez (en el logo). */
+const TITULOS_SECCION = {
+  dashboard: 'Dashboard',
+  ventas: 'Ventas',
+  inventario: 'Inventario',
+  turnos: 'Turnos',
+  empresas: 'Empresas',
+  usuarios: 'Usuarios',
+  roles: 'Roles',
+  developer: 'Desarrollador web'
+};
+
+function marcarSeccionActiva(seccion) {
+  document.querySelectorAll('.menu-item').forEach((btn) => {
+    const activa = btn.getAttribute('data-section') === seccion;
+    btn.classList.toggle('active', activa);
+    btn.setAttribute('aria-selected', String(activa));
+  });
+  const titulo = document.getElementById('seccionTitulo');
+  if (titulo) titulo.textContent = TITULOS_SECCION[seccion] || 'Panel';
+}
+
 function renderDashboard() {
   const guestMode = isGuestSession();
   /* NAVEGACION CON TECLADO: cada seccion del menu es un boton real, para
-     poder recorrerla con TAB y activarla con Enter o Espacio. */
-  const menuItems = guestMode ? `
-    <ul class="menu" role="tablist" aria-label="Secciones del panel">
-      <li><button type="button" class="menu-item active" data-section="dashboard" role="tab" aria-selected="true">Dashboard</button></li>
-      <li><button type="button" class="menu-item" data-section="inventario" role="tab" aria-selected="false">Inventario</button></li>
-      <li><button type="button" id="logout">Cerrar sesión</button></li>
-    </ul>
-  ` : `
-    <ul class="menu" role="tablist" aria-label="Secciones del panel">
-      <li><button type="button" class="menu-item active" data-section="dashboard" role="tab" aria-selected="true">Dashboard</button></li>
-      <li><button type="button" class="menu-item" data-section="ventas" role="tab" aria-selected="false">Ventas</button></li>
-      <li><button type="button" class="menu-item" data-section="inventario" role="tab" aria-selected="false">Inventario</button></li>
-      <li><button type="button" class="menu-item" data-section="turnos" role="tab" aria-selected="false">Turnos</button></li>
-      <li><button type="button" class="menu-item" data-section="empresas" role="tab" aria-selected="false">Empresas</button></li>
-      <li><button type="button" class="menu-item" data-section="usuarios" role="tab" aria-selected="false">Usuarios</button></li>
-      <li><button type="button" class="menu-item" data-section="roles" role="tab" aria-selected="false">Roles</button></li>
-      <li><button type="button" class="menu-item" data-section="developer" role="tab" aria-selected="false">Desarrollador web</button></li>
-      <li><button type="button" id="logout">Cerrar sesión</button></li>
-    </ul>
-  `;
+     poder recorrerla con TAB y activarla con Enter o Espacio.
+     El menu va en grupos con icono para escanearlo rapido de un vistazo. */
+  const item = (seccion, icono, texto, activa) => `
+      <li>
+        <button type="button" class="menu-item${activa ? ' active' : ''}" data-section="${seccion}" role="tab" aria-selected="${activa ? 'true' : 'false'}">
+          <i class="fa-solid ${icono}"></i><span>${texto}</span>
+        </button>
+      </li>`;
+
+  const grupo = (titulo, items) => `
+      <li class="menu-group" role="presentation">
+        <span class="menu-group-title">${titulo}</span>
+        <ul class="menu-group-list">${items}</ul>
+      </li>`;
+
+  const menuItems = guestMode
+    ? `<ul class="menu" role="tablist" aria-label="Secciones del panel">
+        ${grupo('Consulta', item('dashboard', 'fa-chart-pie', 'Dashboard', true) + item('inventario', 'fa-boxes-stacked', 'Inventario', false))}
+      </ul>
+      <ul class="menu menu-foot"><li><button type="button" id="logout"><i class="fa-solid fa-right-from-bracket"></i><span>Cerrar sesión</span></button></li></ul>`
+    : `<ul class="menu" role="tablist" aria-label="Secciones del panel">
+        ${grupo('Operación', item('dashboard', 'fa-chart-pie', 'Dashboard', true) + item('ventas', 'fa-cash-register', 'Ventas', false) + item('inventario', 'fa-boxes-stacked', 'Inventario', false) + item('turnos', 'fa-calendar-days', 'Turnos', false))}
+        ${grupo('Administración', item('empresas', 'fa-building', 'Empresas', false) + item('usuarios', 'fa-users', 'Usuarios', false) + item('roles', 'fa-user-shield', 'Roles', false))}
+        ${grupo('Sistema', item('developer', 'fa-code', 'Desarrollador web', false))}
+      </ul>
+      <ul class="menu menu-foot"><li><button type="button" id="logout"><i class="fa-solid fa-right-from-bracket"></i><span>Cerrar sesión</span></button></li></ul>`;
 
   app.innerHTML = `
     <section class="dashboard">
@@ -475,7 +506,7 @@ function renderDashboard() {
       <main class="main">
         <div class="top">
           <div>
-            <h1>Panel KAJA</h1>
+            <h1 id="seccionTitulo">Panel</h1>
             <p>${guestMode ? 'Vista limitada para invitado' : 'Control central de operación, seguridad y negocio'}</p>
           </div>
 
@@ -497,12 +528,7 @@ function renderDashboard() {
   document.querySelectorAll('.menu-item').forEach((item) => {
     item.addEventListener('click', () => {
       const section = item.getAttribute('data-section');
-      document.querySelectorAll('.menu-item').forEach((btn) => {
-        btn.classList.remove('active');
-        btn.setAttribute('aria-selected', 'false');
-      });
-      item.classList.add('active');
-      item.setAttribute('aria-selected', 'true');
+      marcarSeccionActiva(section);
       loadSection(section);
     });
   });
@@ -2194,8 +2220,7 @@ function loadSection(section) {
     const irA = (seccion) => {
       const item = document.querySelector(`.menu-item[data-section="${seccion}"]`);
       if (!item) { toastKaja('Tu rol no tiene acceso a esa sección', 'warn'); return; }
-      document.querySelectorAll('.menu-item').forEach((btn) => btn.classList.remove('active'));
-      item.classList.add('active');
+      marcarSeccionActiva(seccion);
       loadSection(seccion);
     };
     document.querySelectorAll('.dash-go').forEach((tarjeta) => {
@@ -3557,19 +3582,29 @@ function renderLogin() {
   app.innerHTML = `
     <div class="login-screen">
       <div class="login-shell">
-        <div class="login-header">
-          <span class="eyebrow">Acceso</span>
-          <h1>${isSelectMode ? 'Ingresa a KAJA' : isCompanyMode ? 'Valida tu empresa' : isGuestMode ? 'Modo invitado' : 'Acceso al sistema'}</h1>
-          <button type="button" class="btn btn-outline-light btn-sm mt-3" id="goToMainPageBtn">← Volver a la página principal</button>
-        </div>
-
         <div class="login-brand-bar">
           <div class="brand-mark">
             <img src="../landing/assets/logo-kaja.png" alt="Logo KAJA" class="kaja-logo-mini" />
-            <div>
+            <div class="brand-mark-text">
               <strong>KAJA</strong>
+              <small>Sistema de gestión empresarial</small>
             </div>
           </div>
+          <span class="brand-badge"><i class="fa-solid fa-shield-halved"></i> Acceso seguro</span>
+        </div>
+
+        <div class="login-header">
+          <span class="eyebrow">Acceso</span>
+          <h1>${isSelectMode ? 'Elige cómo entrar' : isCompanyMode ? 'Valida tu empresa' : isGuestMode ? 'Modo invitado' : 'Acceso al sistema'}</h1>
+          <p class="login-subtitle">${
+            isSelectMode ? 'Selecciona la forma de acceso que necesitas para usar el sistema.'
+            : isCompanyMode ? 'Confirma el NIT y la clave de la empresa para continuar.'
+            : isGuestMode ? 'Consulta información en modo lectura, sin escribir datos.'
+            : 'Escribe tus credenciales para continuar.'
+          }</p>
+          <button type="button" class="btn-login-back" id="goToMainPageBtn">
+            <i class="fa-solid fa-arrow-left"></i> Volver a la página principal
+          </button>
         </div>
 
         ${isSelectMode ? `

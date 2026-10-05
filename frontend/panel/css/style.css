@@ -4044,3 +4044,307 @@ button.menu-item.active {
 }
 .sidebar button#logout:hover { background: rgba(239, 68, 68, .14); border-color: rgba(239, 68, 68, .6); }
 .sidebar button#logout:focus-visible { outline: 2px solid #facc15; outline-offset: 2px; }
+/* ==========================================================
+   LOGIN: CONTENEDORES MAS CLAROS Y BOTON "VOLVER" PROPIO
+   Antes el boton de volver usaba el estilo de Bootstrap (btn-outline-light)
+   que desentonaba con el resto de la pantalla.
+   ========================================================== */
+
+.login-shell {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+/* Barra de marca: logo + nombre + bajada + aviso de seguridad */
+.login-brand-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  padding: 14px 20px;
+  border-radius: 18px;
+  border: 1px solid rgba(56, 189, 248, 0.22);
+  background: linear-gradient(180deg, rgba(15, 23, 42, 0.9), rgba(2, 6, 23, 0.82));
+  box-shadow: 0 18px 35px rgba(2, 6, 23, 0.35);
+  backdrop-filter: blur(10px);
+}
+
+.brand-mark-text strong {
+  display: block;
+  font-family: "Fredoka", "Manrope", sans-serif;
+  font-size: 1.25rem;
+  letter-spacing: .04em;
+  color: #f8fafc;
+  line-height: 1.1;
+}
+
+.brand-mark-text small {
+  display: block;
+  font-size: .72rem;
+  color: #94a3b8;
+}
+
+.brand-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 13px;
+  border-radius: 999px;
+  font-size: .7rem;
+  font-weight: 600;
+  letter-spacing: .03em;
+  color: #34d399;
+  background: rgba(52, 211, 153, 0.1);
+  border: 1px solid rgba(52, 211, 153, 0.3);
+}
+
+.brand-badge i { font-size: .78rem; }
+
+/* Cabecera: mas compacta, con subtitulo explicativo */
+.login-header {
+  text-align: center;
+  padding: 4px 10px 0;
+}
+
+.login-header h1 {
+  margin: 6px 0 8px;
+  font-size: 1.9rem;
+  color: #f8fafc;
+}
+
+.login-subtitle {
+  margin: 0 auto;
+  max-width: 520px;
+  font-size: .88rem;
+  line-height: 1.55;
+  color: #94a3b8;
+}
+
+/* Boton "volver": estilo propio, coherente con la pantalla */
+.btn-login-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  margin-top: 16px;
+  padding: 10px 18px;
+  border-radius: 999px;
+  font: inherit;
+  font-family: "Manrope", "Segoe UI", sans-serif;
+  font-size: .8rem;
+  font-weight: 600;
+  color: #cbd5e1;
+  background: rgba(148, 163, 184, .08);
+  border: 1px solid rgba(148, 163, 184, .22);
+  cursor: pointer;
+  transition: background .2s ease, border-color .2s ease, color .2s ease, transform .2s ease;
+}
+
+.btn-login-back:hover {
+  background: rgba(250, 204, 21, .12);
+  border-color: rgba(250, 204, 21, .45);
+  color: #facc15;
+  transform: translateX(-3px);
+}
+
+.btn-login-back:focus-visible {
+  outline: 2px solid #facc15;
+  outline-offset: 3px;
+}
+
+/* Rejilla de las 3 formas de acceso */
+.split-login { gap: 16px; }
+
+.login-grid .login-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+
+.login-grid .login-card h2 { margin: 10px 0 4px; font-size: 1.12rem; }
+
+.login-grid .helper-text {
+  margin: 0 0 14px;
+  font-size: .8rem;
+  line-height: 1.5;
+  color: #94a3b8;
+}
+
+.login-grid .btn-kaja { margin-top: auto; width: 100%; }
+
+/* Boton "Volver" de los pasos 1 y 2 */
+.btn-secondary {
+  margin-top: 12px;
+  width: 100%;
+  padding: 11px 16px;
+  border-radius: 12px;
+  font: inherit;
+  font-family: "Manrope", "Segoe UI", sans-serif;
+  font-size: .8rem;
+  font-weight: 600;
+  color: #cbd5e1;
+  background: rgba(148, 163, 184, .08);
+  border: 1px solid rgba(148, 163, 184, .22);
+  cursor: pointer;
+  transition: background .2s ease, border-color .2s ease, color .2s ease;
+}
+
+.btn-secondary:hover {
+  background: rgba(56, 189, 248, .12);
+  border-color: rgba(56, 189, 248, .4);
+  color: #7dd3fc;
+}
+
+.btn-secondary:focus-visible { outline: 2px solid #facc15; outline-offset: 2px; }
+
+@media (max-width: 640px) {
+  .login-header h1 { font-size: 1.5rem; }
+  .brand-badge { display: none; }
+  .login-brand-bar { justify-content: center; }
+}
+/* ==========================================================
+   BARRA LATERAL: GRUPOS E ICONOS
+   El menu antes era una lista plana de 8 botones sin separacion. Ahora se
+   agrupa (Operacion / Administracion / Sistema) y cada opcion lleva icono.
+   ========================================================== */
+
+.menu {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.menu-group { display: flex; flex-direction: column; gap: 6px; }
+
+.menu-group-title {
+  display: block;
+  padding: 0 12px 2px;
+  font-size: .62rem;
+  font-weight: 700;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  color: #64748b;
+}
+
+.menu-group-list {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.menu-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 11px 14px;
+  border-radius: 12px;
+  border: 1px solid transparent;
+  color: #cbd5e1;
+  font: inherit;
+  font-family: "Manrope", "Segoe UI", sans-serif;
+  font-weight: 500;
+  letter-spacing: .01em;
+  text-align: left;
+  cursor: pointer;
+  user-select: none;
+  transition: background .2s ease, border-color .2s ease, color .2s ease, transform .2s ease;
+}
+
+.menu-item i {
+  width: 18px;
+  flex: 0 0 18px;
+  text-align: center;
+  font-size: .88rem;
+  opacity: .85;
+}
+
+.menu-item span { flex: 1; min-width: 0; }
+
+.menu-item:hover {
+  background: rgba(148, 163, 184, .1);
+  border-color: rgba(148, 163, 184, .16);
+  color: #f1f5f9;
+  transform: translateX(2px);
+}
+
+.menu-item.active {
+  background: linear-gradient(90deg, rgba(250, 204, 21, .18), rgba(250, 204, 21, .04));
+  border-color: rgba(250, 204, 21, .38);
+  color: #facc15;
+  font-weight: 600;
+  transform: translateX(2px);
+}
+
+.menu-item.active::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 3px;
+  height: 22px;
+  border-radius: 0 3px 3px 0;
+  background: #facc15;
+  box-shadow: 0 0 12px rgba(250, 204, 21, .7);
+}
+
+.menu-item:focus-visible {
+  outline: 2px solid #facc15;
+  outline-offset: 2px;
+}
+
+/* Cerrar sesion queda separado, pegado al fondo */
+.menu-foot {
+  margin-top: auto;
+  padding-top: 14px;
+  border-top: 1px solid rgba(148, 163, 184, .12);
+}
+
+.sidebar button#logout {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  margin: 0;
+  padding: 11px 14px;
+  border-radius: 12px;
+  border: 1px solid rgba(239, 68, 68, .35);
+  background: transparent;
+  color: #f87171;
+  font: inherit;
+  font-family: "Manrope", "Segoe UI", sans-serif;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+  transition: background .2s ease, border-color .2s ease, transform .2s ease;
+}
+
+.sidebar button#logout i { width: 18px; flex: 0 0 18px; text-align: center; font-size: .88rem; }
+.sidebar button#logout:hover { background: rgba(239, 68, 68, .14); border-color: rgba(239, 68, 68, .6); transform: translateX(2px); }
+.sidebar button#logout:focus-visible { outline: 2px solid #facc15; outline-offset: 2px; }
+
+/* En movil el menu se vuelve horizontal; los grupos se apilan en fila */
+@media (max-width: 768px) {
+  .menu { gap: 12px; }
+  .menu-group-title { display: none; }
+  .menu-group-list {
+    flex-direction: row;
+    overflow-x: auto;
+    gap: 8px;
+    padding-bottom: 4px;
+  }
+  .menu-item { white-space: nowrap; flex: 0 0 auto; width: auto; }
+  .menu-item:hover, .menu-item.active { transform: none; }
+  .menu-item.active::before { display: none; }
+  .menu-foot { display: none; }
+}
