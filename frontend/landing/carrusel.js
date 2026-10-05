@@ -19,7 +19,9 @@
   const slides = Array.from(pista.querySelectorAll('.kaja-slide'));
   if (slides.length < 2) return;
 
-  const nombres = ['Dashboard', 'Ventas', 'Inventario', 'Turnos'];
+  /* El nombre de cada punto se toma del aria-label de la propia pantalla, asi
+     al agregar o quitar slides los rotulos no quedan desalineados. */
+  const nombres = slides.map((s, i) => s.getAttribute('aria-label') || 'Pantalla ' + (i + 1));
   let actual = 0;
   let temporizador = null;
   const ESPERA = 4200;

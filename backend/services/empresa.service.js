@@ -100,12 +100,47 @@ const crearConAdministrador = async ({ empresa, administrador }) => {
 };
 
 /* BORRADO DEFINITIVO DE UNA EMPRESA: reservado al desarrollador.
-   Se desvinculan sus usuarios para no dejar filas huerfanas con empresa_id. */
+
+   Las claves foraneas hacia empresas son "NO ACTION" (MySQL las trata como
+   RESTRICT), asi que basta con que la empresa tenga un usuario, una categoria,
+   un producto, una venta, un turno o una fila de auditoria para que el DELETE
+   reviente con ER_ROW_IS_REFERENCED_2 y la empresa sea imborrable.
+
+   Por eso aqui se desvinculan TODAS las tablas hijas en el orden correcto
+   (primero los nietos, despues los padres) dentro de una sola transaccion y
+   sobre la misma conexion: o se borra todo, o no se toca nada. */
+const DEPENDIENTES = [
+    /* Los detalles cuelgan de la venta: van primero. */
+    'DELETE vd FROM venta_detalles vd INNER JOIN ventas v ON v.id = vd.venta_id WHERE v.empresa_id = ?',
+    'DELETE FROM ventas WHERE empresa_id = ?',
+    /* Los movimientos apuntan a productos_producto, asi que antes de borrar
+       los productos hay que quitar sus movimientos. */
+    'DELETE FROM movimientos_inventario WHERE empresa_id = ?',
+    'DELETE FROM turnos WHERE empresa_id = ?',
+    'DELETE FROM auditoria WHERE empresa_id = ?',
+    'DELETE FROM productos_producto WHERE empresa_id = ?',
+    'DELETE FROM categorias WHERE empresa_id = ?',
+    /* Los usuarios se conservan, pero quedan sin empresa asignada. */
+    'UPDATE usuarios SET empresa_id = NULL WHERE empresa_id = ?'
+];
+
 const eliminar = async (id) => {
     const connection = await conexion.getConnection();
     try {
-        await connection.query('UPDATE usuarios SET empresa_id = NULL WHERE empresa_id = ?', [id]);
-        return await Empresa.eliminar(id);
+        await connection.beginTransaction();
+
+        for (const sql of DEPENDIENTES) {
+            await connection.query(sql, [id]);
+        }
+
+        const ok = await Empresa.eliminar(id, connection);
+        if (!ok) throw Object.assign(new Error('Empresa no encontrada'), { notFound: true });
+
+        await connection.commit();
+        return true;
+    } catch (error) {
+        await connection.rollback();
+        throw error;
     } finally {
         connection.release();
     }

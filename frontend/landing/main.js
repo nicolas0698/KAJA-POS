@@ -168,6 +168,51 @@ function renderApp() {
                   </div>
                 </article>
 
+                <article class="panel-card kaja-dash-mock kaja-slide kaja-slide-caja" aria-label="Caja">
+                  <div class="kaja-dash-top">
+                    <div class="kaja-dash-brand">
+                      <img src="assets/logo-kaja.png" alt="Logo KAJA" class="mini-brand-logo" />
+                      <div><strong>Caja</strong><small>Punto de venta</small></div>
+                    </div>
+                    <span class="status">Caja principal</span>
+                  </div>
+                  <div class="kaja-dash-body">
+                    <aside class="kaja-dash-side">
+                      <span class="kaja-dash-item">Dashboard</span>
+                      <span class="kaja-dash-item active">Caja</span>
+                      <span class="kaja-dash-item">Ventas</span>
+                      <span class="kaja-dash-item">Inventario</span>
+                    </aside>
+                    <div class="kaja-dash-main">
+                      <div class="kaja-caja">
+                        <div class="kaja-caja-izq">
+                          <div class="kaja-caja-buscar"><i class="fa-solid fa-magnifying-glass"></i> Buscar o escanear</div>
+                          <div class="kaja-caja-prods">
+                            <div class="kaja-caja-prod"><b>Monitor Samsung 24</b><small>13 disp</small><span>$289.900</span></div>
+                            <div class="kaja-caja-prod"><b>SSD Kingston 480GB</b><small>12 disp</small><span>$149.900</span></div>
+                            <div class="kaja-caja-prod"><b>Router TP-Link</b><small>9 disp</small><span>$95.000</span></div>
+                          </div>
+                        </div>
+                        <div class="kaja-caja-der">
+                          <div class="kaja-caja-ticket">
+                            <div class="kaja-caja-linea"><span>Monitor Samsung 24</span><b>$289.900</b></div>
+                            <div class="kaja-caja-linea"><span>SSD Kingston 480GB</span><b>$299.800</b></div>
+                          </div>
+                          <div class="kaja-caja-tot">
+                            <div><span>Subtotal</span><b>$589.700</b></div>
+                            <div><span>IVA 19%</span><b>$112.043</b></div>
+                            <div class="kaja-caja-total"><span>Total</span><b>$701.743</b></div>
+                          </div>
+                          <div class="kaja-caja-pagos">
+                            <span class="on">EFECTIVO</span><span>NEQUI</span><span>DAVIPLATA</span><span>TARJETA</span>
+                          </div>
+                          <div class="kaja-caja-cta"><i class="fa-solid fa-receipt"></i> Cobrar FV-1043</div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </article>
+
                 <article class="panel-card kaja-dash-mock kaja-slide" aria-label="Ventas">
                   <div class="kaja-dash-top">
                     <div class="kaja-dash-brand">
@@ -308,10 +353,12 @@ function renderApp() {
     </main>
 
     <footer>
-      <div class="footer-mark">
-        <i class="fas fa-box"></i>
+      <div class="footer-brand">
+        <span class="footer-mark">
+          <img src="assets/logo-kaja.png" alt="Logo KAJA" class="footer-logo" />
+        </span>
+        <span class="footer-rights">&copy; 2026 - Kaja. Todos los derechos reservados.</span>
       </div>
-      <p>© Kaja - 2026 KAJA — Modern POS & Finance</p>
     </footer>
   `;
 

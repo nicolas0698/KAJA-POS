@@ -532,6 +532,17 @@ footer {
   background: rgba(250, 204, 21, 0.08);
   box-shadow: 0 0 20px rgba(250, 204, 21, 0.08);
 }
+/* El logo real (PNG con transparencia) va dentro del marco: se deja aire
+   para que no toque el borde, ya que el archivo es mas ancho que alto. */
+.footer-mark .footer-logo {
+  width: 42px;
+  height: 42px;
+  object-fit: contain;
+}
+.footer-rights {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
 .footer-copy {
   display: flex;
   flex-direction: column;
@@ -1137,20 +1148,34 @@ section { scroll-margin-top: 84px; }
 
 
 
-/* ===== CARRUSEL DEL HERO: pantallas del panel que se desplazan solas ===== */
-.kaja-carrusel { position: relative; width: 100%; }
+/* ===== CARRUSEL DEL HERO: pantallas del panel que se desplazan solas =====
+   IMPORTANTE: el recorte va SOLO en .kaja-carrusel (la ventana). Si la pista
+   lleva overflow:hidden, cada pantalla que entra en escena queda fuera de la
+   caja de su propio padre y se recorta, dejando visible unicamente la primera
+   (el Dashboard). La pista debe desbordar hacia los lados. */
+.kaja-carrusel {
+  position: relative;
+  width: 100%;
+  max-width: 100%;
+  overflow: hidden;
+  border-radius: 18px;
+}
 .kaja-carrusel-pista {
   display: flex;
-  transition: transform .55s cubic-bezier(.4, 0, .2, 1);
+  width: 100%;
+  overflow: visible;
   will-change: transform;
+  transition: transform .55s cubic-bezier(.4, 0, .2, 1);
 }
 .kaja-carrusel-pista .kaja-slide {
   flex: 0 0 100%;
+  width: 100%;
   min-width: 100%;
+  max-width: 100%;
   box-sizing: border-box;
   margin: 0;
 }
-.kaja-slide { opacity: .45; transform: scale(.97); transition: opacity .45s ease, transform .45s ease; }
+.kaja-slide { opacity: 0; transform: scale(.97); transition: opacity .45s ease, transform .45s ease; }
 .kaja-slide.visible { opacity: 1; transform: scale(1); }
 
 .kaja-carrusel-controles {
@@ -1184,6 +1209,135 @@ section { scroll-margin-top: 84px; }
 .kaja-carrusel-punto:focus-visible { outline: 2px solid var(--secondary); outline-offset: 2px; }
 
 .kaja-dash-table { display: flex; flex-direction: column; gap: .3rem; }
+
+/* ── Mockup de Caja: catalogo a la izquierda, ticket y cobro a la derecha ── */
+/* La pantalla de Caja ocupa todo el alto disponible (las pantallas del
+   carrusel se estiran a la mas alta, que es el Dashboard). */
+.kaja-slide-caja { display: flex; flex-direction: column; }
+.kaja-slide-caja .kaja-dash-body { flex: 1; min-height: 0; }
+.kaja-slide-caja .kaja-caja { height: 100%; min-height: 0; }
+
+.kaja-caja {
+  display: grid;
+  grid-template-columns: 1.05fr .95fr;
+  gap: .55rem;
+}
+.kaja-caja-izq,
+.kaja-caja-der { display: flex; flex-direction: column; gap: .4rem; min-width: 0; }
+
+.kaja-caja-buscar {
+  display: flex;
+  align-items: center;
+  gap: .35rem;
+  padding: .38rem .5rem;
+  border-radius: .45rem;
+  border: 1px solid rgba(148, 163, 184, .22);
+  background: rgba(15, 23, 42, .55);
+  color: var(--muted);
+  font-size: .64rem;
+}
+.kaja-caja-prods { display: flex; flex-direction: column; gap: .3rem; }
+.kaja-caja-prod {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: 'nombre precio' 'stock precio';
+  align-items: center;
+  column-gap: .4rem;
+  row-gap: .05rem;
+  padding: .4rem .5rem;
+  border-radius: .45rem;
+  border: 1px solid rgba(148, 163, 184, .16);
+  background: rgba(148, 163, 184, .07);
+}
+.kaja-caja-prod b {
+  grid-area: nombre;
+  font-size: .66rem;
+  color: var(--text);
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.kaja-caja-prod small { grid-area: stock; font-size: .58rem; color: var(--muted); }
+.kaja-caja-prod span {
+  grid-area: precio;
+  font-size: .68rem;
+  font-weight: 700;
+  color: var(--secondary);
+  white-space: nowrap;
+}
+
+.kaja-caja-ticket {
+  display: flex;
+  flex-direction: column;
+  gap: .22rem;
+  padding: .42rem .5rem;
+  border-radius: .45rem;
+  border: 1px dashed rgba(148, 163, 184, .3);
+  background: rgba(15, 23, 42, .45);
+}
+.kaja-caja-linea {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: .35rem;
+  font-size: .62rem;
+  color: var(--muted);
+}
+.kaja-caja-linea span { min-width: 0; overflow-wrap: anywhere; }
+.kaja-caja-linea b { color: var(--text); white-space: nowrap; }
+
+.kaja-caja-tot { display: flex; flex-direction: column; gap: .18rem; margin-top: auto; }
+.kaja-caja-tot > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  font-size: .62rem;
+  color: var(--muted);
+}
+.kaja-caja-tot b { color: var(--text); }
+.kaja-caja-total {
+  padding-top: .28rem;
+  border-top: 1px solid rgba(148, 163, 184, .25);
+  font-size: .72rem !important;
+}
+.kaja-caja-total span { color: var(--text); font-weight: 700; }
+.kaja-caja-total b { color: var(--secondary); font-size: .78rem; }
+
+.kaja-caja-pagos { display: flex; flex-wrap: wrap; gap: .22rem; }
+.kaja-caja-pagos span {
+  padding: .16rem .34rem;
+  border-radius: .3rem;
+  font-size: .52rem;
+  letter-spacing: .04em;
+  color: var(--muted);
+  background: rgba(148, 163, 184, .12);
+  border: 1px solid transparent;
+}
+.kaja-caja-pagos span.on {
+  color: #06210f;
+  background: var(--secondary);
+  font-weight: 700;
+}
+
+.kaja-caja-cta {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .35rem;
+  padding: .42rem;
+  border-radius: .45rem;
+  font-size: .64rem;
+  font-weight: 700;
+  color: #06210f;
+  background: linear-gradient(135deg, var(--primary), var(--secondary));
+}
+
+/* En movil la caja se apila para que quepa dentro de la pantalla. */
+@media (max-width: 560px) {
+  .kaja-caja { grid-template-columns: 1fr; }
+  .kaja-caja-izq .kaja-caja-prods .kaja-caja-prod:nth-child(n + 3) { display: none; }
+}
 .kaja-dash-th, .kaja-dash-tr {
   display: grid;
   grid-template-columns: 1.4fr repeat(3, .8fr);
@@ -1206,35 +1360,6 @@ section { scroll-margin-top: 84px; }
 @media (prefers-reduced-motion: reduce) {
   .kaja-carrusel-pista { transition: none; }
   .kaja-slide { transition: none; }
-}
-/* Correccion del carrusel: las pantallas deben quedar encerradas en la
-   caja del hero y no invadir el texto de la izquierda. */
-.kaja-carrusel {
-  position: relative;
-  width: 100%;
-  max-width: 100%;
-  overflow: hidden;
-  border-radius: 18px;
-}
-.kaja-carrusel-pista {
-  display: flex;
-  width: 100%;
-  overflow: hidden;
-}
-.kaja-carrusel-pista .kaja-slide {
-  flex: 0 0 100%;
-  width: 100%;
-  min-width: 100%;
-  max-width: 100%;
-  box-sizing: border-box;
-  margin: 0;
-}
-
-/* La pista NUNCA se desborda. Con overflow visible en movil las pantallas
-   quedaban fuera de la caja y solo se veia el Dashboard. */
-@media (max-width: 768px) {
-  .kaja-carrusel { overflow: hidden; }
-  .kaja-carrusel-pista { overflow: hidden; }
 }
 /* ==========================================================
    BUG CORREGIDO: el carrusel se rompia en movil

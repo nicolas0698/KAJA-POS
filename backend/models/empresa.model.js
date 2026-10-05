@@ -37,8 +37,10 @@ const Empresa = {
         return result.affectedRows > 0;
     },
 
-    async eliminar(id) {
-        const [result] = await conexion.query(
+    /* Permite pasar una conexion concreta (transaccion) para que el borrado
+       en cascada y el DELETE final usen la MISMA sesion. */
+    async eliminar(id, db = conexion) {
+        const [result] = await db.query(
             'DELETE FROM empresas WHERE id = ?',
             [id]
         );
