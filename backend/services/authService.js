@@ -3,7 +3,7 @@ const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const conexion = require('../config/conexion');
 
-const JWT_SECRET = process.env.JWT_SECRET || 'dev_kaja_local_secret_change_me';
+const JWT_SECRET = process.env.JWT_SECRET || 'dev_secret_change_me';
 const JWT_EXPIRES_IN = process.env.JWT_EXPIRES_IN || '8h';
 const CREDENCIALES_INVALIDAS = 'Usuario o contraseña incorrectos';
 

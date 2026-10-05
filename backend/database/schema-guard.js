@@ -1,5 +1,5 @@
 /**
- * KAJA - GUARDIA DE ESQUEMA (sanador idempotente, compatible con MySQL 8).
+ * GUARDIA DE ESQUEMA (sanador idempotente, compatible con MySQL 8).
  * Se ejecuta en cada arranque del servidor ANTES de aceptar peticiones.
  * - Crea las tablas que falten (mismo orden de dependencias que setup-db.js).
  * - Agrega las columnas que falten usando information_schema
@@ -381,9 +381,9 @@ const ensureSchema = async (db = conexionPool) => {
     }
 
     if (resumen.tablasCreadas.length || resumen.columnasAgregadas.length || resumen.rolesCreados || resumen.categoriasCreadas) {
-        console.log('🛠️ Esquema KAJA sanado:', JSON.stringify(resumen));
+        console.log('🛠️ Esquema sanado:', JSON.stringify(resumen));
     } else {
-        console.log('✅ Esquema KAJA verificado: sin cambios pendientes');
+        console.log('✅ Esquema verificado: sin cambios pendientes');
     }
     return resumen;
 };

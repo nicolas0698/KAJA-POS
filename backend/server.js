@@ -187,10 +187,10 @@ app.get('/', (req, res) => {
    si el inventario/productos pueden consultarse. */
 app.get('/api/health', async (req, res) => {
     const esquema = await getSchemaStatus();
-    res.json({ ok: true, servicio: 'kaja-server', hora: new Date().toISOString(), esquema });
+    res.json({ ok: true, servicio: 'kaja-api', hora: new Date().toISOString(), esquema });
 });
 
-/* ESPACIO RESERVADO PARA CONEXION CON KAJA APP (MOVIL) */
+/* ESPACIO RESERVADO PARA CONEXION CON LA APP MOVIL */
 app.get('/api/app/status', (req, res) => {
     res.json({
         ok: true,
@@ -203,7 +203,7 @@ app.get('/api/app/status', (req, res) => {
 app.post('/api/app/sync', (req, res) => {
     res.json({
         ok: true,
-        mensaje: 'SINCRONIZACION KAJA APP PENDIENTE DE ACTIVAR',
+        mensaje: 'SINCRONIZACION CON LA APP MOVIL PENDIENTE DE ACTIVAR',
         recibido: req.body || {}
     });
 });
@@ -251,8 +251,10 @@ const ensureEmpresaRegistrationSchema = async () => {
 };
 
 const ensureDeveloperUser = async () => {
-    const username = process.env.KAJA_DEV_USER || 'developer';
-    const password = process.env.KAJA_DEV_PASSWORD || 'KajaDev2026!';
+    /* Se aceptan ambos nombres de variable: el corto (DEV_USER) y el antiguo
+       (KAJA_DEV_USER), para no romper despliegues que ya tengan la vieja. */
+    const username = process.env.DEV_USER || process.env.KAJA_DEV_USER || 'developer';
+    const password = process.env.DEV_PASSWORD || process.env.KAJA_DEV_PASSWORD || 'KajaDev2026!';
     try {
         await ensureCategoriaSchema();
         await ensureRoleSchema();
@@ -263,8 +265,10 @@ const ensureDeveloperUser = async () => {
         const [companies] = await conexion.query('SELECT id FROM empresas ORDER BY id ASC LIMIT 1');
         let empresaId = companies[0]?.id ?? null;
 
+        /* BUG CORREGIDO: antes se hasheaba una clave fija en vez de la variable
+           "password", de modo que KAJA_DEV_PASSWORD nunca se aplicaba aqui. */
         if (!empresaId) {
-            const passwordHash = await bcrypt.hash('KajaDev2026!', 12);
+            const passwordHash = await bcrypt.hash(password, 12);
             const [companyResult] = await conexion.query(
                 'INSERT INTO empresas (nombre, nit, activo, password_hash) VALUES (?, ?, 1, ?)',
                 ['Empresa desarrollo', 'DEV-000', passwordHash]
@@ -277,9 +281,9 @@ const ensureDeveloperUser = async () => {
             const passwordHash = await bcrypt.hash(password, 12);
             await conexion.query(
                 'INSERT INTO usuarios (empresa_id, usuario, password, rol, rol_id, activo, nombre, email) VALUES (?, ?, ?, ?, ?, 1, ?, ?)',
-                [empresaId, username, passwordHash, 'DESARROLLADOR', role?.id || null, 'Desarrollador', 'dev@kaja.local']
+                [empresaId, username, passwordHash, 'DESARROLLADOR', role?.id || null, 'Desarrollador', 'dev@localhost']
             );
-            console.log(`✅ Usuario desarrollador creado: ${username} / ${password}`);
+            console.log(`✅ Usuario desarrollador creado: ${username}`);
         } else {
             console.log(`ℹ️ Usuario desarrollador disponible: ${username}`);
         }

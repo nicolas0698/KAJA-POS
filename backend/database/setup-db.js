@@ -168,7 +168,7 @@ async function run() {
 
     try {
         await ensureSchema(connection);
-        console.log(`✅ Estructura de base de datos KAJA creada/validada en '${config.database}'`);
+        console.log(`✅ Estructura de base de datos creada/validada en '${config.database}'`);
     } finally {
         await connection.end();
     }
@@ -176,7 +176,7 @@ async function run() {
 
 if (require.main === module) {
     run().catch((error) => {
-        console.error('❌ No se pudo crear la estructura de la base de datos KAJA');
+        console.error('❌ No se pudo crear la estructura de la base de datos');
         console.error(error.message || error);
         process.exitCode = 1;
     });

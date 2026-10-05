@@ -27,7 +27,6 @@ PROYECTO KAJA/
 │   └── shared/chatbot/           Asistente virtual (usado por landing y panel)
 ├── deploy/
 │   └── nginx-kaja.conf.example    Nginx + HTTPS + systemd para servidor propio
-├── tools/                         Scripts de verificación con Puppeteer
 ├── Dockerfile                     Imagen de producción (Railway y servidor propio)
 ├── .dockerignore
 ├── railway.json                   Configuración de despliegue en Railway
@@ -48,7 +47,7 @@ Todas se configuran en `backend/.env` (copia de `backend/.env.example`):
 | `PORT` | Puerto del servidor | Railway lo inyecta solo |
 | `HOST` | Interfaz de escucha | **`0.0.0.0`**, nunca `127.0.0.1` |
 | `ALLOWED_ORIGINS` | Orígenes CORS permitidos | Agregar aquí tu dominio |
-| `KAJA_DEV_USER` / `KAJA_DEV_PASSWORD` | Usuario desarrollador | **Cambiar la contraseña** |
+| `DEV_USER` / `DEV_PASSWORD` | Usuario desarrollador | **Cambiar la contraseña** |
 
 ### Rutas del servidor
 
@@ -93,7 +92,7 @@ columnas faltantes, de forma compatible con MySQL 8.
   1. Se valida el **NIT** y la contraseña de la empresa.
   2. El sistema muestra los **usuarios activos** de esa empresa; eliges uno y escribes su contraseña.
 - Las empresas las crea el **desarrollador** desde `Empresas → Nueva empresa` (formulario con datos de la empresa, del administrador y del rol). Al guardar, se muestran las **credenciales** creadas y quedan en MySQL (endpoint `POST /api/empresas`, solo `DESARROLLADOR`/`DEVELOPER`).
-- El usuario desarrollador se crea/habilita al arrancar con `KAJA_DEV_USER` y `KAJA_DEV_PASSWORD`.
+- El usuario desarrollador se crea/habilita al arrancar con `DEV_USER` y `DEV_PASSWORD`.
 - La cabecera del panel muestra siempre **usuario, rol y empresa** de la sesión actual.
 
 ## Turnos (rejilla tipo Excel)
@@ -228,8 +227,8 @@ puedes usar el mismo Dockerfile o instalar el servicio con systemd.
 MYSQL_URL=mysql://usuario:clave@host:3306/kaja
 JWT_SECRET=<genera uno aleatorio>
 ALLOWED_ORIGINS=https://tu-proyecto.up.railway.app
-KAJA_DEV_USER=developer
-KAJA_DEV_PASSWORD=<contraseña fuerte>
+DEV_USER=developer
+DEV_PASSWORD=<contraseña fuerte>
 ```
 
 4. `railway.json` ya define el **healthcheck** en `/api/health` y el reinicio automático.
@@ -275,12 +274,27 @@ ALLOWED_ORIGINS=https://tudominio.com,https://www.tudominio.com
 ### Checklist antes de publicar
 
 - [ ] `JWT_SECRET` aleatorio y distinto al de ejemplo
-- [ ] `KAJA_DEV_PASSWORD` cambiada (viene una de fábrica en `.env.example`)
+- [ ] `DEV_PASSWORD` cambiada (viene una de fábrica en `.env.example`)
 - [ ] `ALLOWED_ORIGINS` con tus dominios reales (nadie más puede llamar a la API)
 - [ ] `HOST=0.0.0.0` (si no, el proxy no alcanza el servidor)
 - [ ] HTTPS habilitado
 - [ ] `MySQL` con usuario sin privilegios de root
 - [ ] Backup periódico de la base de datos
+
+### Si Railway no muestra los cambios
+
+Casi siempre es una de estas dos cosas:
+
+1. **Root Directory mal configurado.** En Railway → *Settings → Build*,
+   el **Root Directory debe estar vacío** (raíz del repo). Si todavía dice
+   `kaja-server`, el build falla porque esa carpeta ya no existe y Railway
+   sigue sirviendo el despliegue anterior.
+2. **Caché del navegador.** El backend ya envía `Cache-Control: no-store`,
+   pero el navegador puede tener el `index.html` viejo en su disco.
+   Haz una recarga forzada: **Ctrl+Shift+R** (o **Ctrl+F5**).
+
+Cada archivo del frontend lleva un `?v=` en el `index.html`. Al publicar
+cambios, sube ese número para forzar al navegador a recargar el archivo.
 
 ## Estado
 Demo local funcional. Para producción: JWT secreto fuerte, HTTPS, paginación total, permisos por rol en backend y backup de la base de datos.

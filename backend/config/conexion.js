@@ -45,7 +45,7 @@ const conexion = mysql.createPool({
 
 conexion.getConnection()
     .then((connection) => {
-        console.log('✅ Conectado a la base de datos KAJA');
+        console.log('✅ Conectado a la base de datos');
         connection.release();
     })
     .catch((error) => {
