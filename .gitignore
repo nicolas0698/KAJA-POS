@@ -17,8 +17,9 @@ node_modules/
 srv.pid
 
 # ==========================================================
-# Pruebas locales con Puppeteer y sus capturas
+# Pruebas locales con Puppeteer (las capturas que generan)
 # ==========================================================
+tools/*.png
 verif-*.js
 verif-*.png
 

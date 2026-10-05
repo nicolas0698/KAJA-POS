@@ -1,0 +1,117 @@
+# ==========================================================
+# NGINX + KAJA en un servidor propio con dominio propio
+# Ubuntu/Debian. Sustituye tudominio.com por tu dominio real.
+# ==========================================================
+
+# 1) Paquetes
+#    sudo apt update
+#    sudo apt install -y nginx certbot python3-certbot-nginx
+
+# 2) Crear el archivo de sitio
+#    sudo nano /etc/nginx/sites-available/kaja
+#    (contenido de este archivo)
+#    sudo ln -s /etc/nginx/sites-available/kaja /etc/nginx/sites-enabled/kaja
+#    sudo rm /etc/nginx/sites-enabled/default
+#    sudo nginx -t && sudo systemctl reload nginx
+
+# 3) Certificado HTTPS gratuito (Let's Encrypt)
+#    sudo certbot --nginx -d tudominio.com -d www.tudominio.com
+#    Certbot renueva solo; verificá con: sudo certbot renew --dry-run
+
+# --------------------------------------------------------------
+server {
+    # Si queres.listen en el 80 solo mientras renewal automatico
+    listen 80;
+    server_name tudominio.com www.tudominio.com;
+
+    # Certbot redirige todo a HTTPS
+    return 301 https://$host$request_uri;
+}
+
+server {
+    listen 443 ssl http2;
+    server_name tudominio.com www.tudominio.com;
+
+    # Certificados (los genera certbot en el paso 3)
+    ssl_certificate     /etc/letsencrypt/live/tudominio.com/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/tudominio.com/privkey.pem;
+
+    # --- Cabeceras de seguridad ---
+    add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header X-Frame-Options "SAMEORIGIN" always;
+    add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+
+    # Las facturas pueden ser pesadas (Excel ~10MB en base64)
+    client_max_body_size 12M;
+
+    # --- Archivos estáticos del frontend ---
+    #KAJA server.js ya los sirve con "no-store", por eso Nginx solo hace proxy.
+
+    # --- Proxy hacia KAJA ---
+    location / {
+        proxy_pass         http://127.0.0.1:3000;
+        proxy_http_version 1.1;
+
+        proxy_set_header   Host              $host;
+        proxy_set_header   X-Real-IP         $remote_addr;
+        proxy_set_header   X-Forwarded-For   $proxy_add_x_forwarded_for;
+        proxy_set_header   X-Forwarded-Proto $scheme;
+        proxy_set_header   Upgrade           $http_upgrade;
+        proxy_set_header   Connection        "upgrade";
+
+        # Exportaciones a Excel pueden tardar
+        proxy_read_timeout 120s;
+    }
+}
+
+# --------------------------------------------------------------
+# KAJA corre como servicio systemd (se reinicia solo si se cae).
+# --------------------------------------------------------------
+# 4) Crear el usuario de servicio (sin permisos de root)
+#    sudo adduser --system --group --home /opt/kaja kaja
+#
+# 5) Copiar el proyecto
+#    sudo mkdir -p /opt/kaja
+#    sudo cp -r backend frontend /opt/kaja/
+#    cd /opt/kaja/backend
+#    sudo -u kaja npm ci --omit=dev
+#    sudo -u kaja cp .env.example .env
+#    sudo nano /opt/kaja/backend/.env   <- poné tus datos reales
+#    sudo chown -R kaja:kaja /opt/kaja
+#
+# 6) Crear /etc/systemd/system/kaja.service
+#    [Unit]
+#    Description=KAJA - sistema de gestion empresarial
+#    After=network.target mysql.service
+#
+#    [Service]
+#    Type=simple
+#    User=kaja
+#    WorkingDirectory=/opt/kaja/backend
+#    EnvironmentFile=/opt/kaja/backend/.env
+#    Environment=HOST=0.0.0.0
+#    ExecStart=/usr/bin/node server.js
+#    Restart=always
+#    RestartSec=5
+#
+#    [Install]
+#    WantedBy=multi-user.target
+#
+# 7) Activar
+#    sudo systemctl daemon-reload
+#    sudo systemctl enable --now kaja
+#    sudo systemctl status kaja
+#    journalctl -u kaja -f        # ver logs en vivo
+#
+# --------------------------------------------------------------
+# ALTERNATIVA CON DOCKER (si ya lo tenés instalado)
+# --------------------------------------------------------------
+#    docker build -t kaja .
+#    docker run -d --name kaja --restart unless-stopped \
+#      -p 3000:3000 \
+#      --env-file backend/.env \
+#      -v kaja-logs:/app/logs \
+#      kaja
+#    En Nginx usá proxy_pass http://127.0.0.1:3000 igual que arriba.
+# --------------------------------------------------------------

@@ -19,10 +19,34 @@ const exportRoutes = require('./routes/export.routes');
 
 const app = express();
 
-const allowedOrigins = (process.env.ALLOWED_ORIGINS || 'http://localhost:3000,http://127.0.0.1:3000,http://localhost:3100,http://127.0.0.1:3100,http://localhost:5173,http://127.0.0.1:5173,https://proyecto-kaja-production.up.railway.app').split(',').map((value) => value.trim()).filter(Boolean);
+/* CORS: se permite el origen si viene en ALLOWED_ORIGINS (lista separada por
+   comas) o si es localhost en cualquier puerto.
+   Asi el mismo codigo sirve para:
+     - desarrollo local (localhost)
+     - Railway (dominio up.railway.app)
+     - servidor propio con dominio propio (https://tudominio.com)
+   IMPORTANTE: al comprar el dominio, agrega https://tudominio.com a
+   ALLOWED_ORIGINS. Cualquier origen no listado queda bloqueado (fail-closed).
+   Con ALLOWED_ORIGINS=* se permiten todos (solo para pruebas). */
+const ORIGENES_POR_DEFECTO = [
+    'http://localhost:3000',
+    'http://127.0.0.1:3000',
+    'http://localhost:5173',
+    'http://127.0.0.1:5173',
+    'https://proyecto-kaja-production.up.railway.app'
+].join(',');
+
+const listaOrigenes = (process.env.ALLOWED_ORIGINS || ORIGENES_POR_DEFECTO)
+    .split(',')
+    .map((value) => value.trim())
+    .filter(Boolean);
+
+const permitirTodo = listaOrigenes.includes('*');
+const esLocalhost = (origin) => /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/i.test(origin);
+
 const corsOptions = {
     origin: (origin, callback) => {
-        if (!origin || allowedOrigins.includes(origin) || /^http:\/\/(localhost|127\.0\.0\.1):\d+$/i.test(origin) || /^https?:\/\/(.*\.)?railway\.app$/i.test(origin) || /\.railway\.app$/i.test(origin)) {
+        if (!origin || permitirTodo || esLocalhost(origin) || listaOrigenes.includes(origin)) {
             callback(null, true);
             return;
         }
@@ -264,7 +288,13 @@ const ensureDeveloperUser = async () => {
     }
 };
 
-const PORT = process.env.PORT || 3000;
+/* PUERTO E INTERFAZ DE ESCUCHA.
+   - HOST: 0.0.0.0 es obligatorio en contenedores (Railway, Docker) y en
+     servidores con Nginx/apache delante; si se escucha solo en localhost,
+     el proxy externo no puede conectarse. En local da igual.
+   - PORT: Railway lo inyecta solo (varia en cada despliegue). */
+const PORT = Number(process.env.PORT || 3000);
+const HOST = process.env.HOST || '0.0.0.0';
 
 (async () => {
     try {
@@ -274,8 +304,8 @@ const PORT = process.env.PORT || 3000;
         console.warn('No se pudo verificar el esquema al arrancar:', error.message || error);
     }
     await ensureDeveloperUser();
-    app.listen(PORT, () => {
-        console.log(`Servidor ejecutándose en http://localhost:${PORT}`);
+    app.listen(PORT, HOST, () => {
+        console.log(`Servidor escuchando en ${HOST}:${PORT}`);
         console.log(`Pagina publica: http://localhost:${PORT}/landing/`);
         console.log(`Panel interno:   http://localhost:${PORT}/panel/`);
     });

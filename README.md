@@ -25,12 +25,30 @@ PROYECTO KAJA/
 │   │   ├── css/style.css
 │   │   └── js/api.js, js/main.js
 │   └── shared/chatbot/           Asistente virtual (usado por landing y panel)
-├── railway.json                  Configuración de despliegue en Railway
+├── deploy/
+│   └── nginx-kaja.conf.example    Nginx + HTTPS + systemd para servidor propio
+├── tools/                         Scripts de verificación con Puppeteer
+├── Dockerfile                     Imagen de producción (Railway y servidor propio)
+├── .dockerignore
+├── railway.json                   Configuración de despliegue en Railway
 └── README.md
 ```
 
 El frontend es HTML/CSS/JS puro (sin build). `backend/server.js` lo sirve como
 estáticos desde `frontend/` usando `FRONT_DIR = path.join(__dirname, '..', 'frontend')`.
+
+### Variables de entorno
+
+Todas se configuran en `backend/.env` (copia de `backend/.env.example`):
+
+| Variable | Para qué | Nota |
+|----------|----------|------|
+| `MYSQLHOST/PORT/USER/PASSWORD/DATABASE` | Conexión a la BD | Railway: usar `MYSQL_URL` |
+| `JWT_SECRET` | Firma de los tokens | **Cambiar en producción** |
+| `PORT` | Puerto del servidor | Railway lo inyecta solo |
+| `HOST` | Interfaz de escucha | **`0.0.0.0`**, nunca `127.0.0.1` |
+| `ALLOWED_ORIGINS` | Orígenes CORS permitidos | Agregar aquí tu dominio |
+| `KAJA_DEV_USER` / `KAJA_DEV_PASSWORD` | Usuario desarrollador | **Cambiar la contraseña** |
 
 ### Rutas del servidor
 
@@ -191,21 +209,78 @@ Las cuentas de cajero e inventario las crea el desarrollador.
 - [x] Iconos del dashboard: reemplazados por **Font Awesome** (`fa-sack-dollar`, `fa-file-invoice`, `fa-receipt`, `fa-boxes-stacked`) en `frontend/panel/index.html` + KPIs.
 - [x] Factura **legislación colombiana (DIAN)**: encabezado con NIT, régimen, dirección/teléfono, resolución de facturación, adquiriente consumidor final, IVA 19% discriminado, **CUFE**, leyenda Art. 774 C.Co. y pie legal (`.ticket-legal`).
 
-## Despliegue (Railway)
+## Despliegue
 
-`railway.json` deja el proyecto listo para desplegar:
+El proyecto está preparado para funcionar **en Railway** y **en un servidor propio
+con dominio propio**, sin cambiar código: todo se configura por variables de entorno.
 
-- **Build**: `cd backend && npm install --omit=dev`
-- **Start**: `cd backend && npm start`
-- **Healthcheck**: `/api/health`
+El `Dockerfile` es la vía común. Railway lo detecta solo; en un servidor propio
+puedes usar el mismo Dockerfile o instalar el servicio con systemd.
 
-Variables de entorno en Railway (tomadas de `backend/.env.example`):
-`MYSQLHOST`, `MYSQLPORT`, `MYSQLUSER`, `MYSQLPASSWORD`, `MYSQLDATABASE`,
-`JWT_SECRET`, `PORT`, `ALLOWED_ORIGINS`, `KAJA_DEV_USER`, `KAJA_DEV_PASSWORD`.
+### Opción A — Railway
 
-> **Importante:** en Railway deja el **Root Directory** en la raíz del repo (vacío),
-> porque `railway.json` ya cambia a `backend/` en el build y el start.
-> Recuerda reconstruir el servicio tras este cambio.
+1. Conecta el repositorio de GitHub en Railway.
+2. Railway detecta el `Dockerfile` automáticamente.
+   - **Root Directory**: déjalo en la raíz del repo (vacío).
+3. Crea una base de datos MySQL (plugin de Railway o externa) y define:
+
+```bash
+MYSQL_URL=mysql://usuario:clave@host:3306/kaja
+JWT_SECRET=<genera uno aleatorio>
+ALLOWED_ORIGINS=https://tu-proyecto.up.railway.app
+KAJA_DEV_USER=developer
+KAJA_DEV_PASSWORD=<contraseña fuerte>
+```
+
+4. `railway.json` ya define el **healthcheck** en `/api/health` y el reinicio automático.
+5. El esquema de la base de datos se crea solo al arrancar (`database/schema-guard.js`).
+
+Para generar un `JWT_SECRET` seguro:
+```bash
+node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
+```
+
+### Opción B — Servidor propio con dominio
+
+Guía completa paso a paso (Nginx + HTTPS + systemd) en
+**`deploy/nginx-kaja.conf.example`**. Resumen:
+
+```bash
+# 1. Construir la imagen
+docker build -t kaja .
+
+# 2. Ejecutarla
+docker run -d --name kaja --restart unless-stopped \
+  -p 3000:3000 \
+  --env-file backend/.env \
+  kaja
+
+# 3. Nginx como proxy inverso con HTTPS (ver deploy/nginx-kaja.conf.example)
+sudo certbot --nginx -d tudominio.com -d www.tudominio.com
+```
+
+En `backend/.env` para tu dominio:
+```bash
+HOST=0.0.0.0
+ALLOWED_ORIGINS=https://tudominio.com,https://www.tudominio.com
+```
+
+### Al comprar el dominio
+
+1. Apunta el dominio a la IP del servidor (o al dominio de Railway).
+2. Agrega `https://tudominio.com` a `ALLOWED_ORIGINS` y reinicia el servicio.
+3. En Railway puedes dominio propio en *Settings → Networking → Custom Domain*;
+   Railway gestiona el certificado HTTPS automáticamente.
+
+### Checklist antes de publicar
+
+- [ ] `JWT_SECRET` aleatorio y distinto al de ejemplo
+- [ ] `KAJA_DEV_PASSWORD` cambiada (viene una de fábrica en `.env.example`)
+- [ ] `ALLOWED_ORIGINS` con tus dominios reales (nadie más puede llamar a la API)
+- [ ] `HOST=0.0.0.0` (si no, el proxy no alcanza el servidor)
+- [ ] HTTPS habilitado
+- [ ] `MySQL` con usuario sin privilegios de root
+- [ ] Backup periódico de la base de datos
 
 ## Estado
 Demo local funcional. Para producción: JWT secreto fuerte, HTTPS, paginación total, permisos por rol en backend y backup de la base de datos.
