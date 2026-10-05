@@ -151,10 +151,15 @@ const Producto = {
                 const sqlTabla = `\`${tabla}\``;
                 const sqlColumna = `\`${columna}\``;
 
+                /* information_schema puede entregar las claves en mayusculas o minusculas
+                   segun el driver: se leen ambas variantes y se valida el tipo antes de alterar. */
+                const tipoColumna = ref.COLUMN_TYPE || ref.column_type;
+                const admiteNull = String(ref.IS_NULLABLE || ref.is_nullable || '').toUpperCase() === 'YES';
+
                 /* Si la columna es NOT NULL se vuelve nullable (asi se conserva el historial). */
-                if (String(ref.IS_NULLABLE).toUpperCase() !== 'YES') {
+                if (!admiteNull && tipoColumna) {
                     try {
-                        await connection.query(`ALTER TABLE ${sqlTabla} MODIFY COLUMN ${sqlColumna} ${ref.COLUMN_TYPE} NULL`);
+                        await connection.query(`ALTER TABLE ${sqlTabla} MODIFY COLUMN ${sqlColumna} ${tipoColumna} NULL`);
                     } catch (alterError) {
                         /* Si no se puede alterar, se continuara con el borrado de la fila dependiente. */
                     }

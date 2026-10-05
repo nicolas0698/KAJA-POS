@@ -7,22 +7,30 @@ Frontend estático + backend Node.js + Express + MySQL + JWT.
 
 ```text
 PROYECTO KAJA/
-├── kaja-server/                 Backend Node.js + Express
-│   ├── server.js                Punto de entrada: estáticos, rutas API, health
-│   ├── config/                  conexion.js (pool MySQL)
-│   ├── routes/                  Rutas de la API (auth, empresas, productos, ventas, turnos…)
-│   ├── controllers/             Validan entrada y responden HTTP
-│   ├── services/                Lógica de negocio (auth, empresa, importacion, export)
-│   ├── models/                  Consultas SQL (producto, venta, usuario, turno, categoria…)
-│   ├── middlewares/             Autenticación, empresa y permisos
-│   ├── database/                migrate.js, setup-db.js, schema-guard.js, *.sql
-│   ├── landing/                 Página pública de presentación
-│   └── panel/                   Panel interno: login + sistema
-│       ├── index.html
-│       ├── css/style.css
-│       └── js/api.js, js/main.js
+├── backend/                      API REST (Node.js + Express)
+│   ├── server.js                 Punto de entrada: estáticos, rutas API, health
+│   ├── config/                   conexion.js (pool MySQL)
+│   ├── routes/                   Rutas de la API (auth, empresas, productos, ventas, turnos…)
+│   ├── controllers/              Validan entrada y responden HTTP
+│   ├── services/                 Lógica de negocio (auth, empresa, importacion, export)
+│   ├── models/                   Consultas SQL (producto, venta, usuario, turno, categoria…)
+│   ├── middlewares/              Autenticación, empresa y permisos
+│   ├── database/                 schema-guard.js, migrate.js, setup-db.js, *.sql
+│   ├── .env.example              Variables de entorno de ejemplo
+│   └── package.json
+├── frontend/                     Interfaz web estática
+│   ├── landing/                  Página pública de presentación
+│   ├── panel/                    Panel interno: login + sistema
+│   │   ├── index.html
+│   │   ├── css/style.css
+│   │   └── js/api.js, js/main.js
+│   └── shared/chatbot/           Asistente virtual (usado por landing y panel)
+├── railway.json                  Configuración de despliegue en Railway
 └── README.md
 ```
+
+El frontend es HTML/CSS/JS puro (sin build). `backend/server.js` lo sirve como
+estáticos desde `frontend/` usando `FRONT_DIR = path.join(__dirname, '..', 'frontend')`.
 
 ### Rutas del servidor
 
@@ -38,22 +46,24 @@ Las rutas viejas `/KAJA-FRONTED` y `/LOGIN-KAJA` redirigen a las nuevas.
 - Frontend: HTML5, CSS3, JS vanilla, Bootstrap 5, Chart.js, ExcelJS
 - Backend: Node.js, Express, JWT, bcryptjs, CORS, ExcelJS
 - DB: MySQL 8 (Laragon/XAMPP)
-- Herramientas: npm/pnpm, Git
+- Herramientas: npm, Git
 
 ## Instalación
 ```bash
-# 1. DB
-CREATE DATABASE kaja;
-# importar kaja-server/database/kaja.sql (o ejecutar npm run migrate)
+# 1. Base de datos
+# El esquema se crea solo al arrancar el servidor (database/schema-guard.js).
+# Si prefieres crearla a mano: npm run setup-db
 
 # 2. Backend
-cd "PROYECTO KAJA/kaja-server"
+cd "PROYECTO KAJA/backend"
 cp .env.example .env  # DB_HOST, DB_USER, DB_PASSWORD, DB_NAME, DB_PORT, PORT, JWT_SECRET
 npm install
 npm start
 # página pública: http://localhost:3000/landing/
 # panel:          http://localhost:3000/panel/
 ```
+
+No hace falta instalar nada en `frontend/`: es HTML/CSS/JS puro que sirve el backend.
 
 El esquema se sanea solo al arrancar (`database/schema-guard.js`): crea tablas y
 columnas faltantes, de forma compatible con MySQL 8.
@@ -146,7 +156,7 @@ Las cuentas de cajero e inventario las crea el desarrollador.
 - Funciones en `LOGIN-KAJA/js/main.js` (comentadas en español): `dibujarEstadisticasKaja`, `mostrarStatKaja`, `dibujarCajaKaja`, `activarBotonesStatKaja`, `iniciarAutoStatKaja`, `detenerAutoStatKaja`.
 
 ## Logins (nuevo)
-- Logo único `../KAJA-FRONTED/assets/logo-kaja.png` en empresa, admin y brand-bar (antes admin usaba otro archivo pequeño).
+- Logo único `frontend/landing/assets/logo-kaja.png` en empresa, admin y brand-bar (antes admin usaba otro archivo pequeño).
 - CSS iguala tamaño: `.card-logo 72px` (60px móvil), `.brand-mini-logo 64px`, `object-fit:contain`, responsive.
 - Mismo estilo, sin romper conexión `KajaApi.companyLogin/login`.
 
@@ -155,7 +165,7 @@ Las cuentas de cajero e inventario las crea el desarrollador.
 - Se eliminó `renderDashboardStats` en desuso; `renderDashboardChart` queda solo como compatibilidad del mini-chart oculto.
 - Comentarios en español en `main.js` (cabecera + visor), `api.js` (endpoints), `server.js` (rutas/estáticos), `style.css` (secciones KAJA fix/viewer).
 - Validaciones: pass ≥8, rol válido, fechas Desde/Hasta, manejo try/catch con mensajes.
-- Conexión intacta: `server.js` sirve `/LOGIN-KAJA` y `/KAJA-FRONTED`, CORS abierto, `/api/health`; `api.js` con `health/syncCache/badge`.
+- Conexión intacta: `server.js` sirve `/landing` y `/panel` (y redirige las rutas viejas), CORS abierto, `/api/health`; `api.js` con `health/syncCache/badge`.
 
 ## API principal
 - `POST /api/auth/empresa` `POST /api/auth/login` `GET /api/auth/perfil`
@@ -167,20 +177,35 @@ Las cuentas de cajero e inventario las crea el desarrollador.
 - `GET /api/exportaciones/*` (inventario, ventas, usuarios en Excel)
 
 ## Archivos clave comentados
-- `LOGIN-KAJA/js/main.js`: cabecera + visor + CRUD, todo en español.
-- `LOGIN-KAJA/js/api.js`: puente fetch + token + exports Excel.
-- `LOGIN-KAJA/css/style.css`: secciones `KAJA fix barra filtros`, `logos mismo tamaño`, `visor grande con rotación`.
-- `kaja-server/server.js`: Express + estáticos + rutas API + health.
+- `frontend/panel/js/main.js`: cabecera + visor + CRUD, todo en español.
+- `frontend/panel/js/api.js`: puente fetch + token + exports Excel.
+- `frontend/panel/css/style.css`: secciones `KAJA fix barra filtros`, `logos mismo tamaño`, `visor grande con rotación`.
+- `backend/server.js`: Express + estáticos + rutas API + health.
 
 ## Mejoras 2026-09-12 (entrega por partes completas, sin dejar a medias)
-- [x] Toasts `toastKaja(msg,tipo)` en `LOGIN-KAJA/js/main.js`: reemplaza `alert()` bloqueante, auto-cierra 3.2s, tipos ok/err/warn.
+- [x] Toasts `toastKaja(msg,tipo)` en `frontend/panel/js/main.js`: reemplaza `alert()` bloqueante, auto-cierra 3.2s, tipos ok/err/warn.
 - [x] Bloqueo stock frontend en `addProductToCart`: valida `stock` vs carrito, toast `STOCK INSUFICIENTE`, no deja agregar de más.
 - [x] Medio de pago + stock backend: `ventas.metodo_pago` (EFECTIVO/NEQUI/DAVIPLATA/TRANSFERENCIA/TARJETA), auto-crea columna, valida stock en transacción, selector en caja, columna Pago en facturas y ticket, filtro `?metodo_pago=`.
 - [x] Inventario: columna **Categoría** en la tabla + botón **Eliminar definitivo** real (`DELETE /api/productos/:id?forzar=1`), desvincula detalles de venta y borra movimientos para no romper historial.
-- [x] Landing (`KAJA-FRONTED`): el panel del hero ahora es un **mockup del dashboard real** (sidebar, 4 KPIs, gráfico de ventas y top productos) en `main.js` + estilos `.kaja-dash-*` en `style.css`.
-- [x] Iconos del dashboard: reemplazados por **Font Awesome** (`fa-sack-dollar`, `fa-file-invoice`, `fa-receipt`, `fa-boxes-stacked`) en `LOGIN-KAJA/index.html` + KPIs.
+- [x] Landing (`/landing/`): el panel del hero ahora es un **mockup del dashboard real** (sidebar, 4 KPIs, gráfico de ventas y top productos) en `main.js` + estilos `.kaja-dash-*` en `style.css`.
+- [x] Iconos del dashboard: reemplazados por **Font Awesome** (`fa-sack-dollar`, `fa-file-invoice`, `fa-receipt`, `fa-boxes-stacked`) en `frontend/panel/index.html` + KPIs.
 - [x] Factura **legislación colombiana (DIAN)**: encabezado con NIT, régimen, dirección/teléfono, resolución de facturación, adquiriente consumidor final, IVA 19% discriminado, **CUFE**, leyenda Art. 774 C.Co. y pie legal (`.ticket-legal`).
-- [ ] Desarrollador: edición inline (no solo diálogos prompt) — pendiente.
+
+## Despliegue (Railway)
+
+`railway.json` deja el proyecto listo para desplegar:
+
+- **Build**: `cd backend && npm install --omit=dev`
+- **Start**: `cd backend && npm start`
+- **Healthcheck**: `/api/health`
+
+Variables de entorno en Railway (tomadas de `backend/.env.example`):
+`MYSQLHOST`, `MYSQLPORT`, `MYSQLUSER`, `MYSQLPASSWORD`, `MYSQLDATABASE`,
+`JWT_SECRET`, `PORT`, `ALLOWED_ORIGINS`, `KAJA_DEV_USER`, `KAJA_DEV_PASSWORD`.
+
+> **Importante:** en Railway deja el **Root Directory** en la raíz del repo (vacío),
+> porque `railway.json` ya cambia a `backend/` en el build y el start.
+> Recuerda reconstruir el servicio tras este cambio.
 
 ## Estado
-Demo local funcional. Para producción: JWT secreto fuerte, HTTPS, paginación total, permisos por rol en backend, backup `kaja.sql`.
+Demo local funcional. Para producción: JWT secreto fuerte, HTTPS, paginación total, permisos por rol en backend y backup de la base de datos.

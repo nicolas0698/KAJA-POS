@@ -1136,3 +1136,100 @@ section { scroll-margin-top: 84px; }
 .modules, .skills, .extra-showcase { padding-top: 72px; padding-bottom: 72px; }
 
 
+
+/* ===== CARRUSEL DEL HERO: pantallas del panel que se desplazan solas ===== */
+.kaja-carrusel { position: relative; width: 100%; }
+.kaja-carrusel-pista {
+  display: flex;
+  transition: transform .55s cubic-bezier(.4, 0, .2, 1);
+  will-change: transform;
+}
+.kaja-carrusel-pista .kaja-slide {
+  flex: 0 0 100%;
+  min-width: 100%;
+  box-sizing: border-box;
+  margin: 0;
+}
+.kaja-slide { opacity: .45; transform: scale(.97); transition: opacity .45s ease, transform .45s ease; }
+.kaja-slide.visible { opacity: 1; transform: scale(1); }
+
+.kaja-carrusel-controles {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .9rem;
+  margin-top: 1rem;
+}
+.kaja-carrusel-btn {
+  width: 34px; height: 34px;
+  display: inline-flex; align-items: center; justify-content: center;
+  border-radius: 50%;
+  border: 1px solid rgba(148, 163, 184, .35);
+  background: rgba(255, 255, 255, .06);
+  color: var(--text);
+  cursor: pointer;
+  transition: background .2s ease, border-color .2s ease, transform .2s ease;
+}
+.kaja-carrusel-btn:hover { background: var(--primary); border-color: var(--primary); transform: scale(1.06); }
+.kaja-carrusel-btn:focus-visible { outline: 2px solid var(--secondary); outline-offset: 2px; }
+.kaja-carrusel-puntos { display: flex; align-items: center; gap: .45rem; }
+.kaja-carrusel-punto {
+  width: 9px; height: 9px; padding: 0;
+  border: none; border-radius: 50%;
+  background: rgba(148, 163, 184, .45);
+  cursor: pointer;
+  transition: width .3s ease, background .3s ease;
+}
+.kaja-carrusel-punto.activo { width: 26px; border-radius: 999px; background: var(--secondary); }
+.kaja-carrusel-punto:focus-visible { outline: 2px solid var(--secondary); outline-offset: 2px; }
+
+.kaja-dash-table { display: flex; flex-direction: column; gap: .3rem; }
+.kaja-dash-th, .kaja-dash-tr {
+  display: grid;
+  grid-template-columns: 1.4fr repeat(3, .8fr);
+  gap: .3rem;
+  align-items: center;
+}
+.kaja-dash-th {
+  font-size: .62rem; text-transform: uppercase; letter-spacing: .06em;
+  color: var(--muted); padding-bottom: .2rem;
+  border-bottom: 1px solid rgba(148, 163, 184, .25);
+}
+.kaja-dash-tr {
+  font-size: .68rem; color: var(--text);
+  padding: .28rem .35rem;
+  border-radius: .4rem;
+  background: rgba(148, 163, 184, .07);
+}
+.kaja-dash-tr .turno-pill { font-size: .58rem; padding: .12rem .3rem; }
+
+@media (prefers-reduced-motion: reduce) {
+  .kaja-carrusel-pista { transition: none; }
+  .kaja-slide { transition: none; }
+}
+/* Correccion del carrusel: las pantallas deben quedar encerradas en la
+   caja del hero y no invadir el texto de la izquierda. */
+.kaja-carrusel {
+  position: relative;
+  width: 100%;
+  max-width: 100%;
+  overflow: hidden;
+  border-radius: 18px;
+}
+.kaja-carrusel-pista {
+  display: flex;
+  width: 100%;
+  overflow: hidden;
+}
+.kaja-carrusel-pista .kaja-slide {
+  flex: 0 0 100%;
+  width: 100%;
+  min-width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+  margin: 0;
+}
+@media (max-width: 768px) {
+  .kaja-carrusel { overflow: visible; }
+  .kaja-carrusel-pista { overflow: visible; }
+}

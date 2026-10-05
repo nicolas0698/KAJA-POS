@@ -1,28 +1,45 @@
-# Dependencias de Node.js
+# ==========================================================
+# Dependencias de Node.js (se reinstalan con npm install)
+# ==========================================================
 node_modules/
 
-# Variables de entorno
+# ==========================================================
+# Variables de entorno (nunca se suben: contienen secretos)
+# ==========================================================
 .env
 .env.local
 .env.*.local
 
-# Archivos generados por Maven/Java
-target/
+# ==========================================================
+# Logs y PID del servidor local
+# ==========================================================
+*.log
+srv.pid
 
-# Archivos de compilación
+# ==========================================================
+# Pruebas locales con Puppeteer y sus capturas
+# ==========================================================
+verif-*.js
+verif-*.png
+
+# ==========================================================
+# Artefactos de compilacion (Java/Maven, por si vuelven)
+# ==========================================================
+target/
 dist/
 build/
 
-# Logs
-*.log
-
-# Archivos temporales
+# ==========================================================
+# Temporales y archivos del sistema
+# ==========================================================
 *.tmp
 *.temp
-
-# Archivos del sistema
+*.bak
 .DS_Store
 Thumbs.db
 
-# Configuración local de editores
+# ==========================================================
+# Editores
+# ==========================================================
 .idea/
+.vscode/

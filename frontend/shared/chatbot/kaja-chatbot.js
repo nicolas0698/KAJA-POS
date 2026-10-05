@@ -120,6 +120,23 @@
     fab.classList.remove('oculto');
   };
 
+
+  /* CIERRE AL SACAR EL MOUSE: si el puntero sale del widget, se cierra solo.
+     Se espera un instante para no cerrarlo al pasar por encima camino del
+     campo de texto, y no se cierra si el usuario esta escribiendo. */
+  let temporizadorCierre = null;
+  function cancelarCierre() {
+    if (temporizadorCierre) { clearTimeout(temporizadorCierre); temporizadorCierre = null; }
+  }
+  function programarCierre() {
+    cancelarCierre();
+    temporizadorCierre = setTimeout(() => {
+      if (entrada && String(entrada.value || '').trim() !== '') return;
+      if (panel.classList.contains('abierto')) ocultar();
+    }, 700);
+  }
+  contenedor.addEventListener('mouseenter', cancelarCierre);
+  contenedor.addEventListener('mouseleave', programarCierre);
   fab.addEventListener('click', abrir);
   botonCerrar.addEventListener('click', ocultar);
   document.addEventListener('keydown', (event) => {

@@ -3843,3 +3843,204 @@ table tbody tr:hover {
   color: #94a3b8;
   text-align: center;
 }
+
+/* ===== 7) BARRA LATERAL MAS ESTETICA =====
+   Tarjetas redondeadas con relieve, indicador dorado y foco visible
+   para poder recorrerla con el teclado (tecla TAB). */
+.sidebar {
+  background: linear-gradient(180deg, #0b1424 0%, #080f1c 55%, #070d18 100%) !important;
+  border-right: 1px solid rgba(148, 163, 184, .16) !important;
+  box-shadow: 4px 0 28px rgba(2, 6, 23, .55);
+  padding: 26px 16px !important;
+}
+
+.menu-list { display: flex; flex-direction: column; gap: 4px; }
+
+.menu-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 14px;
+  border-radius: 12px;
+  border: 1px solid transparent;
+  color: #cbd5e1;
+  font-weight: 500;
+  letter-spacing: .01em;
+  cursor: pointer;
+  user-select: none;
+  transition: background .2s ease, border-color .2s ease, color .2s ease, transform .2s ease;
+}
+.menu-item:hover {
+  background: rgba(148, 163, 184, .1) !important;
+  border-color: rgba(148, 163, 184, .16);
+  color: #f1f5f9;
+  transform: translateX(2px);
+}
+.menu-item.active {
+  background: linear-gradient(90deg, rgba(250, 204, 21, .18), rgba(250, 204, 21, .04)) !important;
+  border: 1px solid rgba(250, 204, 21, .38);
+  color: #facc15 !important;
+  font-weight: 600;
+  transform: translateX(2px);
+}
+.menu-item.active::before {
+  content: "";
+  position: absolute;
+  left: 0; top: 50%;
+  transform: translateY(-50%);
+  width: 3px; height: 22px;
+  border-radius: 0 3px 3px 0;
+  background: #facc15;
+  box-shadow: 0 0 12px rgba(250, 204, 21, .7);
+}
+.menu-item i { width: 18px; text-align: center; font-size: .92rem; opacity: .9; }
+
+/* FOCO VISIBLE: recorre el panel con TAB y se ve dónde estás. */
+.menu-item:focus-visible,
+.sidebar a:focus-visible,
+.sidebar button:focus-visible,
+.btn:focus-visible,
+.btn-link:focus-visible,
+.admin-manager-table button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid #facc15;
+  outline-offset: 2px;
+  border-radius: 10px;
+}
+
+/* ===== 8) TURNOS PROGRAMADOS (lista de consulta) ===== */
+.turnos-programados { margin-top: 16px; }
+.turnos-programados-cab {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+.turnos-programados-cab h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 1.02rem;
+  font-weight: 700;
+  color: #e2e8f0;
+}
+.turnos-programados-cab h2 i { color: #facc15; }
+.turnos-programados-lista { overflow-x: auto; }
+
+.turnos-prog-table { width: 100%; border-collapse: collapse; font-size: .82rem; }
+.turnos-prog-table th {
+  text-align: left;
+  padding: 10px 12px;
+  font-size: .68rem;
+  text-transform: uppercase;
+  letter-spacing: .07em;
+  color: #94a3b8;
+  border-bottom: 1px solid rgba(148, 163, 184, .22);
+  white-space: nowrap;
+}
+.turnos-prog-table td {
+  padding: 11px 12px;
+  color: #cbd5e1;
+  border-bottom: 1px solid rgba(148, 163, 184, .1);
+  vertical-align: middle;
+}
+.turnos-prog-table tbody tr { transition: background .18s ease; }
+.turnos-prog-table tbody tr:hover { background: rgba(148, 163, 184, .06); }
+.turnos-prog-table td small { color: #64748b; font-size: .7rem; display: block; }
+.turnos-prog-table td.mono { font-variant-numeric: tabular-nums; color: #94a3b8; white-space: nowrap; }
+
+.turno-estado {
+  display: inline-block;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: .64rem;
+  font-weight: 700;
+  letter-spacing: .05em;
+  border: 1px solid transparent;
+}
+.turno-estado.prog { background: rgba(56, 189, 248, .14); color: #7dd3fc; border-color: rgba(56, 189, 248, .35); }
+.turno-estado.curso { background: rgba(250, 204, 21, .14); color: #facc15; border-color: rgba(250, 204, 21, .35); }
+.turno-estado.cerrado { background: rgba(148, 163, 184, .14); color: #94a3b8; border-color: rgba(148, 163, 184, .3); }
+
+/* ===== 9) RESPONSIVE: el panel se adapta a movil y tablet ===== */
+@media (max-width: 1024px) {
+  .sidebar { width: 232px; padding: 22px 12px !important; }
+  .sidebar-logo { width: 140px; }
+}
+
+@media (max-width: 768px) {
+  .sidebar {
+    width: 100%;
+    position: static;
+    height: auto;
+    box-shadow: none;
+    border-right: none !important;
+    border-bottom: 1px solid rgba(148, 163, 184, .16);
+  }
+  .menu-list {
+    flex-direction: row;
+    overflow-x: auto;
+    gap: 8px;
+    padding-bottom: 6px;
+    scrollbar-width: thin;
+  }
+  .menu-item { white-space: nowrap; flex: 0 0 auto; }
+  .menu-item:hover, .menu-item.active { transform: none; }
+  .menu-item.active::before { display: none; }
+
+  .turnos-programados-cab { flex-direction: column; align-items: flex-start; }
+  .turnos-prog-table { min-width: 560px; }
+  .turnos-grid-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+}
+
+@media (max-width: 480px) {
+  .menu-item { padding: 9px 12px; font-size: .84rem; }
+  .turnos-prog-table td, .turnos-prog-table th { padding: 8px 9px; }
+}
+/* Los items del menu ahora son <button>: se neutraliza el fondo por defecto
+   del navegador para que no aparezcan como botones claros sobre el oscuro. */
+button.menu-item,
+.sidebar .menu button {
+  appearance: none;
+  -webkit-appearance: none;
+  background: transparent;
+  border: 1px solid transparent;
+  color: #cbd5e1;
+  font: inherit;
+  font-family: inherit;
+  text-align: left;
+  width: 100%;
+  margin: 0;
+  box-shadow: none;
+}
+button.menu-item:hover,
+.sidebar .menu button:hover { background: rgba(148, 163, 184, .1) !important; }
+button.menu-item.active {
+  background: linear-gradient(90deg, rgba(250, 204, 21, .18), rgba(250, 204, 21, .04)) !important;
+  border-color: rgba(250, 204, 21, .38);
+  color: #facc15 !important;
+}
+.sidebar .menu li { list-style: none; margin: 0; padding: 0; }
+.sidebar #logout,
+.sidebar button#logout {
+  background: transparent;
+  border: 1px solid rgba(239, 68, 68, .35);
+  color: #f87171;
+  width: 100%;
+  margin-top: 6px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  cursor: pointer;
+  font: inherit;
+  font-family: inherit;
+  text-align: left;
+  transition: background .2s ease, border-color .2s ease;
+}
+.sidebar button#logout:hover { background: rgba(239, 68, 68, .14); border-color: rgba(239, 68, 68, .6); }
+.sidebar button#logout:focus-visible { outline: 2px solid #facc15; outline-offset: 2px; }

@@ -64,21 +64,34 @@ const asignar = async (empresaId, { desde, hasta, celdas }) => {
     if (!inicio || !fin) throw new Error('Se necesita el rango de fechas');
     if (!Array.isArray(celdas)) throw new Error('No se recibieron celdas');
 
-    /* Horarios por tipo de turno */
+    /* Horarios por tipo de turno.
+       OJO: las claves van SIN tilde porque el panel envia los codigos
+       "MANANA", "TARDE", "NOCHE" y "FINDE". Antes la clave era "MAÑANA" y
+       ninguna celda coincidia, por lo que todas caian en LIBRE (00:00-00:00)
+       y los turnos se guardaban sin horario real. */
     const HORARIOS = {
-        'MAÑANA': ['06:00', '14:00'],
-        'TARDE': ['14:00', '22:00'],
-        'NOCHE': ['22:00', '06:00'],
-        'FINDE': ['08:00', '14:00'],
-        'LIBRE': ['00:00', '00:00']
+        MANANA: ['06:00', '14:00'],
+        TARDE: ['14:00', '22:00'],
+        NOCHE: ['22:00', '06:00'],
+        FINDE: ['08:00', '14:00'],
+        LIBRE: ['06:00', '14:00']
     };
+
+    /* Normaliza el nombre del turno: quita tildes y mayusculas, de modo que
+       "MAÑANA", "manana" y "MANANA" sean el mismo turno. */
+    const normalizar = (texto) => String(texto || '')
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .trim()
+        .toUpperCase();
 
     const resumen = { creados: 0, actualizados: 0, eliminados: 0, omitidos: 0 };
 
     for (const celda of celdas) {
         const usuarioId = Number(celda?.usuario_id || 0);
         const fecha = String(celda?.fecha || '').trim();
-        const turno = String(celda?.turno || '').trim().toUpperCase();
+        /* Se normaliza aqui para que "manana" y "MAÑANA" usen el mismo horario. */
+        const turno = normalizar(celda?.turno);
 
         /* Celda incompleta o fuera del rango: se ignora */
         if (!usuarioId || !/^\d{4}-\d{2}-\d{2}$/.test(fecha) || fecha < inicio || fecha > fin) {
@@ -111,13 +124,17 @@ const asignar = async (empresaId, { desde, hasta, celdas }) => {
             continue;
         }
 
-        const horario = HORARIOS[turno] || HORARIOS.LIBRE;
+        /* Si el turno no existe en la paleta se usa LIBRE. El nombre que se guarda es
+           siempre la clave canonica (MANANA, TARDE...), no la que envio el
+           cliente, para que el panel y el CSS reconozcan la clase .turno-*. */
+        const nombreTurno = Object.prototype.hasOwnProperty.call(HORARIOS, turno) ? turno : 'LIBRE';
+        const horario = HORARIOS[nombreTurno];
 
         if (existente) {
             await conexion.query(
                 `UPDATE turnos SET nombre = ?, hora_inicio = ?, hora_fin = ?, estado = 'PROGRAMADO'
                  WHERE id = ? AND empresa_id = ?`,
-                [turno, horario[0], horario[1], existente.id, empresaId]
+                [nombreTurno, horario[0], horario[1], existente.id, empresaId]
             );
             resumen.actualizados++;
             continue;
@@ -126,7 +143,7 @@ const asignar = async (empresaId, { desde, hasta, celdas }) => {
         await conexion.query(
             `INSERT INTO turnos (empresa_id, usuario_id, nombre, fecha, hora_inicio, hora_fin, estado)
              VALUES (?, ?, ?, ?, ?, ?, 'PROGRAMADO')`,
-            [empresaId, usuarioId, turno, fecha, horario[0], horario[1]]
+            [empresaId, usuarioId, nombreTurno, fecha, horario[0], horario[1]]
         );
         resumen.creados++;
     }

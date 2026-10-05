@@ -38,21 +38,21 @@ app.options(/.*/, cors(corsOptions));
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true }));
 
-/* ESTATICOS DEL FRONTEND.
-   landing/ = pagina publica de presentacion.
-   panel/   = panel interno (login + sistema).
-   Se conservan las rutas viejas (KAJA-FRONTED / LOGIN-KAJA) con redireccion
-   para no romper enlaces guardados ni marcadores del navegador. */
-/* ESTATICOS DEL FRONTEND.
+/* ESTATICOS DEL FRONTEND (vive en ../frontend, fuera de este backend).
    landing/ = pagina publica de presentacion.
    panel/   = panel interno (login + sistema).
    Se envian con "no-store" para que el navegador nunca use una version
    vieja de main.js/api.js/style.css (eso rompia el menu Turnos). */
 const sinCache = (res) => res.setHeader('Cache-Control', 'no-store, must-revalidate');
-app.use('/landing', express.static(path.join(__dirname, 'landing'), { setHeaders: sinCache }));
-app.use('/panel', express.static(path.join(__dirname, 'panel'), { setHeaders: sinCache }));
+
+/* FRONT_DIR apunta a la carpeta hermana "frontend" (un nivel arriba). */
+const FRONT_DIR = path.join(__dirname, '..', 'frontend');
+const front = (...partes) => path.join(FRONT_DIR, ...partes);
+
+app.use('/landing', express.static(front('landing'), { setHeaders: sinCache }));
+app.use('/panel', express.static(front('panel'), { setHeaders: sinCache }));
 /* Archivos compartidos entre landing y panel (asistente virtual) */
-app.use('/shared', express.static(path.join(__dirname, 'shared'), { setHeaders: sinCache }));
+app.use('/shared', express.static(front('shared'), { setHeaders: sinCache }));
 
 /* Rutas viejas redirigidas a las nuevas (evita romper enlaces guardados).
    Van DESPUES de las estáticas nuevas y ANTES de servir las viejas. */
@@ -60,8 +60,8 @@ app.get('/KAJA-FRONTED', (req, res) => res.redirect(301, '/landing/'));
 app.get(/^\/KAJA-FRONTED\/.*/, (req, res) => res.redirect(301, '/landing/'));
 app.get('/LOGIN-KAJA', (req, res) => res.redirect(301, '/panel/'));
 app.get(/^\/LOGIN-KAJA\/.*/, (req, res) => res.redirect(301, '/panel/'));
-app.use('/KAJA-FRONTED', express.static(path.join(__dirname, 'landing'), { setHeaders: sinCache }));
-app.use('/LOGIN-KAJA', express.static(path.join(__dirname, 'panel'), { setHeaders: sinCache }));
+app.use('/KAJA-FRONTED', express.static(front('landing'), { setHeaders: sinCache }));
+app.use('/LOGIN-KAJA', express.static(front('panel'), { setHeaders: sinCache }));
 
 /* RUTAS DE LA API ORGANIZADAS */
 app.use('/api/auth', authRoutes);          // login en /api/auth/login

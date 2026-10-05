@@ -153,9 +153,6 @@ const TABLE_DDLS = [
         CONSTRAINT fk_turnos_empresa FOREIGN KEY (empresa_id) REFERENCES empresas (id),
         CONSTRAINT fk_turnos_usuario FOREIGN KEY (usuario_id) REFERENCES usuarios (id)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`],
-    ['auditoria', `CREATE TABLE IF NOT EXISTS auditoria (
-        CONSTRAINT fk_ventas_usuario FOREIGN KEY (usuario_id) REFERENCES usuarios (id)
-    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`],
     ['venta_detalles', `CREATE TABLE IF NOT EXISTS venta_detalles (
         id BIGINT NOT NULL AUTO_INCREMENT,
         venta_id BIGINT NOT NULL,
@@ -290,17 +287,32 @@ const ensureSchema = async (db = conexionPool) => {
         }
     }
 
-    /* COLUMNAS QUE DEBEN SER NULLABLES (idempotente: solo altera si hoy son NOT NULL) */
+    /* COLUMNAS QUE DEBEN SER NULLABLES (idempotente: solo altera si hoy son NOT NULL).
+       OJO: information_schema devuelve las claves EN MAYUSCULAS (IS_NULLABLE,
+       COLUMN_TYPE). Leerlas en minusculas devolvia undefined y el ALTER quedaba
+       "MODIFY COLUMN producto_id undefined NULL", que es SQL invalido. */
     for (const [table, column] of NULLABLES) {
         try {
             if (!(await tableExists(db, table))) continue;
             const [cols] = await db.query(
-                `SELECT is_nullable, column_type FROM information_schema.COLUMNS
+                `SELECT IS_NULLABLE AS is_nullable, COLUMN_TYPE AS column_type
+                 FROM information_schema.COLUMNS
                  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = ? LIMIT 1`,
                 [table, column]
             );
-            if (!cols.length || String(cols[0].is_nullable).toUpperCase() === 'YES') continue;
-            await db.query(`ALTER TABLE \`${table}\` MODIFY COLUMN \`${column}\` ${cols[0].column_type} NULL`);
+            if (!cols.length) continue;
+
+            const info = cols[0];
+            const tipo = info.column_type || info.COLUMN_TYPE;
+            const nullable = info.is_nullable || info.IS_NULLABLE;
+
+            if (!tipo) {
+                console.warn(`⚠️ No se pudo leer el tipo de ${table}.${column}: information_schema no devolvio COLUMN_TYPE`);
+                continue;
+            }
+            if (String(nullable).toUpperCase() === 'YES') continue;
+
+            await db.query(`ALTER TABLE \`${table}\` MODIFY COLUMN \`${column}\` ${tipo} NULL`);
             resumen.columnasAjustadas.push(`${table}.${column} -> NULL`);
         } catch (error) {
             console.warn(`⚠️ No se pudo hacer nullable ${table}.${column}:`, error.message || error);

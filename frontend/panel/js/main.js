@@ -91,6 +91,36 @@ function esDesarrollador() {
   return rol === 'DESARROLLADOR' || rol === 'DEVELOPER';
 }
 
+/* ID DE LA EMPRESA DEL USUARIO ACTUAL.
+   Se lee del JWT firmado (no de datos del cliente) para que coincida
+   exactamente con lo que valida el backend. */
+function getMiEmpresaId() {
+  try {
+    const token = localStorage.getItem('token') || state.token || '';
+    const parte = String(token).split('.')[1];
+    if (!parte) return null;
+    let base64 = parte.replace(/-/g, '+').replace(/_/g, '/');
+    while (base64.length % 4) base64 += '=';
+    const bin = atob(base64);
+    let json = '';
+    for (let i = 0; i < bin.length; i++) {
+      json += '%' + ('00' + bin.charCodeAt(i).toString(16)).slice(-2);
+    }
+    const datos = JSON.parse(decodeURIComponent(json));
+    return datos.empresa_id === undefined ? null : datos.empresa_id;
+  } catch (error) {
+    return null;
+  }
+}
+
+/* El administrador solo gestiona SU empresa; el desarrollador, todas. */
+function puedeGestionarEmpresa(empresaId) {
+  if (esDesarrollador()) return true;
+  const mio = getMiEmpresaId();
+  if (mio === null || mio === undefined) return false;
+  return String(mio) === String(empresaId);
+}
+
 function setGuestSession() {
   state.role = 'INVITADO';
   state.user = 'Invitado';
@@ -403,23 +433,25 @@ function renderCategoryBadge(icono, nombre = '') {
 
 function renderDashboard() {
   const guestMode = isGuestSession();
-  const menuMarkup = guestMode ? `
-    <ul class="menu">
-      <li class="menu-item active" data-section="dashboard">Dashboard</li>
-      <li class="menu-item" data-section="inventario">Inventario</li>
-      <li id="logout">Cerrar sesión</li>
+  /* NAVEGACION CON TECLADO: cada seccion del menu es un boton real, para
+     poder recorrerla con TAB y activarla con Enter o Espacio. */
+  const menuItems = guestMode ? `
+    <ul class="menu" role="tablist" aria-label="Secciones del panel">
+      <li><button type="button" class="menu-item active" data-section="dashboard" role="tab" aria-selected="true">Dashboard</button></li>
+      <li><button type="button" class="menu-item" data-section="inventario" role="tab" aria-selected="false">Inventario</button></li>
+      <li><button type="button" id="logout">Cerrar sesión</button></li>
     </ul>
   ` : `
-    <ul class="menu">
-      <li class="menu-item active" data-section="dashboard">Dashboard</li>
-      <li class="menu-item" data-section="ventas">Ventas</li>
-      <li class="menu-item" data-section="inventario">Inventario</li>
-      <li class="menu-item" data-section="turnos">Turnos</li>
-      <li class="menu-item" data-section="empresas">Empresas</li>
-      <li class="menu-item" data-section="usuarios">Usuarios</li>
-      <li class="menu-item" data-section="roles">Roles</li>
-      <li class="menu-item" data-section="developer">Desarrollador web</li>
-      <li id="logout">Cerrar sesión</li>
+    <ul class="menu" role="tablist" aria-label="Secciones del panel">
+      <li><button type="button" class="menu-item active" data-section="dashboard" role="tab" aria-selected="true">Dashboard</button></li>
+      <li><button type="button" class="menu-item" data-section="ventas" role="tab" aria-selected="false">Ventas</button></li>
+      <li><button type="button" class="menu-item" data-section="inventario" role="tab" aria-selected="false">Inventario</button></li>
+      <li><button type="button" class="menu-item" data-section="turnos" role="tab" aria-selected="false">Turnos</button></li>
+      <li><button type="button" class="menu-item" data-section="empresas" role="tab" aria-selected="false">Empresas</button></li>
+      <li><button type="button" class="menu-item" data-section="usuarios" role="tab" aria-selected="false">Usuarios</button></li>
+      <li><button type="button" class="menu-item" data-section="roles" role="tab" aria-selected="false">Roles</button></li>
+      <li><button type="button" class="menu-item" data-section="developer" role="tab" aria-selected="false">Desarrollador web</button></li>
+      <li><button type="button" id="logout">Cerrar sesión</button></li>
     </ul>
   `;
 
@@ -437,7 +469,7 @@ function renderDashboard() {
           </div>
         </div>
 
-        ${menuMarkup}
+        ${menuItems}
       </aside>
 
       <main class="main">
@@ -465,9 +497,28 @@ function renderDashboard() {
   document.querySelectorAll('.menu-item').forEach((item) => {
     item.addEventListener('click', () => {
       const section = item.getAttribute('data-section');
-      document.querySelectorAll('.menu-item').forEach((btn) => btn.classList.remove('active'));
+      document.querySelectorAll('.menu-item').forEach((btn) => {
+        btn.classList.remove('active');
+        btn.setAttribute('aria-selected', 'false');
+      });
       item.classList.add('active');
+      item.setAttribute('aria-selected', 'true');
       loadSection(section);
+    });
+  });
+
+  /* FLECHAS del teclado: suben y bajan por el menu sin usar el mouse. */
+  const menuButtons = Array.from(document.querySelectorAll('.menu-item'));
+  menuButtons.forEach((item, indice) => {
+    item.addEventListener('keydown', (event) => {
+      let destino = null;
+      if (event.key === 'ArrowDown') destino = menuButtons[(indice + 1) % menuButtons.length];
+      if (event.key === 'ArrowUp') destino = menuButtons[(indice - 1 + menuButtons.length) % menuButtons.length];
+      if (event.key === 'Home') destino = menuButtons[0];
+      if (event.key === 'End') destino = menuButtons[menuButtons.length - 1];
+      if (!destino) return;
+      event.preventDefault();
+      destino.focus();
     });
   });
 
@@ -1519,6 +1570,17 @@ async function loadTurnosSection(semanaBase) {
         </tbody>
       </table>
     </div>
+
+    <section class="panel-box turnos-programados" aria-labelledby="turnosProgTitulo">
+      <div class="turnos-programados-cab">
+        <h2 id="turnosProgTitulo"><i class="fa-solid fa-calendar-check"></i> Turnos programados</h2>
+        <span class="session-badge" id="turnosProgResumen">Cargando...</span>
+      </div>
+      <div class="turnos-programados-lista" id="turnosProgLista">
+        <p class="turnos-vacio">Cargando turnos programados...</p>
+      </div>
+    </section>
+
     <p class="kaja-form-hint" style="margin-top:12px">
       <i class="fa-solid fa-circle-info"></i>
       Pulsa un turno de la paleta y luego la celda del empleado y del dia. Tambien puedes arrastrar la etiqueta hasta la celda. Para quitar un turno, pulsa la celda sin ningun turno seleccionado.
@@ -1535,6 +1597,61 @@ async function loadTurnosSection(semanaBase) {
   document.getElementById('turnosHoy')?.addEventListener('click', () => loadTurnosSection());
 
   await pintarRejillaTurnos(fechas, desde, hasta);
+  await pintarTurnosProgramados(desde, hasta);
+}
+
+
+/* LISTA DE TURNOS PROGRAMADOS: tabla con fecha, empleado, turno, horario y
+   estado. Es la vista de consulta; la rejilla de arriba es la de edicion. */
+async function pintarTurnosProgramados(desde, hasta) {
+  const lista = document.getElementById('turnosProgLista');
+  const resumen = document.getElementById('turnosProgResumen');
+  if (!lista) return;
+
+  try {
+    const respuesta = await KajaApi.turnos({ desde, hasta });
+    const turnos = (respuesta && respuesta.data) || [];
+
+    if (!turnos.length) {
+      lista.innerHTML = '<p class="turnos-vacio">No hay turnos programados en esta semana. Elige un turno en la paleta y pulsa una celda para empezar.</p>';
+      if (resumen) resumen.textContent = '0 turno(s)';
+      return;
+    }
+
+    const porEstado = turnos.reduce((acc, t) => {
+      const clave = String(t.estado || 'PROGRAMADO').toUpperCase();
+      acc[clave] = (acc[clave] || 0) + 1;
+      return acc;
+    }, {});
+
+    const claseEstado = { PROGRAMADO: 'prog', EN_CURSO: 'curso', CERRADO: 'cerrado' };
+
+    lista.innerHTML = `
+      <table class="turnos-prog-table">
+        <thead>
+          <tr><th>Fecha</th><th>Empleado</th><th>Turno</th><th>Horario</th><th>Estado</th></tr>
+        </thead>
+        <tbody>
+          ${turnos.map((t) => `
+            <tr>
+              <td><strong>${formatoFechaCorta(String(t.fecha).slice(0, 10))}</strong> <small>${diaSemana(String(t.fecha).slice(0, 10))}</small></td>
+              <td>${t.cajero || t.cajero_usuario || 'Sin asignar'}</td>
+              <td><span class="turno-pill turno-${String(t.nombre || '').toLowerCase()}">${t.nombre || '-'}</span></td>
+              <td class="mono">${t.hora_inicio || '--:--'} - ${t.hora_fin || '--:--'}</td>
+              <td><span class="turno-estado ${claseEstado[String(t.estado || '').toUpperCase()] || 'prog'}">${t.estado || 'PROGRAMADO'}</span></td>
+            </tr>
+          `).join('')}
+        </tbody>
+      </table>`;
+
+    if (resumen) {
+      const partes = Object.entries(porEstado).map(([k, v]) => `${v} ${k.toLowerCase()}`);
+      resumen.textContent = `${turnos.length} turno(s) · ${partes.join(' · ')}`;
+    }
+  } catch (error) {
+    lista.innerHTML = `<p class="turnos-vacio">${error.message || 'No se pudieron cargar los turnos programados'}</p>`;
+    if (resumen) resumen.textContent = 'Sin datos';
+  }
 }
 
 
@@ -1808,16 +1925,18 @@ async function loadAdminSectionApi(section) {
   try {
     if (section === 'empresas') {
       const empresas = await KajaApi.empresas();
-      const puedeGestionar = esDesarrollador();
+      const esDev = esDesarrollador();
+      const miEmpresaId = getMiEmpresaId();
+      const puedeGestionar = esDev;
       content.innerHTML = `
-        <div class="subheader"><div><h1>Empresas</h1><p>${puedeGestionar ? 'Control de compañías activas: puedes crear, activar, desactivar y eliminar' : 'Consulta de compañías registradas'}</p></div>${puedeGestionar ? '<button class="btn btn-kaja btn-sm" id="addEmpresaBtn">Nueva empresa</button>' : ''}</div>
+        <div class="subheader"><div><h1>Empresas</h1><p>${esDev ? 'Control de compañías activas: puedes crear, activar, desactivar y eliminar' : 'Consulta de compañías registradas'}</p></div>${puedeGestionar ? '<button class="btn btn-kaja btn-sm" id="addEmpresaBtn">Nueva empresa</button>' : ''}</div>
         <div class="admin-manager-grid"><section class="admin-card-panel wide"><div class="admin-manager-table-wrap">
           <table class="admin-manager-table table table-dark table-striped table-hover align-middle">
             <thead><tr><th>Nombre</th><th>NIT</th><th>Estado</th><th>Acciones</th></tr></thead>
             <tbody>${empresas.map((empresa) => `
               <tr><td>${empresa.nombre}</td><td>${empresa.nit}</td>
               <td><span class="admin-badge ${Number(empresa.activo) === 1 ? 'active' : 'inactive'}">${Number(empresa.activo) === 1 ? 'Activa' : 'Inactiva'}</span></td>
-              <td><div class="admin-actions">${puedeGestionar ? `<button class="btn-link" data-action="editEmpresa" data-id="${empresa.id}">Editar</button><button class="btn-link danger" data-action="toggleEmpresa" data-id="${empresa.id}" data-active="${empresa.activo}">${Number(empresa.activo) === 1 ? 'Desactivar' : 'Activar'}</button><button class="btn-link danger" data-action="deleteEmpresa" data-id="${empresa.id}" data-nombre="${empresa.nombre}">Eliminar</button>` : '<span class="admin-badge">Solo lectura</span>'}</div></td></tr>
+              <td><div class="admin-actions">${(esDev || String(empresa.id) === String(miEmpresaId)) ? `<button class="btn-link" data-action="editEmpresa" data-id="${empresa.id}">Editar</button><button class="btn-link danger" data-action="toggleEmpresa" data-id="${empresa.id}" data-active="${empresa.activo}">${Number(empresa.activo) === 1 ? 'Desactivar' : 'Activar'}</button><button class="btn-link danger" data-action="deleteEmpresa" data-id="${empresa.id}" data-nombre="${empresa.nombre}">Eliminar</button>` : '<span class="admin-badge">Solo lectura</span>'}</div></td></tr>
             `).join('') || '<tr><td colspan="4">No se encontraron registros</td></tr>'}</tbody>
           </table>
         </div></section></div>`;
@@ -1878,7 +1997,7 @@ async function loadAdminSectionApi(section) {
       try {
         const id = action.dataset.id;
         if (section === 'empresas' && action.dataset.action === 'editEmpresa') {
-          if (!esDesarrollador()) return toastKaja('Solo el desarrollador puede editar empresas', 'warn');
+          if (!puedeGestionarEmpresa(id)) return toastKaja('Solo puedes gestionar tu propia empresa', 'warn');
           const empresa = (await KajaApi.empresas()).find((item) => String(item.id) === String(id));
           const nombre = window.prompt('Nuevo nombre de la empresa:', empresa?.nombre);
           const nit = nombre && window.prompt('Nuevo NIT:', empresa?.nit);
@@ -1887,12 +2006,12 @@ async function loadAdminSectionApi(section) {
             toastKaja('EMPRESA ACTUALIZADA', 'ok');
           }
         } else if (section === 'empresas' && action.dataset.action === 'toggleEmpresa') {
-          if (!esDesarrollador()) return toastKaja('Solo el desarrollador puede activar o desactivar empresas', 'warn');
+          if (!puedeGestionarEmpresa(id)) return toastKaja('Solo puedes gestionar tu propia empresa', 'warn');
           const activar = Number(action.dataset.active) !== 1;
           await KajaApi.cambiarEstadoEmpresa(id, activar);
           toastKaja(activar ? 'EMPRESA ACTIVADA' : 'EMPRESA DESACTIVADA', 'ok');
         } else if (section === 'empresas' && action.dataset.action === 'deleteEmpresa') {
-          if (!esDesarrollador()) return toastKaja('Solo el desarrollador puede eliminar empresas', 'warn');
+          if (!puedeGestionarEmpresa(id)) return toastKaja('Solo puedes gestionar tu propia empresa', 'warn');
           const nombre = action.dataset.nombre || 'esta empresa';
           if (!window.confirm(`¿Eliminar definitivamente ${nombre}?\n\nSe borrará de la base de datos. Los usuarios quedarán sin empresa asignada.`)) return;
           await KajaApi.eliminarEmpresa(id);
@@ -2004,25 +2123,16 @@ function loadSection(section) {
         <label>Hasta<input id="dashHasta" type="date" /></label>
         <button id="dashFiltrar" class="btn btn-kaja btn-sm" type="button">Filtrar</button>
           <div class="ms-auto d-flex align-items-center gap-2">
-            <span class="dash-turno-chip"><i class="fa-regular fa-clock"></i> Turno vigente: <b id="turnoActual">--</b></span>
+            <span class="dash-turno-chip"><i class="fa-solid fa-clock"></i> Actualizado: <b id="dashboardActualizado">--</b></span>
           </div>
         </div>
 
-        <!-- PROGRAMACION DE TURNOS (GUARDADA EN LA BASE DE DATOS) -->
-        <div class="panel-box turnos-panel" style="margin-top:14px;">
+      <div class="panel-box panel-actividad" style="margin-top:14px;">
           <div class="panel-header">
-            <h3>Programación de turnos</h3>
-            <span id="turnosResumen">Cargando...</span>
+            <h3>Actividad reciente</h3>
+            <span>Últimos movimientos registrados</span>
           </div>
-          <form id="turnoForm" class="turno-form">
-            <div class="turno-campo"><label for="turnoNombre">Turno</label><input id="turnoNombre" name="nombre" type="text" value="Tarde" required></div>
-            <div class="turno-campo"><label for="turnoFecha">Fecha</label><input id="turnoFecha" name="fecha" type="date" required></div>
-            <div class="turno-campo"><label for="turnoInicio">Inicio</label><input id="turnoInicio" name="hora_inicio" type="time" value="14:00" required></div>
-            <div class="turno-campo"><label for="turnoFin">Fin</label><input id="turnoFin" name="hora_fin" type="time" value="22:00" required></div>
-            <div class="turno-campo"><label for="turnoCajero">Cajero</label><select id="turnoCajero" name="usuario_id"></select></div>
-            <button type="submit" class="btn btn-kaja btn-sm" id="turnoGuardar">Programar</button>
-          </form>
-          <div id="turnosList" class="turnos-list"></div>
+          <div id="actividadList" class="ranking-list"></div>
         </div>
 
       <div class="analytics-grid">
@@ -2037,8 +2147,8 @@ function loadSection(section) {
       </div>
 
       <div class="analytics-grid">
-        <button type="button" class="panel-box dash-go" data-go="developer">
-          <div class="panel-header"><h3>Cajeros activos</h3><span>Turno actual</span></div>
+        <button type="button" class="panel-box dash-go" data-go="usuarios">
+          <div class="panel-header"><h3>Usuarios por rol</h3><span>Accesos activos</span></div>
           <div id="cajerosList" class="ranking-list"></div>
         </button>
         <button type="button" class="panel-box dash-go" data-go="ventas">
@@ -2092,129 +2202,69 @@ function loadSection(section) {
       tarjeta.onclick = () => irA(tarjeta.dataset.go || 'dashboard');
     });
     document.getElementById('statViewer')?.addEventListener('click', () => irA('ventas'));
-    /* TURNO VIGENTE: se calcula desde los turnos programados en la base de datos */
-    const pintarTurnoVigente = async () => {
-      try {
-        const hoy = new Date().toISOString().slice(0, 10);
-        const respuesta = await KajaApi.turnos({ desde: hoy, hasta: hoy });
-        const turnos = (respuesta && respuesta.data) || [];
-        const ahora = new Date();
-        const minutos = ahora.getHours() * 60 + ahora.getMinutes();
-        const aMinutos = (hora) => {
-          const [h, m] = String(hora || '0:0').split(':').map(Number);
-          return (h || 0) * 60 + (m || 0);
-        };
-        const actual = turnos.find((t) => minutos >= aMinutos(t.hora_inicio) && minutos < aMinutos(t.hora_fin));
-        const etiqueta = document.getElementById('turnoActual');
-        if (etiqueta) etiqueta.textContent = actual ? `${actual.nombre} · ${String(actual.hora_inicio).slice(0, 5)}-${String(actual.hora_fin).slice(0, 5)}` : 'Sin turno activo';
-      } catch (error) {
-        const etiqueta = document.getElementById('turnoActual');
-        if (etiqueta) etiqueta.textContent = 'No disponible';
+    /* PANEL DE ACTIVIDAD: sustituye al de turnos que vivia en el dashboard.
+       La programacion de turnos queda unicamente en la seccion Turnos. */
+    const pintarActividad = async () => {
+      const lista = document.getElementById('actividadList');
+      const reloj = document.getElementById('dashboardActualizado');
+      if (reloj) {
+        reloj.textContent = new Date().toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' });
       }
-    };
+      if (!lista) return;
 
-    /* PANEL DE PROGRAMACION DE TURNOS */
-    const hoyISO = new Date().toISOString().slice(0, 10);
-    const inputFecha = document.getElementById('turnoFecha');
-    if (inputFecha && !inputFecha.value) inputFecha.value = hoyISO;
+      const eventos = [];
+      const hoy = new Date().toISOString().slice(0, 10);
 
-    const selectCajero = document.getElementById('turnoCajero');
-    if (selectCajero) {
-      selectCajero.innerHTML = '<option value="">Sin asignar</option>';
-      /* Los cajeros se piden a la API: el id debe existir en la tabla usuarios (FK fk_turnos_usuario).
-         Si el rol no puede ver usuarios, el turno se programa sin asignar. */
-      KajaApi.usuarios({ page: 1, pageSize: 100 })
-        .then((respuesta) => {
-          const cajeros = (respuesta && respuesta.data ? respuesta.data : respuesta || []).filter((u) => u.activo !== 0);
-          if (!Array.isArray(cajeros) || !cajeros.length) return;
-          window._kajaUsuariosApi = cajeros;
-          selectCajero.innerHTML = '<option value="">Sin asignar</option>' +
-            cajeros.map((c) => `<option value="${c.id}">${c.nombre || c.usuario}</option>`).join('');
-          if (typeof window._kajaPintarPanelesTurno === 'function') window._kajaPintarPanelesTurno();
-        })
-        .catch(() => { /* sin permiso USUARIO_VER: se deja "Sin asignar" */ });
-    }
-
-    const listaTurnos = document.getElementById('turnosList');
-    const resumenTurnos = document.getElementById('turnosResumen');
-
-    const cargarTurnos = async () => {
-      if (!listaTurnos) return;
       try {
-        const respuesta = await KajaApi.turnos({});
-        const turnos = (respuesta && respuesta.data) || [];
-        /* Se comparte con el panel de cajeros/resumen que se dibuja despues */
-        window._kajaTurnosHoy = turnos;
-        if (resumenTurnos) resumenTurnos.textContent = `${turnos.length} turno(s) programados`;
-        if (!turnos.length) {
-          listaTurnos.innerHTML = '<div class="empty-sale">No hay turnos programados. Crea el primero con el formulario.</div>';
-          return;
-        }
-        listaTurnos.innerHTML = turnos.slice(0, 12).map((t) => `
-          <div class="turno-row">
-            <div class="turno-info">
-              <strong>${t.nombre}</strong>
-              <small>${String(t.fecha).slice(0, 10)} · ${String(t.hora_inicio).slice(0, 5)} a ${String(t.hora_fin).slice(0, 5)}${t.cajero ? ' · ' + t.cajero : ''}</small>
-            </div>
-            <span class="turno-estado estado-${String(t.estado || '').toLowerCase()}">${t.estado || 'PROGRAMADO'}</span>
-            <div class="turno-acciones">
-              ${t.estado !== 'CERRADO' ? `<button type="button" class="btn-link light" data-turno-estado="${t.id}" data-estado="${t.estado === 'EN_CURSO' ? 'CERRADO' : 'EN_CURSO'}">${t.estado === 'EN_CURSO' ? 'Cerrar' : 'Iniciar'}</button>` : ''}
-              <button type="button" class="btn-link danger" data-turno-borrar="${t.id}">Eliminar</button>
-            </div>
-          </div>
-        `).join('');
-      } catch (error) {
-        listaTurnos.innerHTML = `<div class="empty-sale">${error.message || 'No se pudieron cargar los turnos'}</div>`;
-      }
-      pintarTurnoVigente();
-      if (typeof window._kajaPintarPanelesTurno === 'function') window._kajaPintarPanelesTurno();
-    };
-
-    document.getElementById('turnoForm')?.addEventListener('submit', async (event) => {
-      event.preventDefault();
-      const form = event.currentTarget;
-      const boton = document.getElementById('turnoGuardar');
-      if (boton) { boton.disabled = true; boton.textContent = 'Guardando…'; }
-      try {
-        await KajaApi.crearTurno({
-          nombre: form.nombre.value.trim(),
-          fecha: form.fecha.value,
-          hora_inicio: form.hora_inicio.value,
-          hora_fin: form.hora_fin.value,
-          usuario_id: form.usuario_id.value ? Number(form.usuario_id.value) : null,
-          notas: ''
+        const ventas = await KajaApi.ventas({ page: 1, pageSize: 5 }).catch(() => null);
+        const datos = (ventas && ventas.data) || [];
+        datos.slice(0, 4).forEach((v) => {
+          eventos.push({
+            icono: 'fa-file-invoice',
+            titulo: `Factura ${v.numero_factura || ''}`.trim(),
+            detalle: v.fecha_creacion ? String(v.fecha_creacion).slice(0, 16).replace('T', ' ') : 'Registrada en el sistema',
+            valor: formatMoney(Number(v.total || 0))
+          });
         });
-        toastKaja('TURNO PROGRAMADO CORRECTAMENTE', 'ok');
-        await cargarTurnos();
-      } catch (error) {
-        toastKaja(error.message || 'No se pudo programar el turno', 'err');
-      } finally {
-        if (boton) { boton.disabled = false; boton.textContent = 'Programar'; }
-      }
-    });
+      } catch (error) { /* sin permiso VENTA_VER */ }
 
-    listaTurnos?.addEventListener('click', async (event) => {
-      const botonEstado = event.target.closest('[data-turno-estado]');
-      const botonBorrar = event.target.closest('[data-turno-borrar]');
       try {
-        if (botonEstado) {
-          await KajaApi.cambiarEstadoTurno(botonEstado.dataset.turnoEstado, botonEstado.dataset.estado);
-          toastKaja('Turno actualizado', 'ok');
-          await cargarTurnos();
-          return;
-        }
-        if (botonBorrar) {
-          if (!window.confirm('¿Eliminar este turno programado?')) return;
-          await KajaApi.eliminarTurno(botonBorrar.dataset.turnoBorrar);
-          toastKaja('Turno eliminado', 'ok');
-          await cargarTurnos();
-        }
-      } catch (error) {
-        toastKaja(error.message || 'No se pudo actualizar el turno', 'err');
-      }
-    });
+        const criticos = [...listaProductos].filter((p) => Number(p.stock || 0) <= 10).slice(0, 3);
+        criticos.forEach((p) => {
+          eventos.push({
+            icono: 'fa-triangle-exclamation',
+            titulo: p.nombre,
+            detalle: `Stock bajo: ${p.stock || 0} unidades`,
+            valor: 'Revisar'
+          });
+        });
+      } catch (error) { /* sin inventario */ }
 
-    cargarTurnos();
+      try {
+        const empresa = KajaApi.empresas ? await KajaApi.empresas().catch(() => null) : null;
+        if (empresa && empresa.length) {
+          eventos.push({
+            icono: 'fa-building',
+            titulo: `${empresa.length} empresa(s) registrada(s)`,
+            detalle: 'Panel multiempresa activo',
+            valor: 'Ver'
+          });
+        }
+      } catch (error) { /* sin permiso EMPRESA_VER */ }
+
+      lista.innerHTML = eventos.length
+        ? eventos.slice(0, 7).map((e) => `
+          <div class="ranking-row">
+            <div class="ranking-copy">
+              <strong><i class="fa-solid ${e.icono}"></i> ${e.titulo}</strong>
+              <small>${e.detalle}</small>
+            </div>
+            <span class="ranking-value">${e.valor}</span>
+          </div>
+        `).join('')
+        : "<p class='empty-state-small'>Sin actividad registrada por ahora</p>";
+    };
+    pintarActividad();
     document.getElementById('facturasDia').textContent = Math.max(8, Math.round(total / 2));
     document.getElementById('cajerosActivos').textContent = getUsuarios().filter((u) => u.rol === 'CAJERO').length;
     document.getElementById('ventasDia').textContent = formatMoney(ventasDelDia);
@@ -2346,51 +2396,65 @@ function loadSection(section) {
       `).join('')
       : "<p class='empty-state-small'>Sin alertas por stock</p>";
 
-    /* Se expone en window para poder repintarla cuando llegan los turnos de la BD */
-    window._kajaPintarPanelesTurno = () => {
-    /* Cajeros reales de la API si estan disponibles; si no, la coleccion local */
-    const cajeros = (window._kajaUsuariosApi || getUsuarios()).filter((u) => u.rol === 'CAJERO');
-    const hoyTexto = new Date().toISOString().slice(0, 10);
-    const minutosAhora = new Date().getHours() * 60 + new Date().getMinutes();
-    const aMinutos = (hora) => {
-      const partes = String(hora || '0:0').split(':').map(Number);
-      return (partes[0] || 0) * 60 + (partes[1] || 0);
-    };
-    const turnosDeHoy = (window._kajaTurnosHoy || []).filter((t) => String(t.fecha).slice(0, 10) === hoyTexto);
-    const listaCajeros = cajeros.length
-      ? cajeros.map((cajero) => {
-          const suyo = turnosDeHoy.find((t) => String(t.usuario_id) === String(cajero.id));
-          const activo = suyo && minutosAhora >= aMinutos(suyo.hora_inicio) && minutosAhora < aMinutos(suyo.hora_fin);
-          return `
-            <div class="ranking-row">
-              <div class="ranking-copy"><strong>${cajero.nombre}</strong><small>${suyo ? `${suyo.nombre} · ${String(suyo.hora_inicio).slice(0, 5)}-${String(suyo.hora_fin).slice(0, 5)}` : 'Sin turno asignado'}</small></div>
-              <span class="ranking-value ${activo ? 'warning' : ''}">${activo ? 'EN CURSO' : (suyo ? suyo.estado : '—')}</span>
-            </div>`;
-        }).join('')
-      : '<div class="state-item"><div><strong>Sin cajeros</strong><small>No hay registro activo</small></div></div>';
-    document.getElementById('cajerosList').innerHTML = listaCajeros;
+    /* PANELES DE CIERRE: usuarios y empresas reales, sin depender de turnos */
+    const pintarPanelesResumen = async () => {
+      const listaUsuarios = document.getElementById('cajerosList');
+      const listaResumen = document.getElementById('resumenDiaList');
+      if (!listaUsuarios || !listaResumen) return;
 
-    const turnoVigente = turnosDeHoy.find((t) => minutosAhora >= aMinutos(t.hora_inicio) && minutosAhora < aMinutos(t.hora_fin));
-    document.getElementById('resumenDiaList').innerHTML = `
-      <div class="ranking-row">
-        <div class="ranking-copy"><strong>Ventas estimadas</strong><small>Según operación del día</small></div>
-        <span class="ranking-value">$${(valorTotal * 0.24).toLocaleString('es-CO')}</span>
-      </div>
-      <div class="ranking-row">
-        <div class="ranking-copy"><strong>Productos con movimiento</strong><small>Inventario activo</small></div>
-        <span class="ranking-value">${Math.max(6, total - 2)}</span>
-      </div>
-      <div class="ranking-row">
-        <div class="ranking-copy"><strong>Turno vigente</strong><small>Estado de atención</small></div>
-        <span class="ranking-value">${turnoVigente ? turnoVigente.nombre : 'Sin turno activo'}</span>
-      </div>
-      <div class="ranking-row">
-        <div class="ranking-copy"><strong>Turnos de hoy</strong><small>Programados en la base de datos</small></div>
-        <span class="ranking-value">${turnosDeHoy.length}</span>
-      </div>
-    `;
+      let usuarios = getUsuarios();
+      try {
+        const respuesta = await KajaApi.usuarios({ page: 1, pageSize: 100 });
+        const deLaApi = (respuesta && respuesta.data) || [];
+        if (deLaApi.length) {
+          usuarios = deLaApi;
+          window._kajaUsuariosApi = deLaApi;
+        }
+      } catch (error) { /* sin permiso USUARIO_VER: se usa la coleccion local */ }
+
+      let empresas = [];
+      try {
+        empresas = (await KajaApi.empresas()) || [];
+      } catch (error) { /* sin permiso EMPRESA_VER */ }
+
+      const usuariosActivos = usuarios.filter((u) => Number(u.activo) !== 0);
+      const empresasRegistradas = empresas.length || '—';
+
+      const Equipos = ['CAJERO', 'INVENTARIO', 'ADMINISTRADOR', 'EDITOR'];
+      const porRol = Equipos.map((rol) => ({
+        rol,
+        total: usuariosActivos.filter((u) => String(u.rol || '').toUpperCase() === rol).length
+      })).filter((r) => r.total > 0);
+
+      listaUsuarios.innerHTML = porRol.length
+        ? porRol.map((r) => `
+          <div class="ranking-row">
+            <div class="ranking-copy"><strong>${r.rol}</strong><small>Usuarios con este rol</small></div>
+            <span class="ranking-value">${r.total}</span>
+          </div>`).join('')
+        : '<div class="state-item"><div><strong>Sin usuarios</strong><small>No hay registros activos</small></div></div>';
+
+      const empresasActivas = empresas.filter((e) => Number(e.activo) === 1).length;
+      listaResumen.innerHTML = `
+        <div class="ranking-row">
+          <div class="ranking-copy"><strong>Ventas estimadas</strong><small>Según operación del día</small></div>
+          <span class="ranking-value">$${(valorTotal * 0.24).toLocaleString('es-CO')}</span>
+        </div>
+        <div class="ranking-row">
+          <div class="ranking-copy"><strong>Productos con movimiento</strong><small>Inventario activo</small></div>
+          <span class="ranking-value">${Math.max(6, total - 2)}</span>
+        </div>
+        <div class="ranking-row">
+          <div class="ranking-copy"><strong>Usuarios activos</strong><small>Con acceso al sistema</small></div>
+          <span class="ranking-value">${usuariosActivos.length}</span>
+        </div>
+        <div class="ranking-row">
+          <div class="ranking-copy"><strong>Empresas registradas</strong><small>${empresasActivas} activa(s)</small></div>
+          <span class="ranking-value">${empresasRegistradas}</span>
+        </div>
+      `;
     };
-    if (typeof window._kajaPintarPanelesTurno === 'function') window._kajaPintarPanelesTurno();
+    pintarPanelesResumen();
 
     return;
   }
