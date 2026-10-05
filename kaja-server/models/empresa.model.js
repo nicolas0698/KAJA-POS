@@ -35,6 +35,14 @@ const Empresa = {
             [activo ? 1 : 0, id]
         );
         return result.affectedRows > 0;
+    },
+
+    async eliminar(id) {
+        const [result] = await conexion.query(
+            'DELETE FROM empresas WHERE id = ?',
+            [id]
+        );
+        return result.affectedRows > 0;
     }
 };
 

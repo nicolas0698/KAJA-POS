@@ -38,7 +38,7 @@
     },
     {
       patron: /(turno|turnos|horario|agenda)/i,
-      respuesta: 'En <strong>Turnos</strong> hay una rejilla por semana: cada fila es un empleado y cada columna un dia. Arrastra un turno (MANANA, TARDE, NOCHE o FINDE) sobre la celda y se guarda solo. Doble clic quita el turno.'
+      respuesta: 'En <strong>Turnos</strong> hay una rejilla por semana: cada fila es un empleado y cada columna un dia. Elige un turno (MANANA, TARDE, NOCHE o FINDE) en la paleta y pulsa la celda para asignarlo; se guarda solo. Tambien puedes arrastrar la etiqueta. Para quitar un turno, pulsa la celda sin ningun turno seleccionado.'
     },
     {
       patron: /(empresa|empresas|crear empresa|registro)/i,
@@ -62,9 +62,8 @@
   const contenedor = document.createElement('div');
   contenedor.className = 'kaja-chat';
   contenedor.innerHTML = `
-    <button class="kaja-chat-fab" id="kajaChatFab" aria-label="Abrir asistente KAJA">
+    <button class="kaja-chat-fab" id="kajaChatFab" aria-label="Abrir asistente KAJA" title="Abrir asistente KAJA">
       <span class="kaja-chat-fab-icon"><i class="fa-solid fa-comment-dots"></i></span>
-      <span class="kaja-chat-fab-label">Asistente</span>
       <span class="kaja-chat-ping" aria-hidden="true"></span>
     </button>
 

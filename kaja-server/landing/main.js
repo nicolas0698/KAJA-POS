@@ -220,18 +220,6 @@ function renderApp() {
       </div>
       <p>© Kaja - 2026 KAJA — Modern POS & Finance</p>
     </footer>
-
-    <button id="kaja-chat-button" aria-label="Abrir Asistente KAJA">
-      <i class="fas fa-comment-dots"></i>
-    </button>
-
-    <div id="kaja-chat-window" aria-hidden="true">
-      <div id="kaja-chat-header">
-        <span>Asistente KAJA</span>
-        <button id="kaja-chat-close" aria-label="Cerrar Asistente KAJA">×</button>
-      </div>
-      <iframe id="kaja-chat-iframe" src="chatbot/index.html" title="Asistente KAJA"></iframe>
-    </div>
   `;
 
   bindLandingEvents();
@@ -243,9 +231,6 @@ function bindLandingEvents() {
   const adminBtn = document.querySelector(".admin-btn");
   const contactToggle = document.querySelector(".contact-toggle");
   const contactMenu = document.querySelector(".user-links");
-  const chatButton = document.getElementById("kaja-chat-button");
-  const chatWindow = document.getElementById("kaja-chat-window");
-  const chatClose = document.getElementById("kaja-chat-close");
 
   if (navToggle && navLinks) {
     navToggle.addEventListener("click", () => {
@@ -293,17 +278,8 @@ function bindLandingEvents() {
     });
   }
 
-  if (chatButton && chatWindow && chatClose) {
-    chatButton.addEventListener("click", () => {
-      chatWindow.classList.add("active");
-      chatWindow.setAttribute("aria-hidden", "false");
-    });
-
-    chatClose.addEventListener("click", () => {
-      chatWindow.classList.remove("active");
-      chatWindow.setAttribute("aria-hidden", "true");
-    });
-  }
+  /* El chatbot vive en /shared/chatbot/kaja-chatbot.js y se monta solo.
+     No se duplica aqui ninguna burbuja. */
 
   const revealItems = document.querySelectorAll(".reveal");
   if ("IntersectionObserver" in window) {

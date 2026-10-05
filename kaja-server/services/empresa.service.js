@@ -86,9 +86,9 @@ const crearConAdministrador = async ({ empresa, administrador }) => {
             empresa: await Empresa.obtenerPorId(companyResult.insertId),
             administrador: {
                 id: insertedUserId,
-                usuario: usuarioAdmin,
-                nombre: nombreAdmin,
-                rol: 'ADMINISTRADOR'
+                usuario: administrador.usuario,
+                nombre: administrador.nombre,
+                rol: administrador.rol || 'ADMINISTRADOR'
             }
         };
     } catch (error) {
@@ -99,10 +99,23 @@ const crearConAdministrador = async ({ empresa, administrador }) => {
     }
 };
 
+/* BORRADO DEFINITIVO DE UNA EMPRESA: reservado al desarrollador.
+   Se desvinculan sus usuarios para no dejar filas huerfanas con empresa_id. */
+const eliminar = async (id) => {
+    const connection = await conexion.getConnection();
+    try {
+        await connection.query('UPDATE usuarios SET empresa_id = NULL WHERE empresa_id = ?', [id]);
+        return await Empresa.eliminar(id);
+    } finally {
+        connection.release();
+    }
+};
+
 module.exports = {
     listar: Empresa.listar,
     obtenerPorId: Empresa.obtenerPorId,
     actualizar: Empresa.actualizar,
     cambiarEstado: Empresa.cambiarEstado,
+    eliminar,
     crearConAdministrador
 };

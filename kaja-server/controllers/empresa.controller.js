@@ -75,16 +75,29 @@ const actualizar = async (req, res) => {
     try {
         const { nombre, nit } = req.body || {};
         if (!nombre || !nit) return res.status(400).json({ mensaje: 'Nombre y NIT son obligatorios' });
-        await EmpresaService.actualizar(req.params.id, { nombre, nit });
+        const ok = await EmpresaService.actualizar(req.params.id, { nombre, nit });
+        if (!ok) return res.status(404).json({ mensaje: 'Empresa no encontrada' });
         return res.json({ mensaje: 'Empresa actualizada correctamente' });
     } catch (error) { return res.status(500).json({ mensaje: 'No se pudo actualizar la empresa' }); }
 };
 
 const cambiarEstado = async (req, res) => {
     try {
-        await EmpresaService.cambiarEstado(req.params.id, Boolean(req.body?.activo));
+        const ok = await EmpresaService.cambiarEstado(req.params.id, Boolean(req.body?.activo));
+        if (!ok) return res.status(404).json({ mensaje: 'Empresa no encontrada' });
         return res.json({ mensaje: 'Estado de empresa actualizado correctamente' });
     } catch (error) { return res.status(500).json({ mensaje: 'No se pudo actualizar el estado de la empresa' }); }
 };
 
-module.exports = { listar, crear, obtener, actualizar, cambiarEstado };
+/* BORRADO DEFINITIVO: solo el desarrollador (lo restringe la ruta). */
+const eliminar = async (req, res) => {
+    try {
+        const ok = await EmpresaService.eliminar(req.params.id);
+        if (!ok) return res.status(404).json({ mensaje: 'Empresa no encontrada' });
+        return res.json({ mensaje: 'Empresa eliminada correctamente' });
+    } catch (error) {
+        return res.status(500).json({ mensaje: 'No se pudo eliminar la empresa' });
+    }
+};
+
+module.exports = { listar, crear, obtener, actualizar, cambiarEstado, eliminar };

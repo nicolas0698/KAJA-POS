@@ -108,6 +108,7 @@ window.KajaApi = (() => {
     crearEmpresa: (payload) => json('/empresas', 'POST', payload),
     actualizarEmpresa: (id, payload) => json(`/empresas/${id}`, 'PUT', payload),
     cambiarEstadoEmpresa: (id, activo) => json(`/empresas/${id}/estado`, 'PATCH', { activo }),
+    eliminarEmpresa: (id) => json(`/empresas/${id}`, 'DELETE'),
 
     usuarios: (params) => json(`/usuarios${queryString(params)}`),
     crearUsuario: (payload) => json('/usuarios', 'POST', payload),

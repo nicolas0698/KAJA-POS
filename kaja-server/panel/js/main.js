@@ -82,6 +82,15 @@ function isGuestSession() {
   return role === 'INVITADO' || localStorage.getItem('kajaGuestMode') === '1';
 }
 
+/* ACCIONES EXCLUSIVAS DEL DESARROLLADOR.
+   Crear, editar, activar/desactivar y eliminar empresas quedan reservadas
+   a este rol: el resto de usuarios solo consulta la lista. */
+function esDesarrollador() {
+  const sesion = JSON.parse(localStorage.getItem('kajaSessionUser') || '{}');
+  const rol = String(state.role || sesion.rol || localStorage.getItem('kajaSessionRole') || '').toUpperCase();
+  return rol === 'DESARROLLADOR' || rol === 'DEVELOPER';
+}
+
 function setGuestSession() {
   state.role = 'INVITADO';
   state.user = 'Invitado';
@@ -1471,7 +1480,7 @@ async function loadTurnosSection(semanaBase) {
     <div class="subheader">
       <div>
         <h1>Turnos</h1>
-        <p>Arrastra un turno sobre la celda del empleado y del dia. Se guarda solo.</p>
+        <p>Elige un turno en la paleta y despues pulsa la celda del empleado y del dia. Se guarda solo.</p>
       </div>
       <div class="d-flex flex-wrap gap-2 align-items-center">
         <button class="btn btn-outline-light btn-sm" id="turnosSemanaAnterior" title="Semana anterior"><i class="fa-solid fa-chevron-left"></i></button>
@@ -1483,11 +1492,11 @@ async function loadTurnosSection(semanaBase) {
 
     <div class="turnos-toolbar panel-box">
       <div class="turnos-palette">
-        <span class="kaja-picker-label">Arrastra un turno</span>
+        <span class="kaja-picker-label">Elige un turno</span>
         ${TURNOS_DISPONIBLES.map((turno) => `
-          <span class="turno-chip turno-${turno.toLowerCase()}" draggable="true" data-turno="${turno}">
+          <button type="button" class="turno-chip turno-${turno.toLowerCase()}" draggable="true" data-turno="${turno}">
             <i class="fa-solid fa-grip-vertical"></i> ${turno}
-          </span>
+          </button>
         `).join('')}
       </div>
       <span class="session-badge" id="turnosResumen">Cargando...</span>
@@ -1512,7 +1521,7 @@ async function loadTurnosSection(semanaBase) {
     </div>
     <p class="kaja-form-hint" style="margin-top:12px">
       <i class="fa-solid fa-circle-info"></i>
-      Arrastra una etiqueta sobre la celda para asignar el turno. Doble clic en la celda para quitarlo.
+      Pulsa un turno de la paleta y luego la celda del empleado y del dia. Tambien puedes arrastrar la etiqueta hasta la celda. Para quitar un turno, pulsa la celda sin ningun turno seleccionado.
     </p>`;
 
   /* Navegacion entre semanas */
@@ -1653,14 +1662,41 @@ async function pintarRejillaTurnos(fechas, desde, hasta) {
   activarArrastreTurnos(fechas, desde, hasta);
 }
 
-/* ARRASTRAR Y SOLTAR sobre las celdas de la rejilla */
+/* ASIGNAR TURNOS: admite arrastrar y soltar Y pulsar.
+   El drag solo no era suficiente: no se discover y no existe en tactil. */
 function activarArrastreTurnos(fechas, desde, hasta) {
   let turnoArrastrado = null;
-  const clase = (valor) => String(valor || '').toLowerCase();
+  let turnoSeleccionado = null;
+
+  const pintarSeleccion = () => {
+    document.querySelectorAll('.turnos-palette .turno-chip').forEach((chip) => {
+      chip.classList.toggle('seleccionado', chip.dataset.turno === turnoSeleccionado);
+      chip.setAttribute('aria-pressed', String(chip.dataset.turno === turnoSeleccionado));
+    });
+    document.querySelectorAll('.turnos-celda').forEach((celda) => {
+      celda.classList.toggle('con-seleccion', Boolean(turnoSeleccionado));
+    });
+  };
+
+  const seleccionar = (turno) => {
+    turnoSeleccionado = turnoSeleccionado === turno ? null : turno;
+    pintarSeleccion();
+    if (turnoSeleccionado) {
+      toastKaja(`TURNO ${turnoSeleccionado} SELECCIONADO · PULSA UNA CELDA`, 'ok');
+    }
+  };
 
   document.querySelectorAll('.turnos-palette .turno-chip').forEach((chip) => {
+    /* Clic: selecciona el turno para aplicarlo con un clic en la celda */
+    chip.addEventListener('click', (event) => {
+      event.preventDefault();
+      seleccionar(chip.dataset.turno);
+    });
+
     chip.addEventListener('dragstart', (event) => {
       turnoArrastrado = chip.dataset.turno;
+      turnoSeleccionado = chip.dataset.turno;
+      pintarSeleccion();
       event.dataTransfer?.setData('text/plain', turnoArrastrado);
       if (event.dataTransfer) event.dataTransfer.effectAllowed = 'copy';
     });
@@ -1700,13 +1736,27 @@ function activarArrastreTurnos(fechas, desde, hasta) {
       await guardarCeldaTurno(desde, hasta, Number(celda.dataset.usuario), celda.dataset.fecha, turno);
     });
 
-    /* Doble clic: quitar el turno de esa celda */
-    celda.addEventListener('dblclick', async () => {
-      if (!celda.dataset.turnoActual) return;
-      aplicarTurnoEnCelda(celda, '');
-      await guardarCeldaTurno(desde, hasta, Number(celda.dataset.usuario), celda.dataset.fecha, '');
+    /* Clic en la celda:
+       - con turno seleccionado  -> lo asigna (o lo cambia si ya habia otro)
+       - sin nada seleccionado    -> si tiene turno, lo quita */
+    celda.addEventListener('click', async () => {
+      const actual = celda.dataset.turnoActual;
+      if (!turnoSeleccionado) {
+        if (!actual) {
+          toastKaja('PRIMERO ELIGE UN TURNO EN LA PALETA', 'warn');
+          return;
+        }
+        aplicarTurnoEnCelda(celda, '');
+        await guardarCeldaTurno(desde, hasta, Number(celda.dataset.usuario), celda.dataset.fecha, '');
+        return;
+      }
+      if (turnoSeleccionado === actual) return;
+      aplicarTurnoEnCelda(celda, turnoSeleccionado);
+      await guardarCeldaTurno(desde, hasta, Number(celda.dataset.usuario), celda.dataset.fecha, turnoSeleccionado);
     });
   });
+
+  pintarSeleccion();
 }
 
 /* Pinta el turno dentro de la celda (sin tocar la base de datos) */
@@ -1758,15 +1808,16 @@ async function loadAdminSectionApi(section) {
   try {
     if (section === 'empresas') {
       const empresas = await KajaApi.empresas();
+      const puedeGestionar = esDesarrollador();
       content.innerHTML = `
-        <div class="subheader"><div><h1>Empresas</h1><p>Control de compañías activas</p></div><button class="btn btn-kaja btn-sm" id="addEmpresaBtn">Nueva empresa</button></div>
+        <div class="subheader"><div><h1>Empresas</h1><p>${puedeGestionar ? 'Control de compañías activas: puedes crear, activar, desactivar y eliminar' : 'Consulta de compañías registradas'}</p></div>${puedeGestionar ? '<button class="btn btn-kaja btn-sm" id="addEmpresaBtn">Nueva empresa</button>' : ''}</div>
         <div class="admin-manager-grid"><section class="admin-card-panel wide"><div class="admin-manager-table-wrap">
           <table class="admin-manager-table table table-dark table-striped table-hover align-middle">
             <thead><tr><th>Nombre</th><th>NIT</th><th>Estado</th><th>Acciones</th></tr></thead>
             <tbody>${empresas.map((empresa) => `
               <tr><td>${empresa.nombre}</td><td>${empresa.nit}</td>
               <td><span class="admin-badge ${Number(empresa.activo) === 1 ? 'active' : 'inactive'}">${Number(empresa.activo) === 1 ? 'Activa' : 'Inactiva'}</span></td>
-              <td><div class="admin-actions"><button class="btn-link" data-action="editEmpresa" data-id="${empresa.id}">Editar</button><button class="btn-link danger" data-action="toggleEmpresa" data-id="${empresa.id}" data-active="${empresa.activo}">${Number(empresa.activo) === 1 ? 'Desactivar' : 'Activar'}</button></div></td></tr>
+              <td><div class="admin-actions">${puedeGestionar ? `<button class="btn-link" data-action="editEmpresa" data-id="${empresa.id}">Editar</button><button class="btn-link danger" data-action="toggleEmpresa" data-id="${empresa.id}" data-active="${empresa.activo}">${Number(empresa.activo) === 1 ? 'Desactivar' : 'Activar'}</button><button class="btn-link danger" data-action="deleteEmpresa" data-id="${empresa.id}" data-nombre="${empresa.nombre}">Eliminar</button>` : '<span class="admin-badge">Solo lectura</span>'}</div></td></tr>
             `).join('') || '<tr><td colspan="4">No se encontraron registros</td></tr>'}</tbody>
           </table>
         </div></section></div>`;
@@ -1827,12 +1878,25 @@ async function loadAdminSectionApi(section) {
       try {
         const id = action.dataset.id;
         if (section === 'empresas' && action.dataset.action === 'editEmpresa') {
+          if (!esDesarrollador()) return toastKaja('Solo el desarrollador puede editar empresas', 'warn');
           const empresa = (await KajaApi.empresas()).find((item) => String(item.id) === String(id));
           const nombre = window.prompt('Nuevo nombre de la empresa:', empresa?.nombre);
           const nit = nombre && window.prompt('Nuevo NIT:', empresa?.nit);
-          if (nombre && nit) await KajaApi.actualizarEmpresa(id, { nombre, nit });
+          if (nombre && nit) {
+            await KajaApi.actualizarEmpresa(id, { nombre, nit });
+            toastKaja('EMPRESA ACTUALIZADA', 'ok');
+          }
         } else if (section === 'empresas' && action.dataset.action === 'toggleEmpresa') {
-          await KajaApi.cambiarEstadoEmpresa(id, Number(action.dataset.active) !== 1);
+          if (!esDesarrollador()) return toastKaja('Solo el desarrollador puede activar o desactivar empresas', 'warn');
+          const activar = Number(action.dataset.active) !== 1;
+          await KajaApi.cambiarEstadoEmpresa(id, activar);
+          toastKaja(activar ? 'EMPRESA ACTIVADA' : 'EMPRESA DESACTIVADA', 'ok');
+        } else if (section === 'empresas' && action.dataset.action === 'deleteEmpresa') {
+          if (!esDesarrollador()) return toastKaja('Solo el desarrollador puede eliminar empresas', 'warn');
+          const nombre = action.dataset.nombre || 'esta empresa';
+          if (!window.confirm(`¿Eliminar definitivamente ${nombre}?\n\nSe borrará de la base de datos. Los usuarios quedarán sin empresa asignada.`)) return;
+          await KajaApi.eliminarEmpresa(id);
+          toastKaja('EMPRESA ELIMINADA', 'ok');
         } else if (section === 'usuarios' && action.dataset.action === 'editUser') {
           const user = (await KajaApi.usuarios({ page: 1, pageSize: 100 })).data.find((item) => String(item.id) === String(id));
           const nombre = window.prompt('Nombre completo:', user?.nombre);
@@ -1851,7 +1915,7 @@ async function loadAdminSectionApi(section) {
           if (nombre) await KajaApi.actualizarRol(id, { nombre, permisos: (permisos || '').split(',').map((item) => item.trim()).filter(Boolean) });
         }
         loadSection(section);
-      } catch (error) { alert(error.message); }
+      } catch (error) { toastKaja(error.message || 'No se pudo completar la acción', 'err'); }
     };
   } catch (error) { renderError(error.message || 'Error al cargar los datos'); }
 }

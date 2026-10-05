@@ -303,9 +303,9 @@ h1, h2, h3, .eyebrow, .logo, .primary-btn { font-family: "Fredoka", "Manrope", s
   font-size: 0.8rem;
 }
 
-.hero-panel { width: min(100%, 500px); }
+.hero-panel { width: min(100%, 560px); }
 .panel-card {
-  padding: 1.4rem;
+  padding: 2rem;
   border: 1px solid rgba(250, 204, 21, 0.38);
   border-radius: 28px;
   background: linear-gradient(180deg, rgba(15, 23, 42, 0.96), rgba(15, 23, 42, 0.8));
@@ -472,13 +472,13 @@ h1, h2, h3, .eyebrow, .logo, .primary-btn { font-family: "Fredoka", "Manrope", s
 .section-header p { margin-top: 0.8rem; }
 .modules-grid, .skills-grid, .showcase-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: 1.5rem;
-  max-width: 1180px;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 1.75rem;
+  max-width: 1240px;
   margin: 0 auto;
 }
 .module-card, .skill-card, .showcase-card {
-  padding: 2rem 1.4rem;
+  padding: 2.5rem 2rem;
   border: 1px solid rgba(250, 204, 21, 0.35);
   border-radius: 22px;
   background: rgba(15, 23, 42, 0.7);
@@ -671,10 +671,14 @@ footer p { color: var(--muted); }
     grid-template-columns: 1fr;
     justify-items: center;
     text-align: center;
+    padding: 2.5rem 2rem;
+    min-height: 0;
   }
   .hero-copy, .hero-panel { width: 100%; max-width: none; }
 }
 @media (max-width: 720px) {
+  .hero-inner { padding: 2rem 1.4rem; }
+  .modules-inner, .skills-inner, .extra-showcase .extra-grid { padding: 2rem 1.4rem; }
   .navbar { padding: 1rem 1.2rem; }
   .nav-toggle { display: flex; }
   .nav-links {
@@ -1072,10 +1076,18 @@ body {
 .skills-inner,
 .extra-showcase .extra-grid,
 .kaja-dash {
+  padding: 3rem 3.25rem;
   background: rgba(11, 18, 32, .72);
   border: 1px solid rgba(148, 163, 184, .2);
   border-radius: 4px;
   box-shadow: 0 18px 44px rgba(0, 0, 0, .35);
+}
+
+/* La caja del hero es la primera pantalla: va mas amplia y aireada */
+.hero-inner {
+  padding: 4rem 4.5rem;
+  max-width: 1280px;
+  min-height: 520px;
 }
 
 /* Franja de titulo en cada seccion */
@@ -1085,6 +1097,11 @@ body {
   border-left: 3px solid #facc15;
   padding-left: 14px;
   letter-spacing: .04em;
+}
+
+/* Titulo del hero: respiro para que no roce la franja del contenedor */
+.hero-copy h1 {
+  line-height: 1.08;
 }
 
 /* Tarjetas de modulos y habilidades: recuadros definidos */

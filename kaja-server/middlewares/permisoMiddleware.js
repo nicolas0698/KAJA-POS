@@ -16,4 +16,18 @@ const requirePermission = (...permissionsRequired) => {
     };
 };
 
+/* ACCIONES EXCLUSIVAS DEL DESARROLLADOR.
+   Crear, activar/desactivar y eliminar empresas queda fuera del alcance
+   de ADMINISTRADOR y EDITOR aunque tengan permisos amplios. */
+const soloDesarrollador = (req, res, next) => {
+    const rol = String(req.usuario?.rol || '').toUpperCase();
+    if (!['DESARROLLADOR', 'DEVELOPER'].includes(rol)) {
+        return res.status(403).json({
+            mensaje: 'Solo el desarrollador puede realizar esta acción'
+        });
+    }
+    next();
+};
+
 module.exports = requirePermission;
+module.exports.soloDesarrollador = soloDesarrollador;
