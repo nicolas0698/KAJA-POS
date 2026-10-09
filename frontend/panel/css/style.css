@@ -2008,6 +2008,16 @@ p, span, small, label, td, th, li, button, input, select, textarea, .status-badg
   background: linear-gradient(135deg, rgba(250, 204, 21, 0.3), rgba(56, 189, 248, 0.16));
 }
 
+/* El icono Font Awesome del badge toma el ambar KAJA.
+   Necesita !important para ganarle a la regla ".main i" que lo pone en blanco/gris. */
+.category-badge-icon i,
+.category-list-icon i,
+.category-preview-icon i {
+  color: #facc15 !important;
+  filter: none !important;
+  font-size: 1.05em;
+}
+
 .category-name-cell {
   display: flex;
   align-items: center;

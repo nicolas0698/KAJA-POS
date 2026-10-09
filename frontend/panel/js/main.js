@@ -391,44 +391,66 @@ function startClock() {
   setInterval(update, 30000);
 }
 
+/* ICONO DE CATEGORIA: devuelve una clase de Font Awesome segun el nombre.
+   Antes usaba emojis con un fallback aleatorio por hash, que ponia iconos sin
+   sentido (una categoria "Lacteos" podia recibir un carro o una pesa). Ahora
+   todo es Font Awesome (consistente en todos los sistemas) con fallback fijo. */
 function inferCategoryIcon(nombre = '') {
-  const clean = String(nombre || '').trim().toLowerCase();
-  if (!clean) return '🏷️';
+  const clean = String(nombre || '')
+    .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .trim().toLowerCase();
+  if (!clean) return 'fa-solid fa-tag';
 
+  /* Orden importa: lo mas especifico primero para evitar falsas coincidencias. */
   const iconMap = [
-    { keys: ['cafe', 'cafeteria', 'espresso', 'cafe', 'coffee'], icon: '☕' },
-    { keys: ['ropa', 'vestido', 'camisa', 'pantalon', 'moda', 'accesorio'], icon: '👕' },
-    { keys: ['comida', 'restaurante', 'pollo', 'hamburguesa', 'pizza', 'cocina', 'snack'], icon: '🍽️' },
-    { keys: ['bebida', 'gaseosa', 'jugo', 'licor', 'agua', 'refresco'], icon: '🥤' },
-    { keys: ['fruta', 'verdura', 'hortaliza', 'vegetal', 'ensalada'], icon: '🥗' },
-    { keys: ['limpieza', 'aseo', 'detergente', 'papel', 'lavanderia'], icon: '🧼' },
-    { keys: ['electronica', 'tecnologia', 'computador', 'celular', 'audio', 'tv', 'monitor'], icon: '💻' },
-    { keys: ['hogar', 'cocina', 'muebles', 'decoracion', 'dormitorio'], icon: '🏠' },
-    { keys: ['salud', 'medicamento', 'farmacia', 'vitamina'], icon: '💊' },
-    { keys: ['juguete', 'niño', 'bebe', 'infantil'], icon: '🧸' },
-    { keys: ['deporte', 'fitness', 'gym', 'equipo', 'bicicleta'], icon: '🏋️' },
-    { keys: ['libreria', 'papeleria', 'escritorio', 'oficina'], icon: '📚' },
-    { keys: ['gasolina', 'automotriz', 'auto', 'vehiculo', 'llanta'], icon: '🚗' },
-    { keys: ['perfumeria', 'cosmetico', 'belleza', 'maquillaje'], icon: '💄' },
-    { keys: ['animal', 'mascota', 'perro', 'gato', 'vet'], icon: '🐾' },
-    { keys: ['general', 'varios', 'base', 'principal'], icon: '📦' }
+    { keys: ['cafe', 'cafeteria', 'coffee', 'espresso', 'teteria', 'bebida caliente'], icon: 'fa-solid fa-mug-hot' },
+    { keys: ['cerveza', 'licor', 'bar', 'cerveceria'], icon: 'fa-solid fa-beer-mug-empty' },
+    { keys: ['vino'], icon: 'fa-solid fa-wine-glass' },
+    { keys: ['bebida', 'gaseosa', 'jugo', 'refresco', 'energizante', 'soda'], icon: 'fa-solid fa-bottle-water' },
+    { keys: ['agua'], icon: 'fa-solid fa-droplet' },
+    { keys: ['lacteo', 'leche', 'queso', 'yogur', 'mantequilla'], icon: 'fa-solid fa-cheese' },
+    { keys: ['pollo', 'carne', 'carniceria', 'cerdo', 'parrilla', 'pescado', 'embutido'], icon: 'fa-solid fa-drumstick-bites' },
+    { keys: ['pizza'], icon: 'fa-solid fa-pizza-slice' },
+    { keys: ['hamburguesa', 'sandwich', 'perro caliente'], icon: 'fa-solid fa-burger' },
+    { keys: ['pan', 'panaderia', 'pasteleria', 'reposteria', 'galleta'], icon: 'fa-solid fa-bread-slice' },
+    { keys: ['helado', 'postre', 'dulce', 'confiteria', 'chocolate'], icon: 'fa-solid fa-ice-cream' },
+    { keys: ['comida', 'restaurante', 'alimento', 'snack', 'cocinado'], icon: 'fa-solid fa-utensils' },
+    { keys: ['fruta', 'verdura', 'hortaliza', 'vegetal', 'ensalada'], icon: 'fa-solid fa-carrot' },
+    { keys: ['arroz', 'grano', 'cereal', 'harina', 'pasta'], icon: 'fa-solid fa-wheat-awn' },
+    { keys: ['limpieza', 'aseo', 'detergente', 'lavanderia', 'desinfectante'], icon: 'fa-solid fa-pump-soap' },
+    { keys: ['higiene', 'shampoo', 'jabon', 'cuidado personal'], icon: 'fa-solid fa-soap' },
+    { keys: ['papel', 'libreria', 'papeleria', 'escritorio', 'oficina', 'utiles'], icon: 'fa-solid fa-book' },
+    { keys: ['electronica', 'tecnologia', 'computador', 'celular', 'audio', 'tv', 'monitor', 'informatica', 'software'], icon: 'fa-solid fa-laptop' },
+    { keys: ['herramienta', 'ferreteria', 'construccion', 'tornillo'], icon: 'fa-solid fa-screwdriver-wrench' },
+    { keys: ['hogar', 'muebles', 'decoracion', 'dormitorio', 'menaje'], icon: 'fa-solid fa-couch' },
+    { keys: ['salud', 'medicamento', 'farmacia', 'vitamina', 'drogueria'], icon: 'fa-solid fa-pills' },
+    { keys: ['juguete', 'nino', 'bebe', 'infantil'], icon: 'fa-solid fa-baby-carriage' },
+    { keys: ['deporte', 'fitness', 'gym', 'gimnasio', 'bicicleta'], icon: 'fa-solid fa-dumbbell' },
+    { keys: ['balon', 'futbol', 'deportivo'], icon: 'fa-solid fa-futbol' },
+    { keys: ['automotriz', 'auto', 'vehiculo', 'moto', 'llanta', 'repuesto'], icon: 'fa-solid fa-car' },
+    { keys: ['gasolina', 'combustible', 'aceite motor'], icon: 'fa-solid fa-gas-pump' },
+    { keys: ['perfumeria', 'cosmetico', 'belleza', 'maquillaje'], icon: 'fa-solid fa-spray-can-sparkles' },
+    { keys: ['animal', 'mascota', 'perro', 'gato', 'veterinaria'], icon: 'fa-solid fa-paw' },
+    { keys: ['ropa', 'vestido', 'camisa', 'pantalon', 'moda', 'textil', 'confeccion'], icon: 'fa-solid fa-shirt' },
+    { keys: ['calzado', 'zapato', 'tenis', 'bota'], icon: 'fa-solid fa-shoe-prints' },
+    { keys: ['agricola', 'semilla', 'abono', 'plaguicida'], icon: 'fa-solid fa-seedling' },
+    { keys: ['general', 'varios', 'base', 'principal', 'otros'], icon: 'fa-solid fa-box' }
   ];
 
   const matched = iconMap.find((entry) => entry.keys.some((key) => clean.includes(key)));
-  if (matched) return matched.icon;
-
-  const seed = Array.from(clean).reduce((sum, char) => sum + char.charCodeAt(0), 0);
-  const palette = ['🧩', '📦', '🛒', '🏷️', '✨', '🧰', '📌', '🎯', '🧪', '⚙️'];
-  return palette[seed % palette.length];
+  return matched ? matched.icon : 'fa-solid fa-tag';
 }
 
+/* Pinta el badge de categoria. Acepta tanto clases Font Awesome (fa-...)
+   como valores viejos en texto/emoji, para no romper categorias ya creadas. */
 function renderCategoryBadge(icono, nombre = '') {
-  const value = String(icono || '').trim();
-  if (!value) return `<span class="category-badge-icon" aria-label="${String(nombre || 'Categoría').replace(/"/g, '&quot;')}">${inferCategoryIcon(nombre)}</span>`;
-  if (/^(fa-|fas |far |fal |fab |fa-solid|fa-regular|fa-brands)/.test(value)) {
-    return `<i class="${value}"></i>`;
+  const etiqueta = String(nombre || 'Categoria').replace(/"/g, '&quot;');
+  let value = String(icono || '').trim();
+  if (!value) value = inferCategoryIcon(nombre);
+  if (/^fa[srlb]?\s+fa-|^fa-/.test(value)) {
+    return `<span class="category-badge-icon" aria-label="${etiqueta}"><i class="${value}" aria-hidden="true"></i></span>`;
   }
-  return `<span class="category-badge-icon" aria-label="${String(nombre || 'Categoría').replace(/"/g, '&quot;')}">${value}</span>`;
+  return `<span class="category-badge-icon" aria-label="${etiqueta}">${value}</span>`;
 }
 
 /* TITULOS DE CADA SECCION.
