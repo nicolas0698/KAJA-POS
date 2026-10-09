@@ -1629,55 +1629,120 @@ async function loadTurnosSection(semanaBase) {
 
 /* LISTA DE TURNOS PROGRAMADOS: tabla con fecha, empleado, turno, horario y
    estado. Es la vista de consulta; la rejilla de arriba es la de edicion. */
-async function pintarTurnosProgramados(desde, hasta) {
+/* CACHE en memoria de los turnos programados. Permite reflejar un cambio
+   en la lista de abajo AL INSTANTE (optimista) sin volver al backend. */
+let turnosProgCache = [];
+
+/* Horarios por tipo de turno (los mismos que usa el backend) para poder
+   renderizar la fila de inmediato aunque el servidor aun no responda. */
+const HORARIOS_TURNO = {
+  MANANA: ['06:00', '14:00'],
+  TARDE: ['14:00', '22:00'],
+  NOCHE: ['22:00', '06:00'],
+  FINDE: ['08:00', '14:00'],
+  LIBRE: ['06:00', '14:00']
+};
+
+/* Lee el nombre del empleado desde la propia fila de la rejilla (DOM). */
+function leerNombreEmpleado(celda) {
+  const fila = celda && celda.closest ? celda.closest('tr') : null;
+  const strong = fila && fila.querySelector('.turnos-col-empleado .kaja-user-data strong');
+  return strong ? strong.textContent.trim() : '';
+}
+
+/* Pinta la tabla de "Turnos programados" desde la cache en memoria. */
+function renderTurnosProgramados() {
   const lista = document.getElementById('turnosProgLista');
   const resumen = document.getElementById('turnosProgResumen');
   if (!lista) return;
 
+  const turnos = turnosProgCache;
+
+  if (!turnos.length) {
+    lista.innerHTML = '<p class="turnos-vacio">No hay turnos programados en esta semana. Elige un turno en la paleta y pulsa una celda para empezar.</p>';
+    if (resumen) resumen.textContent = '0 turno(s)';
+    return;
+  }
+
+  const porEstado = turnos.reduce((acc, t) => {
+    const clave = String(t.estado || 'PROGRAMADO').toUpperCase();
+    acc[clave] = (acc[clave] || 0) + 1;
+    return acc;
+  }, {});
+
+  const claseEstado = { PROGRAMADO: 'prog', EN_CURSO: 'curso', CERRADO: 'cerrado' };
+
+  lista.innerHTML = `
+    <table class="turnos-prog-table">
+      <thead>
+        <tr><th>Fecha</th><th>Empleado</th><th>Turno</th><th>Horario</th><th>Estado</th></tr>
+      </thead>
+      <tbody>
+        ${turnos.map((t) => `
+          <tr>
+            <td><strong>${formatoFechaCorta(String(t.fecha).slice(0, 10))}</strong> <small>${diaSemana(String(t.fecha).slice(0, 10))}</small></td>
+            <td>${t.cajero || t.cajero_usuario || 'Sin asignar'}</td>
+            <td><span class="turno-pill turno-${String(t.nombre || '').toLowerCase()}">${t.nombre || '-'}</span></td>
+            <td class="mono">${t.hora_inicio || '--:--'} - ${t.hora_fin || '--:--'}</td>
+            <td><span class="turno-estado ${claseEstado[String(t.estado || '').toUpperCase()] || 'prog'}">${t.estado || 'PROGRAMADO'}</span></td>
+          </tr>
+        `).join('')}
+      </tbody>
+    </table>`;
+
+  if (resumen) {
+    const partes = Object.entries(porEstado).map(([k, v]) => `${v} ${k.toLowerCase()}`);
+    resumen.textContent = `${turnos.length} turno(s) · ${partes.join(' · ')}`;
+  }
+}
+
+/* Trae los turnos del backend y los deja en la cache (datos canonicos). */
+async function pintarTurnosProgramados(desde, hasta) {
+  const lista = document.getElementById('turnosProgLista');
+  if (!lista) return;
   try {
     const respuesta = await KajaApi.turnos({ desde, hasta });
-    const turnos = (respuesta && respuesta.data) || [];
-
-    if (!turnos.length) {
-      lista.innerHTML = '<p class="turnos-vacio">No hay turnos programados en esta semana. Elige un turno en la paleta y pulsa una celda para empezar.</p>';
-      if (resumen) resumen.textContent = '0 turno(s)';
-      return;
-    }
-
-    const porEstado = turnos.reduce((acc, t) => {
-      const clave = String(t.estado || 'PROGRAMADO').toUpperCase();
-      acc[clave] = (acc[clave] || 0) + 1;
-      return acc;
-    }, {});
-
-    const claseEstado = { PROGRAMADO: 'prog', EN_CURSO: 'curso', CERRADO: 'cerrado' };
-
-    lista.innerHTML = `
-      <table class="turnos-prog-table">
-        <thead>
-          <tr><th>Fecha</th><th>Empleado</th><th>Turno</th><th>Horario</th><th>Estado</th></tr>
-        </thead>
-        <tbody>
-          ${turnos.map((t) => `
-            <tr>
-              <td><strong>${formatoFechaCorta(String(t.fecha).slice(0, 10))}</strong> <small>${diaSemana(String(t.fecha).slice(0, 10))}</small></td>
-              <td>${t.cajero || t.cajero_usuario || 'Sin asignar'}</td>
-              <td><span class="turno-pill turno-${String(t.nombre || '').toLowerCase()}">${t.nombre || '-'}</span></td>
-              <td class="mono">${t.hora_inicio || '--:--'} - ${t.hora_fin || '--:--'}</td>
-              <td><span class="turno-estado ${claseEstado[String(t.estado || '').toUpperCase()] || 'prog'}">${t.estado || 'PROGRAMADO'}</span></td>
-            </tr>
-          `).join('')}
-        </tbody>
-      </table>`;
-
-    if (resumen) {
-      const partes = Object.entries(porEstado).map(([k, v]) => `${v} ${k.toLowerCase()}`);
-      resumen.textContent = `${turnos.length} turno(s) · ${partes.join(' · ')}`;
-    }
+    turnosProgCache = (respuesta && respuesta.data) || [];
+    renderTurnosProgramados();
   } catch (error) {
     lista.innerHTML = `<p class="turnos-vacio">${error.message || 'No se pudieron cargar los turnos programados'}</p>`;
+    const resumen = document.getElementById('turnosProgResumen');
     if (resumen) resumen.textContent = 'Sin datos';
   }
+}
+
+/* ACTUALIZACION OPTIMISTA: refleja el cambio de una celda en la lista de
+   abajo de inmediato, sin esperar al backend. Si turno viene vacio, quita
+   la fila. nombreEmpleado se lee del DOM de la rejilla. */
+function reflejarTurnoEnProgramados(usuario_id, fecha, turno, nombreEmpleado) {
+  const clave = `${usuario_id}|${String(fecha).slice(0, 10)}`;
+  turnosProgCache = turnosProgCache.filter(
+    (t) => `${t.usuario_id}|${String(t.fecha).slice(0, 10)}` !== clave
+  );
+
+  if (turno) {
+    const horario = HORARIOS_TURNO[turno] || HORARIOS_TURNO.LIBRE;
+    turnosProgCache.push({
+      usuario_id,
+      fecha,
+      nombre: turno,
+      cajero: nombreEmpleado || 'Sin asignar',
+      cajero_usuario: nombreEmpleado || '',
+      hora_inicio: horario[0],
+      hora_fin: horario[1],
+      estado: 'PROGRAMADO'
+    });
+  }
+
+  turnosProgCache.sort((a, b) => {
+    const fa = String(a.fecha).slice(0, 10);
+    const fb = String(b.fecha).slice(0, 10);
+    if (fa < fb) return -1;
+    if (fa > fb) return 1;
+    return String(a.hora_inicio || '').localeCompare(String(b.hora_inicio || ''));
+  });
+
+  renderTurnosProgramados();
 }
 
 
@@ -1876,7 +1941,7 @@ function activarArrastreTurnos(fechas, desde, hasta) {
       const turno = turnoArrastrado || event.dataTransfer?.getData('text/plain') || '';
       if (!turno || turno === celda.dataset.turnoActual) return;
       aplicarTurnoEnCelda(celda, turno);
-      await guardarCeldaTurno(desde, hasta, Number(celda.dataset.usuario), celda.dataset.fecha, turno);
+      await guardarCeldaTurno(desde, hasta, Number(celda.dataset.usuario), celda.dataset.fecha, turno, leerNombreEmpleado(celda));
     });
 
     /* Clic en la celda:
@@ -1890,12 +1955,12 @@ function activarArrastreTurnos(fechas, desde, hasta) {
           return;
         }
         aplicarTurnoEnCelda(celda, '');
-        await guardarCeldaTurno(desde, hasta, Number(celda.dataset.usuario), celda.dataset.fecha, '');
+        await guardarCeldaTurno(desde, hasta, Number(celda.dataset.usuario), celda.dataset.fecha, '', leerNombreEmpleado(celda));
         return;
       }
       if (turnoSeleccionado === actual) return;
       aplicarTurnoEnCelda(celda, turnoSeleccionado);
-      await guardarCeldaTurno(desde, hasta, Number(celda.dataset.usuario), celda.dataset.fecha, turnoSeleccionado);
+      await guardarCeldaTurno(desde, hasta, Number(celda.dataset.usuario), celda.dataset.fecha, turnoSeleccionado, leerNombreEmpleado(celda));
     });
   });
 
@@ -1912,8 +1977,13 @@ function aplicarTurnoEnCelda(celda, turno) {
   setTimeout(() => celda.classList.remove('kaja-flash'), 700);
 }
 
-/* ENVIA LA CELDA MODIFICADA AL BACKEND */
-async function guardarCeldaTurno(desde, hasta, usuario_id, fecha, turno) {
+/* ENVIA LA CELDA MODIFICADA AL BACKEND.
+   Primero refleja el cambio en la lista de abajo AL INSTANTE (optimista),
+   luego guarda en el servidor. Si el guardado falla, revierte. */
+async function guardarCeldaTurno(desde, hasta, usuario_id, fecha, turno, nombreEmpleado = '') {
+  /* 1) Reflejo INMEDIATO en "Turnos programados" (sin esperar al backend) */
+  try { reflejarTurnoEnProgramados(usuario_id, fecha, turno, nombreEmpleado); } catch (_) { /* noop */ }
+
   try {
     const respuesta = await KajaApi.asignarTurnos({ desde, hasta, celdas: [{ usuario_id, fecha, turno }] });
     const resumen = document.getElementById('turnosResumen');
@@ -1921,11 +1991,14 @@ async function guardarCeldaTurno(desde, hasta, usuario_id, fecha, turno) {
       resumen.textContent = `${respuesta.creados} nuevo(s) · ${respuesta.actualizados} actualizado(s) · ${respuesta.eliminados} eliminado(s)`;
     }
     toastKaja(turno ? `TURNO ${turno} ASIGNADO` : 'TURNO QUITADO', 'ok');
-    /* Refresca la lista "Turnos programados" al instante, sin recargar la pagina */
+    /* La lista ya quedo actualizada de forma optimista; no hace falta recargar.
+       Solo resincronizamos con los datos canonicos del servidor. */
     try { await pintarTurnosProgramados(desde, hasta); } catch (_) { /* silencioso: la rejilla ya quedo al dia */ }
   } catch (error) {
     toastKaja(error.message || 'No se pudo guardar el turno', 'err');
+    /* Revertir: recargar rejilla y lista desde el servidor */
     await pintarRejillaTurnos(fechasDe(desde, hasta), desde, hasta);
+    try { await pintarTurnosProgramados(desde, hasta); } catch (_) { /* noop */ }
   }
 }
 
