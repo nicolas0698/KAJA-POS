@@ -3238,6 +3238,7 @@ function loadSection(section) {
 
         const pageSize = 8;
         let currentPage = 1;
+        let pageCount = 1;
         let activeCategoryFilter = 'Todos';
 
         const renderPage = () => {
@@ -3249,7 +3250,7 @@ function loadSection(section) {
           }
 
           const totalFiltered = items.length;
-          const pageCount = Math.max(1, Math.ceil(totalFiltered / pageSize));
+          pageCount = Math.max(1, Math.ceil(totalFiltered / pageSize));
           if (currentPage > pageCount) currentPage = pageCount;
 
           const start = (currentPage - 1) * pageSize;
