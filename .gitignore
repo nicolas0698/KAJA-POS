@@ -3,6 +3,11 @@
 # ==========================================================
 node_modules/
 
+# El gestor oficial del repo es npm (package-lock.json).
+# Evitamos subir lockfiles de otros gestores para no confundir el build.
+pnpm-lock.yaml
+yarn.lock
+
 # ==========================================================
 # Variables de entorno (nunca se suben: contienen secretos)
 # ==========================================================

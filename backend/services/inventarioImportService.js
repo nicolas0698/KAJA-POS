@@ -140,24 +140,91 @@ const categoriaPorNombre = async (empresaId, nombre) => {
     return creada.insertId;
 };
 
-/* Genera una plantilla .xlsx vacia con los encabezados sugeridos */
+/* Genera una plantilla .xlsx con los encabezados sugeridos, una fila de
+   ejemplo guiada y una hoja de "Instrucciones" para que el usuario sepa
+   exactamente que colocar en cada columna antes de importar. */
 const plantilla = async () => {
     const libro = new ExcelJS.Workbook();
     libro.creator = 'KAJA';
-    const hoja = libro.addWorksheet('Inventario');
+    libro.created = new Date();
+
+    /* ---------- HOJA 1: Inventario ---------- */
+    const hoja = libro.addWorksheet('Inventario', {
+        views: [{ state: 'frozen', ySplit: 1 }]   /* deja el encabezado visible al desplazar */
+    });
+
     hoja.columns = [
         { header: 'codigo', key: 'codigo', width: 16 },
         { header: 'nombre', key: 'nombre', width: 34 },
-        { header: 'categoria', key: 'categoria', width: 18 },
+        { header: 'categoria', key: 'categoria', width: 20 },
         { header: 'precio_compra', key: 'precio_compra', width: 16 },
         { header: 'precio', key: 'precio', width: 16 },
         { header: 'stock', key: 'stock', width: 12 },
         { header: 'descripcion', key: 'descripcion', width: 40 },
         { header: 'activo', key: 'activo', width: 10 }
     ];
-    hoja.addRow(['', '', '', '', '', '', '', '']);
+
+    /* Encabezado oscuro y en negrilla */
     hoja.getRow(1).font = { bold: true, color: { argb: 'FFFFFFFF' } };
     hoja.getRow(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0F172A' } };
+    hoja.getRow(1).alignment = { vertical: 'middle', horizontal: 'center' };
+    hoja.getRow(1).height = 22;
+
+    /* Fila de ejemplo (en cursiva gris) para que sirva de guia.
+       El importador la tomara como un producto real si el usuario la deja,
+       por eso se marca claramente como "EJEMPLO". */
+    hoja.addRow({
+        codigo: 'PRD-00001',
+        nombre: 'EJEMPLO - borre esta fila',
+        categoria: 'General',
+        precio_compra: 2500,
+        precio: 4000,
+        stock: 10,
+        descripcion: 'Fila de ejemplo, eliminar antes de importar',
+        activo: 1
+    });
+    const filaEjemplo = hoja.getRow(2);
+    filaEjemplo.font = { italic: true, color: { argb: 'FF94A3B8' } };
+    filaEjemplo.commit();
+
+    /* Formato de numero con separador de miles para precios */
+    ['D', 'E'].forEach((col) => {
+        hoja.getColumn(col).numFmt = '#,##0.00';
+    });
+
+    /* Autofiltro sobre el encabezado para facilitar el trabajo del usuario */
+    hoja.autoFilter = { from: 'A1', to: 'H1' };
+
+    /* Nota aclaratoria debajo de los datos */
+    hoja.mergeCells('A4:H4');
+    const nota = hoja.getCell('A4');
+    nota.value = 'Nota: solo "nombre" es obligatorio. Si deja "codigo" vacio se genera uno automatico. La "categoria" se crea si no existe.';
+    nota.font = { italic: true, size: 9, color: { argb: 'FF64748B' } };
+    nota.alignment = { vertical: 'middle', horizontal: 'left' };
+
+    /* ---------- HOJA 2: Instrucciones ---------- */
+    const guia = libro.addWorksheet('Instrucciones');
+    guia.columns = [
+        { header: 'Columna', key: 'columna', width: 18 },
+        { header: 'Obligatorio', key: 'obligatorio', width: 14 },
+        { header: 'Descripcion', key: 'descripcion', width: 78 }
+    ];
+    guia.getRow(1).font = { bold: true, color: { argb: 'FFFFFFFF' } };
+    guia.getRow(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0F172A' } };
+
+    const filasGuia = [
+        { columna: 'codigo', obligatorio: 'No', descripcion: 'Codigo unico del producto. Si coincide con uno existente se ACTUALIZA. Si lo deja vacio se genera automatico (PRD-00001...).' },
+        { columna: 'nombre', obligatorio: 'Si', descripcion: 'Nombre del producto. Es el unico campo obligatorio.' },
+        { columna: 'categoria', obligatorio: 'No', descripcion: 'Nombre de la categoria. Si no existe se crea automaticamente.' },
+        { columna: 'precio_compra', obligatorio: 'No', descripcion: 'Precio de costo. Acepta formato colombiano (1.200,50) o normal (1200.50).' },
+        { columna: 'precio', obligatorio: 'No', descripcion: 'Precio de venta. Mismo formato numerico tolerante.' },
+        { columna: 'stock', obligatorio: 'No', descripcion: 'Cantidad en inventario. Debe ser un numero entero.' },
+        { columna: 'descripcion', obligatorio: 'No', descripcion: 'Texto libre con el detalle del producto.' },
+        { columna: 'activo', obligatorio: 'No', descripcion: 'TRUE/FALSE, SI/NO, 1/0. Si lo deja vacio se asume activo.' }
+    ];
+    filasGuia.forEach((fila) => guia.addRow(fila));
+    guia.eachRow((row, n) => { if (n > 1) row.getCell('descripcion').alignment = { wrapText: true, vertical: 'top' }; });
+
     return libro.xlsx.writeBuffer();
 };
 
