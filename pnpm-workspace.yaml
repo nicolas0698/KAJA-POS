@@ -1,0 +1,5 @@
+# Espacio de trabajo pnpm de KAJA.
+# Railway/Railpack detecta el proyecto Node en la raiz y construye el backend,
+# que ademas sirve el frontend estatico de ../frontend.
+packages:
+  - 'backend'

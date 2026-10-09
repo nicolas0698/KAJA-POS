@@ -3,9 +3,9 @@
 # ==========================================================
 node_modules/
 
-# El gestor oficial del repo es npm (package-lock.json).
-# Evitamos subir lockfiles de otros gestores para no confundir el build.
-pnpm-lock.yaml
+# El gestor oficial del repo es pnpm (pnpm-lock.yaml en la raiz).
+# Evitamos subir lockfiles de otros gestores para no confundir el build de Railway.
+package-lock.json
 yarn.lock
 
 # ==========================================================
