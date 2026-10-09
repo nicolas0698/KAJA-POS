@@ -3,6 +3,9 @@
   "version": "1.0.0",
   "description": "Backend del sistema KAJA: API REST con Express, MySQL y JWT. El frontend estatico se sirve desde ../frontend",
   "main": "server.js",
+  "engines": {
+    "node": ">=18"
+  },
   "scripts": {
     "start": "node server.js",
     "dev": "nodemon server.js",

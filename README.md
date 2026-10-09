@@ -25,11 +25,6 @@ PROYECTO KAJA/
 │   │   ├── css/style.css
 │   │   └── js/api.js, js/main.js
 │   └── shared/chatbot/           Asistente virtual (usado por landing y panel)
-├── deploy/
-│   └── nginx-kaja.conf.example    Nginx + HTTPS + systemd para servidor propio
-├── Dockerfile                     Imagen de producción (Railway y servidor propio)
-├── .dockerignore
-├── railway.json                   Configuración de despliegue en Railway
 └── README.md
 ```
 
@@ -69,13 +64,13 @@ Las rutas viejas `/KAJA-FRONTED` y `/LOGIN-KAJA` redirigen a las nuevas.
 ```bash
 # 1. Base de datos
 # El esquema se crea solo al arrancar el servidor (database/schema-guard.js).
-# Si prefieres crearla a mano: npm run setup-db
+# Si prefieres crearla a mano: pnpm run setup-db
 
 # 2. Backend
 cd "PROYECTO KAJA/backend"
 cp .env.example .env  # DB_HOST, DB_USER, DB_PASSWORD, DB_NAME, DB_PORT, PORT, JWT_SECRET
-npm install
-npm start
+pnpm install
+pnpm start
 # página pública: http://localhost:3000/landing/
 # panel:          http://localhost:3000/panel/
 ```
@@ -208,68 +203,11 @@ Las cuentas de cajero e inventario las crea el desarrollador.
 - [x] Iconos del dashboard: reemplazados por **Font Awesome** (`fa-sack-dollar`, `fa-file-invoice`, `fa-receipt`, `fa-boxes-stacked`) en `frontend/panel/index.html` + KPIs.
 - [x] Factura **legislación colombiana (DIAN)**: encabezado con NIT, régimen, dirección/teléfono, resolución de facturación, adquiriente consumidor final, IVA 19% discriminado, **CUFE**, leyenda Art. 774 C.Co. y pie legal (`.ticket-legal`).
 
-## Despliegue
 
-El proyecto está preparado para funcionar **en Railway** y **en un servidor propio
-con dominio propio**, sin cambiar código: todo se configura por variables de entorno.
 
-El `Dockerfile` es la vía común. Railway lo detecta solo; en un servidor propio
-puedes usar el mismo Dockerfile o instalar el servicio con systemd.
 
-### Opción A — Railway
 
-1. Conecta el repositorio de GitHub en Railway.
-2. Railway detecta el `Dockerfile` automáticamente.
-   - **Root Directory**: déjalo en la raíz del repo (vacío).
-3. Crea una base de datos MySQL (plugin de Railway o externa) y define:
 
-```bash
-MYSQL_URL=mysql://usuario:clave@host:3306/kaja
-JWT_SECRET=<genera uno aleatorio>
-ALLOWED_ORIGINS=https://tu-proyecto.up.railway.app
-DEV_USER=developer
-DEV_PASSWORD=<contraseña fuerte>
-```
-
-4. `railway.json` ya define el **healthcheck** en `/api/health` y el reinicio automático.
-5. El esquema de la base de datos se crea solo al arrancar (`database/schema-guard.js`).
-
-Para generar un `JWT_SECRET` seguro:
-```bash
-node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
-```
-
-### Opción B — Servidor propio con dominio
-
-Guía completa paso a paso (Nginx + HTTPS + systemd) en
-**`deploy/nginx-kaja.conf.example`**. Resumen:
-
-```bash
-# 1. Construir la imagen
-docker build -t kaja .
-
-# 2. Ejecutarla
-docker run -d --name kaja --restart unless-stopped \
-  -p 3000:3000 \
-  --env-file backend/.env \
-  kaja
-
-# 3. Nginx como proxy inverso con HTTPS (ver deploy/nginx-kaja.conf.example)
-sudo certbot --nginx -d tudominio.com -d www.tudominio.com
-```
-
-En `backend/.env` para tu dominio:
-```bash
-HOST=0.0.0.0
-ALLOWED_ORIGINS=https://tudominio.com,https://www.tudominio.com
-```
-
-### Al comprar el dominio
-
-1. Apunta el dominio a la IP del servidor (o al dominio de Railway).
-2. Agrega `https://tudominio.com` a `ALLOWED_ORIGINS` y reinicia el servicio.
-3. En Railway puedes dominio propio en *Settings → Networking → Custom Domain*;
-   Railway gestiona el certificado HTTPS automáticamente.
 
 ### Checklist antes de publicar
 
@@ -281,20 +219,6 @@ ALLOWED_ORIGINS=https://tudominio.com,https://www.tudominio.com
 - [ ] `MySQL` con usuario sin privilegios de root
 - [ ] Backup periódico de la base de datos
 
-### Si Railway no muestra los cambios
-
-Casi siempre es una de estas dos cosas:
-
-1. **Root Directory mal configurado.** En Railway → *Settings → Build*,
-   el **Root Directory debe estar vacío** (raíz del repo). Si todavía dice
-   `kaja-server`, el build falla porque esa carpeta ya no existe y Railway
-   sigue sirviendo el despliegue anterior.
-2. **Caché del navegador.** El backend ya envía `Cache-Control: no-store`,
-   pero el navegador puede tener el `index.html` viejo en su disco.
-   Haz una recarga forzada: **Ctrl+Shift+R** (o **Ctrl+F5**).
-
-Cada archivo del frontend lleva un `?v=` en el `index.html`. Al publicar
-cambios, sube ese número para forzar al navegador a recargar el archivo.
 
 ## Estado
 Demo local funcional. Para producción: JWT secreto fuerte, HTTPS, paginación total, permisos por rol en backend y backup de la base de datos.

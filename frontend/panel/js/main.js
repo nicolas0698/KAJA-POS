@@ -3580,8 +3580,8 @@ function renderLogin() {
   const isGuestMode = state.loginMode === 'guest';
 
   app.innerHTML = `
-    <div class="login-screen">
-      <div class="login-shell">
+    <div class="login-screen bg-dark">
+      <div class="login-shell container">
         <div class="login-brand-bar">
           <div class="brand-mark">
             <img src="../landing/assets/logo-kaja.png" alt="Logo KAJA" class="kaja-logo-mini" />
@@ -3593,8 +3593,8 @@ function renderLogin() {
           <span class="brand-badge"><i class="fa-solid fa-shield-halved"></i> Acceso seguro</span>
         </div>
 
-        <div class="login-header">
-          <span class="eyebrow">Acceso</span>
+        <div class="login-header text-center text-light mb-4">
+          <span class="eyebrow text-uppercase text-info fw-semibold">Acceso</span>
           <h1>${isSelectMode ? 'Elige cómo entrar' : isCompanyMode ? 'Valida tu empresa' : isGuestMode ? 'Modo invitado' : 'Acceso al sistema'}</h1>
           <p class="login-subtitle">${
             isSelectMode ? 'Selecciona la forma de acceso que necesitas para usar el sistema.'
@@ -3602,14 +3602,14 @@ function renderLogin() {
             : isGuestMode ? 'Consulta información en modo lectura, sin escribir datos.'
             : 'Escribe tus credenciales para continuar.'
           }</p>
-          <button type="button" class="btn-login-back" id="goToMainPageBtn">
+          <button type="button" class="btn btn-login-back btn-outline-light btn-sm mt-2" id="goToMainPageBtn">
             <i class="fa-solid fa-arrow-left"></i> Volver a la página principal
           </button>
         </div>
 
         ${isSelectMode ? `
-          <div class="login-grid split-login">
-            <div class="login-card company-card selection-card" data-login-type="company">
+          <div class="login-grid split-login row g-3">
+            <div class="login-card company-card selection-card card h-100 bg-secondary bg-opacity-10 border border-secondary border-opacity-25" data-login-type="company">
               <div class="login-card-identity company-identity">
                 <div class="card-mark company-mark"><i class="fa-solid fa-building"></i></div>
                 <div>
@@ -3617,25 +3617,25 @@ function renderLogin() {
                   <strong>Validar empresa</strong>
                 </div>
               </div>
-              <h2>Ingresa con tu NIT</h2>
-              <p class="helper-text">Valida el NIT de la empresa registrada por el desarrollador.</p>
-              <button type="button" class="btn-kaja">Continuar</button>
+              <h2 class="h5 mt-3">Ingresa con tu NIT</h2>
+              <p class="helper-text text-secondary">Valida el NIT de la empresa registrada por el desarrollador.</p>
+              <button type="button" class="btn btn-kaja w-100 fw-semibold">Continuar</button>
             </div>
 
-            <div class="login-card admin-card selection-card" data-login-type="staff">
-              <div class="login-card-identity admin-identity">
+            <div class="login-card admin-card selection-card card h-100 bg-secondary bg-opacity-10 border border-secondary border-opacity-25" data-login-type="staff">
+              <div class="login-card-identity admin-identity d-flex align-items-center gap-2">
                 <div class="card-mark admin-mark"><i class="fa-solid fa-user-gear"></i></div>
                 <div>
                   <span>Directo</span>
                   <strong>Usuario y rol</strong>
                 </div>
               </div>
-              <h2>Entrar al sistema</h2>
-              <p class="helper-text">Si ya conoces tu usuario y contraseña, entra directo.</p>
-              <button type="button" class="btn-kaja">Continuar</button>
+              <h2 class="h5 mt-3">Entrar al sistema</h2>
+              <p class="helper-text text-secondary">Si ya conoces tu usuario y contraseña, entra directo.</p>
+              <button type="button" class="btn btn-kaja w-100 fw-semibold">Continuar</button>
             </div>
 
-            <div class="login-card guest-card selection-card" data-login-type="guest">
+            <div class="login-card guest-card selection-card card h-100 bg-secondary bg-opacity-10 border border-secondary border-opacity-25" data-login-type="guest">
               <div class="login-card-identity admin-identity">
                 <div class="card-mark guest-mark"><i class="fa-solid fa-eye"></i></div>
                 <div>
@@ -3643,21 +3643,21 @@ function renderLogin() {
                   <strong>Sin credenciales</strong>
                 </div>
               </div>
-              <h2>Entrar como invitado</h2>
-              <p class="helper-text">Consulta el inventario y los reportes en modo lectura.</p>
-              <button type="button" class="btn-kaja">Continuar</button>
+              <h2 class="h5 mt-3">Entrar como invitado</h2>
+              <p class="helper-text text-secondary">Consulta el inventario y los reportes en modo lectura.</p>
+              <button type="button" class="btn btn-kaja w-100 fw-semibold">Continuar</button>
             </div>
           </div>
-          <p class="login-note">
+          <p class="login-note text-center text-secondary mt-3">
             <i class="fa-solid fa-circle-info"></i>
             Las empresas las crea el desarrollador del sistema. Si no tienes cuenta, solicítala al administrador.
           </p>
         ` : ''}
 
         ${isCompanyMode ? `
-          <div class="login-panel company-panel kaja-step">
-            <div class="login-card company-card active-card" data-login-type="company">
-              <div class="login-card-identity company-identity">
+          <div class="login-panel company-panel kaja-step d-flex justify-content-center">
+            <div class="login-card company-card active-card card bg-dark text-light border border-secondary border-opacity-25 shadow-lg" data-login-type="company">
+              <div class="login-card-identity company-identity d-flex align-items-center gap-2">
                 <div class="card-mark company-mark"><i class="fa-solid fa-building"></i></div>
                 <div>
                   <span>Paso 1 de 2</span>
@@ -3667,22 +3667,26 @@ function renderLogin() {
               <h2> Datos de la empresa</h2>
               <p class="helper-text">Usa el NIT y la contrasena que te dio el desarrollador.</p>
               <form id="companyForm" class="login-form" novalidate>
-                <label class="form-label" for="companyNit">NIT de la empresa</label>
-                <input id="companyNit" type="text" placeholder="900123456-7" autocomplete="username" />
-                <label class="form-label" for="companyPassword">Contrasena de la empresa</label>
-                <input id="companyPassword" type="password" placeholder="Contrasena" autocomplete="current-password" />
-                <button type="submit" class="btn-kaja">Validar empresa</button>
+                <div class="mb-3">
+                  <label class="form-label" for="companyNit">NIT de la empresa</label>
+                  <input id="companyNit" class="form-control bg-dark text-light border-secondary" type="text" placeholder="900123456-7" autocomplete="username" />
+                </div>
+                <div class="mb-3">
+                  <label class="form-label" for="companyPassword">Contrasena de la empresa</label>
+                  <input id="companyPassword" class="form-control bg-dark text-light border-secondary" type="password" placeholder="Contrasena" autocomplete="current-password" />
+                </div>
+                <button type="submit" class="btn btn-kaja w-100 fw-semibold">Validar empresa</button>
               </form>
               <p id="companyMessage" class="login-message" aria-live="polite"></p>
-              <button type="button" class="btn-secondary" id="backToLoginSelect">Volver</button>
+              <button type="button" class="btn btn-secondary w-100 mt-2" id="backToLoginSelect">Volver</button>
             </div>
           </div>
         ` : ''}
 
         ${isStaffMode ? `
-          <div class="login-panel staff-panel kaja-step">
-            <div class="login-card admin-card active-card kaja-card-wide" data-login-type="staff">
-              <div class="login-card-identity admin-identity">
+          <div class="login-panel staff-panel kaja-step d-flex justify-content-center">
+            <div class="login-card admin-card active-card kaja-card-wide card bg-dark text-light border border-secondary border-opacity-25 shadow-lg" data-login-type="staff">
+              <div class="login-card-identity admin-identity d-flex align-items-center gap-2">
                 <div class="card-mark admin-mark"><i class="fa-solid fa-user-gear"></i></div>
                 <div>
                   <span>${state.companyValidated ? 'Paso 2 de 2' : 'Acceso directo'}</span>
@@ -3716,25 +3720,31 @@ function renderLogin() {
 
               <h2>${(state.usuariosEmpresa || []).length ? 'Confirma tu acceso' : 'Login del sistema'}</h2>
               <form id="staffForm" class="login-form" novalidate>
-                <label class="form-label" for="staffUser">Usuario</label>
-                <input id="staffUser" type="text" placeholder="Usuario" autocomplete="username" list="kajaUsuariosList" />
-                <datalist id="kajaUsuariosList">
-                  ${(state.usuariosEmpresa || []).map((u) => `<option value="${u.usuario}">${u.rol}</option>`).join('')}
-                </datalist>
-                <label class="form-label" for="staffRole">Rol</label>
-                <select id="staffRole" class="role-select">
-                  <option value="ADMINISTRADOR">Administrador</option>
-                  <option value="CAJERO">Cajero</option>
-                  <option value="INVENTARIO">Inventario</option>
-                  <option value="EDITOR">Editor (edita todo)</option>
-                  <option value="DESARROLLADOR" selected>Desarrollador (acceso total)</option>
-                </select>
-                <label class="form-label" for="staffPassword">Contrasena</label>
-                <input id="staffPassword" type="password" placeholder="Contrasena" autocomplete="current-password" />
-                <button type="submit" class="btn-kaja">Entrar al sistema</button>
+                <div class="mb-3">
+                  <label class="form-label" for="staffUser">Usuario</label>
+                  <input id="staffUser" class="form-control bg-dark text-light border-secondary" type="text" placeholder="Usuario" autocomplete="username" list="kajaUsuariosList" />
+                  <datalist id="kajaUsuariosList">
+                    ${(state.usuariosEmpresa || []).map((u) => `<option value="${u.usuario}">${u.rol}</option>`).join('')}
+                  </datalist>
+                </div>
+                <div class="mb-3">
+                  <label class="form-label" for="staffRole">Rol</label>
+                  <select id="staffRole" class="role-select form-select bg-dark text-light border-secondary">
+                    <option value="ADMINISTRADOR">Administrador</option>
+                    <option value="CAJERO">Cajero</option>
+                    <option value="INVENTARIO">Inventario</option>
+                    <option value="EDITOR">Editor (edita todo)</option>
+                    <option value="DESARROLLADOR" selected>Desarrollador (acceso total)</option>
+                  </select>
+                </div>
+                <div class="mb-3">
+                  <label class="form-label" for="staffPassword">Contrasena</label>
+                  <input id="staffPassword" class="form-control bg-dark text-light border-secondary" type="password" placeholder="Contrasena" autocomplete="current-password" />
+                </div>
+                <button type="submit" class="btn btn-kaja w-100 fw-semibold">Entrar al sistema</button>
               </form>
               <p id="staffMessage" class="login-message" aria-live="polite"></p>
-              <button type="button" class="btn-secondary" id="backToLoginSelect">Volver</button>
+              <button type="button" class="btn btn-secondary w-100 mt-2" id="backToLoginSelect">Volver</button>
             </div>
           </div>
         ` : ''}
