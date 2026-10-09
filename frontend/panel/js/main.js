@@ -3304,95 +3304,104 @@ function loadSection(section) {
       </div>
     `;
 
+    /* --- Paginacion del inventario (cliente) ---
+       Los listeners se adjuntan DE INMEDIATO (no dependen del fetch): si la API
+       falla o tarda, los botones Anterior/Siguiente siguen vivos. */
+    const pageSize = 8;
+    let currentPage = 1;
+    let pageCount = 1;
+    let activeCategoryFilter = 'Todos';
+    let productos = [];
+
+    const renderPage = () => {
+      let items = Array.isArray(productos) ? productos : [];
+      if (activeCategoryFilter === 'Bajo stock') {
+        items = items.filter((p) => Number(p.stock || 0) <= 5);
+      } else if (activeCategoryFilter && activeCategoryFilter !== 'Todos') {
+        items = items.filter((p) => String(p.categoria || '').trim().toLowerCase() === String(activeCategoryFilter).trim().toLowerCase());
+      }
+
+      const totalFiltered = items.length;
+      pageCount = Math.max(1, Math.ceil(totalFiltered / pageSize));
+      if (currentPage > pageCount) currentPage = pageCount;
+
+      const start = (currentPage - 1) * pageSize;
+      const slice = items.slice(start, start + pageSize);
+      const rows = slice.map((producto) => `
+        <tr>
+          <td>${producto.id ?? '-'}</td>
+          <td>${producto.codigo || 'Sin codigo'}</td>
+          <td>
+            <div class="inventory-item-name">
+              <strong>${producto.nombre ?? 'Sin nombre'}</strong>
+              <small>${producto.descripcion || 'Sin descripcion'}</small>
+            </div>
+          </td>
+          <td>
+            <div class="d-flex align-items-center gap-2">
+              <span>${renderCategoryBadge(producto.categoria_icono || inferCategoryIcon(producto.categoria), producto.categoria)}</span>
+              <span>${producto.categoria || 'General'}</span>
+            </div>
+          </td>
+          <td>${producto.stock ?? 0}</td>
+          <td>$${Number(producto.precio || 0).toLocaleString('es-CO')}</td>
+          <td><span class="status-badge ${Number(producto.activo ?? 1) === 1 ? 'active' : 'inactive'}">${Number(producto.activo ?? 1) === 1 ? 'Activo' : 'Inactivo'}</span></td>
+          <td>
+            <div class="d-flex gap-2">
+              <button type="button" class="btn btn-editar-producto" data-producto='${JSON.stringify(producto).replace(/'/g, '&#39;')}'>Editar</button>
+              <button type="button" class="btn btn-eliminar-producto" data-id="${producto.id}" data-nombre="${encodeURIComponent(producto.nombre || '')}">Eliminar</button>
+            </div>
+          </td>
+        </tr>
+      `).join('');
+
+      const cuerpo = document.getElementById('inventoryDynamicBody');
+      if (cuerpo) cuerpo.innerHTML = rows || '<tr><td colspan="8" class="text-center text-muted">No hay productos registrados en esta categoria.</td></tr>';
+      const badge = document.getElementById('inventoryCountBadge');
+      if (badge) badge.textContent = `${totalFiltered} de ${productos.length} productos · ${pageCount} paginas`;
+      const info = document.getElementById('inventoryPageInfo');
+      if (info) info.textContent = `Pagina ${currentPage} de ${pageCount}`;
+      const prev = document.getElementById('inventoryPrevPage');
+      const next = document.getElementById('inventoryNextPage');
+      if (prev) prev.disabled = currentPage <= 1;
+      if (next) next.disabled = currentPage >= pageCount;
+      bindInventoryActions();
+    };
+
+    document.querySelectorAll('.category-filter-bar .category-filter').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.category-filter-bar .category-filter').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        activeCategoryFilter = btn.dataset.category || btn.textContent.trim();
+        currentPage = 1;
+        renderPage();
+      });
+    });
+
+    document.getElementById('inventoryPrevPage')?.addEventListener('click', () => {
+      if (currentPage > 1) { currentPage -= 1; renderPage(); }
+    });
+    document.getElementById('inventoryNextPage')?.addEventListener('click', () => {
+      if (currentPage < pageCount) { currentPage += 1; renderPage(); }
+    });
+
+    renderPage();
+
     (async () => {
       try {
-        const productos = await fetchProductosApi();
-        localStorage.setItem('kajaProductos', JSON.stringify(productos));
-
-        const pageSize = 8;
-        let currentPage = 1;
-        let pageCount = 1;
-        let activeCategoryFilter = 'Todos';
-
-        const renderPage = () => {
-          let items = Array.isArray(productos) ? productos : [];
-          if (activeCategoryFilter === 'Bajo stock') {
-            items = items.filter((p) => Number(p.stock || 0) <= 5);
-          } else if (activeCategoryFilter && activeCategoryFilter !== 'Todos') {
-            items = items.filter((p) => String(p.categoria || '').trim().toLowerCase() === String(activeCategoryFilter).trim().toLowerCase());
-          }
-
-          const totalFiltered = items.length;
-          pageCount = Math.max(1, Math.ceil(totalFiltered / pageSize));
-          if (currentPage > pageCount) currentPage = pageCount;
-
-          const start = (currentPage - 1) * pageSize;
-          const slice = items.slice(start, start + pageSize);
-          const rows = slice.map((producto) => `
-            <tr>
-              <td>${producto.id ?? '-'}</td>
-              <td>${producto.codigo || 'Sin código'}</td>
-              <td>
-                <div class="inventory-item-name">
-                  <strong>${producto.nombre ?? 'Sin nombre'}</strong>
-                  <small>${producto.descripcion || 'Sin descripción'}</small>
-                </div>
-              </td>
-              <td>
-                <div class="d-flex align-items-center gap-2">
-                  <span>${renderCategoryBadge(producto.categoria_icono || inferCategoryIcon(producto.categoria), producto.categoria)}</span>
-                  <span>${producto.categoria || 'General'}</span>
-                </div>
-              </td>
-              <td>${producto.stock ?? 0}</td>
-              <td>$${Number(producto.precio || 0).toLocaleString('es-CO')}</td>
-              <td><span class="status-badge ${Number(producto.activo ?? 1) === 1 ? 'active' : 'inactive'}">${Number(producto.activo ?? 1) === 1 ? 'Activo' : 'Inactivo'}</span></td>
-              <td>
-                <div class="d-flex gap-2">
-                  <button type="button" class="btn btn-editar-producto" data-producto='${JSON.stringify(producto).replace(/'/g, '&#39;')}'>Editar</button>
-                  <button type="button" class="btn btn-eliminar-producto" data-id="${producto.id}" data-nombre="${encodeURIComponent(producto.nombre || '')}">Eliminar</button>
-                </div>
-              </td>
-            </tr>
-          `).join('');
-
-          document.getElementById('inventoryDynamicBody').innerHTML = rows || '<tr><td colspan="8" class="text-center text-muted">No hay productos registrados en esta categoría.</td></tr>';
-          document.getElementById('inventoryCountBadge').textContent = `${totalFiltered} de ${productos.length} productos · ${pageCount} páginas`;
-          document.getElementById('inventoryPageInfo').textContent = `Página ${currentPage} de ${pageCount}`;
-          document.getElementById('inventoryPrevPage').disabled = currentPage <= 1;
-          document.getElementById('inventoryNextPage').disabled = currentPage >= pageCount;
-          bindInventoryActions();
-        };
-
-        document.querySelectorAll('.category-filter-bar .category-filter').forEach((btn) => {
-          btn.addEventListener('click', () => {
-            document.querySelectorAll('.category-filter-bar .category-filter').forEach((b) => b.classList.remove('active'));
-            btn.classList.add('active');
-            activeCategoryFilter = btn.dataset.category || btn.textContent.trim();
-            currentPage = 1;
-            renderPage();
-          });
-        });
-
-        document.getElementById('inventoryPrevPage')?.addEventListener('click', () => {
-          if (currentPage > 1) {
-            currentPage -= 1;
-            renderPage();
-          }
-        });
-        document.getElementById('inventoryNextPage')?.addEventListener('click', () => {
-          if (currentPage < pageCount) {
-            currentPage += 1;
-            renderPage();
-          }
-        });
-
-        renderPage();
+        productos = await fetchProductosApi();
+        localStorage.setItem('kajaProductos', JSON.stringify(Array.isArray(productos) ? productos : []));
       } catch (error) {
-        document.getElementById('inventoryDynamicBody').innerHTML = `<tr><td colspan="8" class="text-center text-danger">${error.message || 'No se pudo cargar el inventario'}</td></tr>`;
-        document.getElementById('inventoryCountBadge').textContent = 'Error';
-        document.getElementById('inventoryPageInfo').textContent = 'Página 1 de 1';
+        const cuerpo = document.getElementById('inventoryDynamicBody');
+        if (cuerpo) cuerpo.innerHTML = `<tr><td colspan="8" class="text-center text-danger">${error.message || 'No se pudo cargar el inventario'}</td></tr>`;
+        const badge = document.getElementById('inventoryCountBadge');
+        if (badge) badge.textContent = 'Error';
+        const info = document.getElementById('inventoryPageInfo');
+        if (info) info.textContent = 'Pagina 1 de 1';
+        return;
       }
+      currentPage = 1;
+      renderPage();
     })();
 
     return;
