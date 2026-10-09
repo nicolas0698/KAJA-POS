@@ -1,0 +1,19 @@
+{
+  "name": "kaja",
+  "version": "1.0.0",
+  "private": true,
+  "description": "KAJA - package.json de la raiz para que Railway/Railpack detecte el proyecto Node, instale el backend (npm workspaces) y lo arranque. El backend ademas sirve el frontend estatico de ../frontend.",
+  "main": "backend/server.js",
+  "engines": {
+    "node": ">=18"
+  },
+  "workspaces": [
+    "backend"
+  ],
+  "scripts": {
+    "start": "node backend/server.js"
+  },
+  "author": "Nicolás Villalba",
+  "license": "ISC"
+}
+
