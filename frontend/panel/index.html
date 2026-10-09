@@ -34,7 +34,7 @@
   <!-- CSS (v = version: cambia al publicar para invalidar la cache del navegador) -->
   <link
     rel="stylesheet"
-    href="css/style.css?v=20261009"
+    href="css/style.css?v=20261009b"
   >
 
   <!-- CHART JS -->
@@ -65,17 +65,22 @@
 
     window.KAJA_CONFIG.apiBase = candidateApis[0] || 'http://localhost:3100/api';
     window.KAJA_CONFIG.apiCandidates = [...new Set(candidateApis)];
+
+    /* SELLO DE BUILD: sirve para confirmar en el navegador que version del
+       frontend se esta viendo (util cuando hay cache de Railway o del CDN). */
+    window.KAJA_BUILD = '20261009b.1';
+    console.log('%c KAJA build ' + window.KAJA_BUILD + ' ', 'background:#facc15;color:#0b1830;font-weight:700;border-radius:4px');
   </script>
 
   <!-- CSS DEL ASISTENTE VIRTUAL -->
-  <link rel="stylesheet" href="/shared/chatbot/kaja-chatbot.css?v=20261009">
+  <link rel="stylesheet" href="/shared/chatbot/kaja-chatbot.css?v=20261009b">
 
   <!-- API y JS -->
-  <script src="js/api.js?v=20261009"></script>
-  <script src="js/main.js?v=20261009"></script>
+  <script src="js/api.js?v=20261009b"></script>
+  <script src="js/main.js?v=20261009b"></script>
 
   <!-- ASISTENTE VIRTUAL (widget flotante) -->
-  <script src="/shared/chatbot/kaja-chatbot.js?v=20261009" data-logo="/landing/assets/logo-kaja.png"></script>
+  <script src="/shared/chatbot/kaja-chatbot.js?v=20261009b" data-logo="/landing/assets/logo-kaja.png"></script>
 
 </body>
 </html>
