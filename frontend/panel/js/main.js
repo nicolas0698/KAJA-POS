@@ -681,7 +681,7 @@ const KAJA_PALETA = {
   acentoHover: 'rgba(250,204,21,.26)',
   neutro: 'rgba(148,163,184,.34)',
   neutroHover: 'rgba(203,213,225,.62)',
-  texto: '#94a3b8',
+  texto: '#cbd5e1',
   tinta: '#0b1220'
 };
 const KAJA_STAT_META = { barras: ['Barras por categoría', 'Comparar valores', 'Barras rectangulares para comparar valores entre categorías.'], linea: ['Línea en el tiempo', 'Tendencia', 'Puntos unidos por líneas: cambio numérico en el tiempo.'], pastel: ['Circular / Pastel', 'Proporción', 'Porciones del total por categoría.'], histograma: ['Histograma precios', 'Intervalos', 'Barras juntas por intervalos de precio.'], dispersion: ['Dispersión', 'Stock vs Precio', 'Puntos en plano cartesiano: relación stock-precio.'], caja: ['Caja / Boxplot precios', 'Mediana y cuartiles', 'Mediana, cuartiles y extremos.'] };
@@ -749,13 +749,13 @@ const base = {
     x: {
       grid: { display: false },
       border: { color: 'rgba(148,163,184,.22)' },
-      ticks: { color: '#94a3b8', font: { size: 10, weight: '500', letterSpacing: '.08em' }, padding: 6, maxRotation: 0, autoSkip: true }
+      ticks: { color: '#cbd5e1', font: { size: 10, weight: '500', letterSpacing: '.08em' }, padding: 6, maxRotation: 0, autoSkip: true }
     },
     y: {
       beginAtZero: true,
       grid: { color: 'rgba(148,163,184,.10)', drawTicks: false },
       border: { display: false, dash: [2, 3] },
-      ticks: { color: '#94a3b8', font: { size: 10, weight: '500' }, padding: 8, maxTicksLimit: 5, callback: (v) => v >= 1000000 ? (v / 1000000).toFixed(1) + 'M' : v >= 1000 ? (v / 1000) + 'k' : v }
+      ticks: { color: '#cbd5e1', font: { size: 10, weight: '500' }, padding: 8, maxTicksLimit: 5, callback: (v) => v >= 1000000 ? (v / 1000000).toFixed(1) + 'M' : v >= 1000 ? (v / 1000) + 'k' : v }
     }
   }
 };
@@ -867,7 +867,7 @@ const base = {
         plugins: {
           legend: {
             position: 'bottom',
-            labels: { color: '#94a3b8', boxWidth: 8, boxHeight: 8, usePointStyle: true, pointStyle: 'rect', padding: 14, font: { size: 10, weight: '500', letterSpacing: '.06em' } }
+            labels: { color: '#cbd5e1', boxWidth: 8, boxHeight: 8, usePointStyle: true, pointStyle: 'rect', padding: 14, font: { size: 10, weight: '500', letterSpacing: '.06em' } }
           },
           tooltip: {
             backgroundColor: 'rgba(2,6,23,.96)',
@@ -924,15 +924,15 @@ const base = {
         scales: {
           x: {
             beginAtZero: true,
-            title: { display: true, text: 'STOCK DISPONIBLE', color: '#94a3b8', font: { size: 10, weight: '500', letterSpacing: '.12em' } },
-            ticks: { color: '#94a3b8', font: { size: 10 } },
+            title: { display: true, text: 'STOCK DISPONIBLE', color: '#cbd5e1', font: { size: 10, weight: '500', letterSpacing: '.12em' } },
+            ticks: { color: '#cbd5e1', font: { size: 10 } },
             grid: { display: false },
             border: { color: 'rgba(148,163,184,.22)' }
           },
           y: {
             beginAtZero: true,
-            title: { display: true, text: 'PRECIO UNITARIO', color: '#94a3b8', font: { size: 10, weight: '500', letterSpacing: '.12em' } },
-            ticks: { color: '#94a3b8', font: { size: 10 }, callback: (v) => '$' + (v / 1000) + 'k' },
+            title: { display: true, text: 'PRECIO UNITARIO', color: '#cbd5e1', font: { size: 10, weight: '500', letterSpacing: '.12em' } },
+            ticks: { color: '#cbd5e1', font: { size: 10 }, callback: (v) => '$' + (v / 1000) + 'k' },
             grid: { color: 'rgba(148,163,184,.10)', drawTicks: false },
             border: { display: false }
           }
@@ -1921,6 +1921,8 @@ async function guardarCeldaTurno(desde, hasta, usuario_id, fecha, turno) {
       resumen.textContent = `${respuesta.creados} nuevo(s) · ${respuesta.actualizados} actualizado(s) · ${respuesta.eliminados} eliminado(s)`;
     }
     toastKaja(turno ? `TURNO ${turno} ASIGNADO` : 'TURNO QUITADO', 'ok');
+    /* Refresca la lista "Turnos programados" al instante, sin recargar la pagina */
+    try { await pintarTurnosProgramados(desde, hasta); } catch (_) { /* silencioso: la rejilla ya quedo al dia */ }
   } catch (error) {
     toastKaja(error.message || 'No se pudo guardar el turno', 'err');
     await pintarRejillaTurnos(fechasDe(desde, hasta), desde, hasta);
@@ -2654,7 +2656,7 @@ function loadSection(section) {
         };
       }
       return {
-        texto: '#f8fafc', suave: '#cbd5e1', tenue: '#94a3b8',
+        texto: '#f8fafc', suave: '#cbd5e1', tenue: '#cbd5e1',
         acento: '#7dd3fc', resaltado: '#facc15',
         borde: 'rgba(148,163,184,0.25)', bordeSuave: 'rgba(148,163,184,0.1)',
         okBg: 'rgba(34,197,94,.2)', okTexto: '#86efac', noBg: 'rgba(239,68,68,.2)', noTexto: '#fca5a5',

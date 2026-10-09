@@ -24,8 +24,8 @@ body{
   background:radial-gradient(circle at top, rgba(56,189,248,0.12), transparent 20%), linear-gradient(135deg, var(--kaja-bg), var(--kaja-bg-strong));
   overflow-x:hidden;
   color:white;
-  font-size:15px;
-  line-height:1.5;
+  font-size:16px;
+  line-height:1.55;
   font-family: "Manrope", "Segoe UI", sans-serif;
 }
 
@@ -49,14 +49,16 @@ p, span, small, label, td, th, li, button, input, select, textarea, .status-badg
 }
 
 /* ── LOGIN ESTILOS DE BOOTSTRAP ── */
-/* Estilos personalizados de login reemplazados por clases de Bootstrap */
-/* (login-screen, login-card, login-shell, login-header, login-brand-bar, etc.) */
+/* El login usa clases de Bootstrap (card, form-control, btn).
+   Solo ajustamos el foco de los campos para conservar el glow KAJA. */
+.login-card input:focus,
+.login-card select:focus{
   border-color:#38bdf8;
   box-shadow:0 0 0 3px rgba(56,189,248,0.12);
 }
 
 .login-card input::placeholder{
-  color:#94a3b8;
+  color:#cbd5e1;
 }
 
 .login-card button{
@@ -376,7 +378,7 @@ p, span, small, label, td, th, li, button, input, select, textarea, .status-badg
 
 .top p,
 .subheader p {
-  color:#94a3b8;
+  color:#cbd5e1;
   margin-top:8px;
 }
 
@@ -669,7 +671,7 @@ p, span, small, label, td, th, li, button, input, select, textarea, .status-badg
 
 .developer-box-item label {
   display:block;
-  color:#94a3b8;
+  color:#cbd5e1;
   font-size:0.72rem;
   text-transform:uppercase;
   letter-spacing:0.06em;
@@ -740,7 +742,7 @@ p, span, small, label, td, th, li, button, input, select, textarea, .status-badg
 }
 
 .card h3{
-  color:#94a3b8;
+  color:#cbd5e1;
   margin-bottom:8px;
   font-size:0.9rem;
   line-height:1.3;
@@ -811,7 +813,7 @@ p, span, small, label, td, th, li, button, input, select, textarea, .status-badg
 
 .ring-panel p {
   margin:0;
-  color:#94a3b8;
+  color:#cbd5e1;
   font-size:0.9rem;
 }
 
@@ -904,7 +906,7 @@ p, span, small, label, td, th, li, button, input, select, textarea, .status-badg
 
 .state-item small,
 .ranking-copy small {
-  color:#94a3b8;
+  color:#cbd5e1;
   font-size:0.72rem;
 }
 
@@ -962,7 +964,7 @@ p, span, small, label, td, th, li, button, input, select, textarea, .status-badg
 
 .mini-stat span {
   display:block;
-  color:#94a3b8;
+  color:#cbd5e1;
   font-size:0.74rem;
   margin-bottom:6px;
 }
@@ -977,7 +979,7 @@ p, span, small, label, td, th, li, button, input, select, textarea, .status-badg
 }
 
 .empty-state-small {
-  color:#94a3b8;
+  color:#cbd5e1;
   font-size:0.84rem;
 }
 
@@ -1126,7 +1128,7 @@ p, span, small, label, td, th, li, button, input, select, textarea, .status-badg
 
 .mini-bar-group span {
   font-size: 0.62rem;
-  color: #94a3b8;
+  color: #cbd5e1;
 }
 
 .mini-bar-shell {
@@ -1225,7 +1227,7 @@ p, span, small, label, td, th, li, button, input, select, textarea, .status-badg
 }
 
 .chart-list-item small {
-  color:#94a3b8;
+  color:#cbd5e1;
   font-size:0.72rem;
 }
 
@@ -1253,7 +1255,7 @@ p, span, small, label, td, th, li, button, input, select, textarea, .status-badg
 }
 
 .stat-pill span {
-  color: #94a3b8;
+  color: #cbd5e1;
   font-size: 0.72rem;
   text-transform: uppercase;
   letter-spacing: 0.06em;
@@ -1287,7 +1289,7 @@ p, span, small, label, td, th, li, button, input, select, textarea, .status-badg
   font-size:0.76rem;
   letter-spacing:0.06em;
   text-transform:uppercase;
-  color:#94a3b8;
+  color:#cbd5e1;
 }
 
 .caja-actions {
@@ -1461,7 +1463,7 @@ p, span, small, label, td, th, li, button, input, select, textarea, .status-badg
 
 .sale-product-item small,
 .sale-item-row small {
-  color:#94a3b8;
+  color:#cbd5e1;
   display:block;
   font-size:0.72rem;
 }
@@ -1557,7 +1559,7 @@ p, span, small, label, td, th, li, button, input, select, textarea, .status-badg
 }
 
 .report-item small {
-  color:#94a3b8;
+  color:#cbd5e1;
 }
 
 .report-item span {
@@ -1591,7 +1593,7 @@ p, span, small, label, td, th, li, button, input, select, textarea, .status-badg
 }
 
 .empty-sale {
-  color:#94a3b8;
+  color:#cbd5e1;
   font-size:0.82rem;
   padding:10px 0;
 }
@@ -1965,7 +1967,7 @@ p, span, small, label, td, th, li, button, input, select, textarea, .status-badg
 
 .login-card-identity span {
   display: block;
-  color: #94a3b8;
+  color: #cbd5e1;
   font-size: 0.7rem;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -2149,7 +2151,7 @@ p, span, small, label, td, th, li, button, input, select, textarea, .status-badg
 
 .empty-row {
   text-align: center;
-  color: #94a3b8;
+  color: #cbd5e1;
   padding: 24px 12px;
 }
 
@@ -2498,7 +2500,7 @@ p, span, small, label, td, th, li, button, input, select, textarea, .status-badg
   font-size: 10px;
   letter-spacing: .14em;
   text-transform: uppercase;
-  color: #94a3b8;
+  color: #cbd5e1;
 }
 .turno-campo input,
 .turno-campo select {
@@ -2522,7 +2524,7 @@ p, span, small, label, td, th, li, button, input, select, textarea, .status-badg
 .turno-row:last-child { border-bottom: none; }
 .turno-info { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
 .turno-info strong { font-size: .85rem; color: #f8fafc; font-weight: 600; }
-.turno-info small { font-size: .72rem; color: #94a3b8; }
+.turno-info small { font-size: .72rem; color: #cbd5e1; }
 .turno-estado {
   font-size: 9px;
   letter-spacing: .12em;
@@ -2533,7 +2535,7 @@ p, span, small, label, td, th, li, button, input, select, textarea, .status-badg
   white-space: nowrap;
 }
 .turno-estado.estado-en_curso { border-color: rgba(250, 204, 21, .6); color: #facc15; }
-.turno-estado.estado-cerrado { border-color: rgba(148, 163, 184, .18); color: #64748b; }
+.turno-estado.estado-cerrado { border-color: rgba(148, 163, 184, .18); color: #b0bacb; }
 .turno-acciones { display: flex; gap: 10px; }
 .turno-acciones .btn-link { font-size: .72rem; text-transform: none; letter-spacing: .04em; }
 @media (max-width: 720px) {
@@ -2551,7 +2553,7 @@ p, span, small, label, td, th, li, button, input, select, textarea, .status-badg
   flex-direction: column;
   gap: 3px;
 }
-.ticket-legal small { color: #94a3b8; font-size: 0.66rem; line-height: 1.35; }
+.ticket-legal small { color: #cbd5e1; font-size: 0.66rem; line-height: 1.35; }
 .ticket-legal small:last-child { color: #facc15; font-weight: 600; }
 
 /* ═══════════════════════════════════════════════════════════════
@@ -3300,7 +3302,7 @@ table tbody tr:hover {
   background: #0b1220;
 }
 .subheader h1 { margin: 0; font-size: 1.35rem; letter-spacing: .02em; }
-.subheader p { margin: 4px 0 0; color: #94a3b8; font-size: .84rem; }
+.subheader p { margin: 4px 0 0; color: #cbd5e1; font-size: .84rem; }
 
 @media (max-width: 720px) {
   .subheader { flex-direction: column; align-items: flex-start; }
@@ -3329,7 +3331,7 @@ table tbody tr:hover {
 .modal-content.kaja-modal .modal-title,
 .modal-content.kaja-modal .modal-body,
 .modal-content.kaja-modal label { color: #f8fafc; }
-.kaja-modal-sub { color: #94a3b8; font-size: .76rem; display: block; }
+.kaja-modal-sub { color: #cbd5e1; font-size: .76rem; display: block; }
 .kaja-form-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
@@ -3358,11 +3360,11 @@ table tbody tr:hover {
   border-radius: 2px;
   margin-bottom: 10px;
 }
-.modal-content.kaja-modal .form-control::placeholder { color: #64748b; }
+.modal-content.kaja-modal .form-control::placeholder { color: #b0bacb; }
 .modal-content.kaja-modal option { background: #0f172a; color: #f8fafc; }
 .kaja-form-card .form-control:focus,
 .kaja-form-card .form-select:focus { border-color: rgba(250, 204, 21, .6); box-shadow: none; }
-.kaja-form-hint { color: #94a3b8; font-size: .76rem; margin: 6px 0 0; }
+.kaja-form-hint { color: #cbd5e1; font-size: .76rem; margin: 6px 0 0; }
 .kaja-form-hint i { color: #facc15; margin-right: 6px; }
 .kaja-credential-lead { color: #cbd5e1; font-size: .86rem; }
 .kaja-credentials { display: grid; gap: 10px; margin-top: 14px; }
@@ -3380,7 +3382,7 @@ table tbody tr:hover {
   font-size: .66rem;
   letter-spacing: .14em;
   text-transform: uppercase;
-  color: #94a3b8;
+  color: #cbd5e1;
 }
 .kaja-credentials strong { color: #facc15; font-family: ui-monospace, monospace; }
 
@@ -3391,7 +3393,7 @@ table tbody tr:hover {
   font-size: .66rem;
   letter-spacing: .14em;
   text-transform: uppercase;
-  color: #94a3b8;
+  color: #cbd5e1;
   margin: 16px 0 8px;
 }
 .kaja-user-picker { display: grid; gap: 8px; max-height: 230px; overflow-y: auto; padding-right: 4px; }
@@ -3425,7 +3427,7 @@ table tbody tr:hover {
 }
 .kaja-user-data { display: flex; flex-direction: column; flex: 1; min-width: 0; }
 .kaja-user-data strong { font-size: .86rem; color: #f8fafc; }
-.kaja-user-data small { font-size: .7rem; color: #94a3b8; }
+.kaja-user-data small { font-size: .7rem; color: #cbd5e1; }
 .kaja-user-chip > i { color: #475569; font-size: .7rem; }
 .kaja-company-ok {
   display: flex;
@@ -3440,7 +3442,7 @@ table tbody tr:hover {
   font-size: .82rem;
   animation: kajaPop .3s cubic-bezier(.22, 1, .36, 1) both;
 }
-.kaja-company-ok small { margin-left: auto; color: #94a3b8; }
+.kaja-company-ok small { margin-left: auto; color: #cbd5e1; }
 
 
 /* ============================================================
@@ -3504,7 +3506,7 @@ table tbody tr:hover {
   position: sticky;
   top: 0;
   background: #0f172a;
-  color: #94a3b8;
+  color: #cbd5e1;
   font-size: .66rem;
   letter-spacing: .12em;
   text-transform: uppercase;
@@ -3527,7 +3529,7 @@ table tbody tr:hover {
 .turnos-celda.arrastrando { opacity: .45; }
 .turnos-celda.soltando { background: rgba(250, 204, 21, .12); box-shadow: inset 0 0 0 2px rgba(250, 204, 21, .5); }
 .turnos-vacio-celda { color: #334155; font-size: .9rem; }
-.turnos-vacio { padding: 26px; color: #94a3b8; text-align: center; }
+.turnos-vacio { padding: 26px; color: #cbd5e1; text-align: center; }
 .turno-pill {
   display: inline-block;
   padding: 5px 10px;
@@ -3614,7 +3616,7 @@ table tbody tr:hover {
   font-size: .68rem;
   letter-spacing: .1em;
   text-transform: uppercase;
-  color: #64748b;
+  color: #b0bacb;
 }
 
 /* 4) Tarjetas KPI: recuadros con borde superior de acento */
@@ -3630,7 +3632,7 @@ table tbody tr:hover {
 .kaja-table thead th,
 .admin-manager-table thead th {
   background: #0f172a !important;
-  color: #94a3b8 !important;
+  color: #cbd5e1 !important;
   font-size: .66rem;
   letter-spacing: .14em;
   text-transform: uppercase;
@@ -3693,7 +3695,7 @@ table tbody tr:hover {
   margin: 12px 0;
   border: 1px dashed rgba(148, 163, 184, .3);
   border-radius: 3px;
-  color: #94a3b8;
+  color: #cbd5e1;
   text-align: center;
 }
 
@@ -3793,7 +3795,7 @@ textarea:focus-visible {
   font-size: .68rem;
   text-transform: uppercase;
   letter-spacing: .07em;
-  color: #94a3b8;
+  color: #cbd5e1;
   border-bottom: 1px solid rgba(148, 163, 184, .22);
   white-space: nowrap;
 }
@@ -3805,8 +3807,8 @@ textarea:focus-visible {
 }
 .turnos-prog-table tbody tr { transition: background .18s ease; }
 .turnos-prog-table tbody tr:hover { background: rgba(148, 163, 184, .06); }
-.turnos-prog-table td small { color: #64748b; font-size: .7rem; display: block; }
-.turnos-prog-table td.mono { font-variant-numeric: tabular-nums; color: #94a3b8; white-space: nowrap; }
+.turnos-prog-table td small { color: #b0bacb; font-size: .7rem; display: block; }
+.turnos-prog-table td.mono { font-variant-numeric: tabular-nums; color: #cbd5e1; white-space: nowrap; }
 
 .turno-estado {
   display: inline-block;
@@ -3819,7 +3821,7 @@ textarea:focus-visible {
 }
 .turno-estado.prog { background: rgba(56, 189, 248, .14); color: #7dd3fc; border-color: rgba(56, 189, 248, .35); }
 .turno-estado.curso { background: rgba(250, 204, 21, .14); color: #facc15; border-color: rgba(250, 204, 21, .35); }
-.turno-estado.cerrado { background: rgba(148, 163, 184, .14); color: #94a3b8; border-color: rgba(148, 163, 184, .3); }
+.turno-estado.cerrado { background: rgba(148, 163, 184, .14); color: #cbd5e1; border-color: rgba(148, 163, 184, .3); }
 
 /* ===== 9) RESPONSIVE: el panel se adapta a movil y tablet ===== */
 @media (max-width: 1024px) {
@@ -3936,7 +3938,7 @@ button.menu-item.active {
 .brand-mark-text small {
   display: block;
   font-size: .72rem;
-  color: #94a3b8;
+  color: #cbd5e1;
 }
 
 .brand-badge {
@@ -3972,7 +3974,7 @@ button.menu-item.active {
   max-width: 520px;
   font-size: .88rem;
   line-height: 1.55;
-  color: #94a3b8;
+  color: #cbd5e1;
 }
 
 /* Boton "volver": estilo propio, coherente con la pantalla */
@@ -4022,7 +4024,7 @@ button.menu-item.active {
   margin: 0 0 14px;
   font-size: .8rem;
   line-height: 1.5;
-  color: #94a3b8;
+  color: #cbd5e1;
 }
 
 .login-grid .btn-kaja { margin-top: auto; width: 100%; }
@@ -4081,7 +4083,7 @@ button.menu-item.active {
   font-weight: 700;
   letter-spacing: .14em;
   text-transform: uppercase;
-  color: #64748b;
+  color: #b0bacb;
 }
 
 .menu-group-list {
