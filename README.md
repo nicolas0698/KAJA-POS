@@ -194,7 +194,7 @@ Las cuentas de cajero e inventario las crea el desarrollador.
 - `frontend/panel/css/style.css`: secciones `KAJA fix barra filtros`, `logos mismo tamaño`, `visor grande con rotación`.
 - `backend/server.js`: Express + estáticos + rutas API + health.
 
-## Mejoras 2026-09-12 (entrega por partes completas, sin dejar a medias)
+## Mejoras 2026-09-12 
 - [x] Toasts `toastKaja(msg,tipo)` en `frontend/panel/js/main.js`: reemplaza `alert()` bloqueante, auto-cierra 3.2s, tipos ok/err/warn.
 - [x] Bloqueo stock frontend en `addProductToCart`: valida `stock` vs carrito, toast `STOCK INSUFICIENTE`, no deja agregar de más.
 - [x] Medio de pago + stock backend: `ventas.metodo_pago` (EFECTIVO/NEQUI/DAVIPLATA/TRANSFERENCIA/TARJETA), auto-crea columna, valida stock en transacción, selector en caja, columna Pago en facturas y ticket, filtro `?metodo_pago=`.
