@@ -1882,10 +1882,60 @@ async function loadAdminSectionApi(section) {
         const nombre = await promptKaja('Nombre completo:', 'Nuevo usuario');
         const usuario = nombre && await promptKaja('Usuario:', 'nuevo.usuario');
         const password = usuario && await promptKaja('Contraseña (min. 8 caracteres):');
-        const rol = password && await promptKaja('Rol (ADMINISTRADOR/CAJERO/INVENTARIO):', 'CAJERO');
-        if (!nombre || !usuario || !password || !rol) return;
+        if (!nombre || !usuario || !password) return;
         if (String(password).length < 8) { alertKaja('La contraseña debe tener al menos 8 caracteres'); return; }
-        try { await KajaApi.crearUsuario({ nombre, usuario, password, rol }); loadSection('usuarios'); }
+        
+        // Dialog para seleccionar rol con desplegable
+        const dialogHtml = `
+          <div class="modal fade show" tabindex="-1" style="display:block;background:rgba(2,6,23,.78);backdrop-filter:blur(3px)">
+            <div class="modal-dialog modal-dialog-centered modal-sm">
+              <div class="modal-content kaja-modal">
+                <div class="modal-header"><h5 class="modal-title">Seleccionar Rol</h5></div>
+                <div class="modal-body">
+                  <label class="form-label">Rol del usuario:</label>
+                  <select id="rolSelect" class="form-select">
+                    <option value="ADMINISTRADOR">Administrador</option>
+                    <option value="CAJERO">Cajero</option>
+                    <option value="INVENTARIO">Inventario</option>
+                    <option value="EDITOR">Editor</option>
+                  </select>
+                </div>
+                <div class="modal-footer">
+                  <button type="button" class="btn btn-outline-secondary btn-sm" onclick="this.closest('.modal').remove()">Cancelar</button>
+                  <button type="button" class="btn btn-kaja btn-sm" id="confirmRolBtn">Guardar</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        `;
+        document.body.insertAdjacentHTML('beforeend', dialogHtml);
+        
+        const confirmRolBtn = document.getElementById('confirmRolBtn');
+        const dialog = document.querySelector('.modal.show');
+        let rolSeleccionado = null;
+        
+        confirmRolBtn.onclick = () => {
+          rolSeleccionado = document.getElementById('rolSelect').value;
+          dialog.remove();
+        };
+        
+        dialog.querySelector('.btn-outline-secondary').onclick = () => {
+          dialog.remove();
+        };
+        
+        // Esperar a que se seleccione un rol
+        await new Promise(resolve => {
+          const checkDialog = setInterval(() => {
+            if (!document.querySelector('.modal.show')) {
+              clearInterval(checkDialog);
+              resolve();
+            }
+          }, 100);
+        });
+        
+        if (!rolSeleccionado) return;
+        
+        try { await KajaApi.crearUsuario({ nombre, usuario, password, rol: rolSeleccionado }); loadSection('usuarios'); }
         catch (error) { toastKaja(error.message || 'No se pudo completar la acción', 'err'); }
       });
     }
@@ -1931,7 +1981,49 @@ async function loadAdminSectionApi(section) {
           const user = (await KajaApi.usuarios({ page: 1, pageSize: 100 })).data.find((item) => String(item.id) === String(id));
           const nombre = await promptKaja('Nombre completo:', user?.nombre);
           const usuario = nombre && await promptKaja('Usuario:', user?.usuario);
-          const rol = usuario && await promptKaja('Rol:', user?.rol);
+          // Dialog para seleccionar rol con desplegable
+          const rolDialogHtml = `
+            <div class="modal fade show" tabindex="-1" style="display:block;background:rgba(2,6,23,.78);backdrop-filter:blur(3px)">
+              <div class="modal-dialog modal-dialog-centered modal-sm">
+                <div class="modal-content kaja-modal">
+                  <div class="modal-header"><h5 class="modal-title">Seleccionar Rol</h5></div>
+                  <div class="modal-body">
+                    <label class="form-label">Rol del usuario:</label>
+                    <select id="editRolSelect" class="form-select">
+                      <option value="ADMINISTRADOR" ${user?.rol === 'ADMINISTRADOR' ? 'selected' : ''}>Administrador</option>
+                      <option value="CAJERO" ${user?.rol === 'CAJERO' ? 'selected' : ''}>Cajero</option>
+                      <option value="INVENTARIO" ${user?.rol === 'INVENTARIO' ? 'selected' : ''}>Inventario</option>
+                      <option value="EDITOR" ${user?.rol === 'EDITOR' ? 'selected' : ''}>Editor</option>
+                    </select>
+                  </div>
+                  <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary btn-sm" onclick="this.closest('.modal').remove()">Cancelar</button>
+                    <button type="button" class="btn btn-kaja btn-sm" id="confirmEditRolBtn">Guardar</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          `;
+          document.body.insertAdjacentHTML('beforeend', rolDialogHtml);
+          const confirmEditRolBtn = document.getElementById('confirmEditRolBtn');
+          const rolDialog = document.querySelector('.modal.show');
+          let rolSeleccionado = null;
+          confirmEditRolBtn.onclick = () => {
+            rolSeleccionado = document.getElementById('editRolSelect').value;
+            rolDialog.remove();
+          };
+          rolDialog.querySelector('.btn-outline-secondary').onclick = () => {
+            rolDialog.remove();
+          };
+          await new Promise(resolve => {
+            const checkDialog = setInterval(() => {
+              if (!document.querySelector('.modal.show')) {
+                clearInterval(checkDialog);
+                resolve();
+              }
+            }, 100);
+          });
+          const rol = rolSeleccionado || user?.rol;
           if (nombre && usuario && rol) await KajaApi.actualizarUsuario(id, { nombre, usuario, rol });
         } else if (section === 'usuarios' && action.dataset.action === 'passwordUser') {
           const password = await promptKaja('Nueva contraseña (mínimo 8 caracteres):');
@@ -1942,13 +2034,56 @@ async function loadAdminSectionApi(section) {
           const role = (await KajaApi.roles()).find((item) => String(item.id) === String(id));
           const nombre = await promptKaja('Nombre del rol:', role?.nombre);
           if (!nombre) return;
-          /* null = cancelo el prompt: NO se guarda nada (antes un cancelar
-             aqui borraba todos los permisos del rol). Cadena vacia = se
-             conservan los permisos actuales. */
-          const permisos = await promptKaja('Permisos separados por coma (códigos o nombres, p. ej. VENTA_CREAR, "venta crear"):', (role?.permisos || []).join(', '));
-          if (permisos === null) return;
-          const lista = permisos.split(',').map((item) => item.trim()).filter(Boolean);
-          const aEnviar = lista.length ? lista : (role?.permisos || []);
+          /* Obtener todos los permisos disponibles para selección múltiple */
+          const todosPermisos = await KajaApi.permisos ? await KajaApi.permisos() : [];
+          const permisosActuales = role?.permisos || [];
+          const permisosHtml = todosPermisos.map((p) => `
+            <label class="form-check-label d-block mb-2">
+              <input type="checkbox" class="form-check-input" name="permiso" value="${escapeHtml(p.codigo || p)}" ${permisosActuales.includes(p.codigo || p) ? 'checked' : ''}>
+              ${escapeHtml(p.nombre || p.codigo || p)}
+            </label>
+          `).join('');
+          const permisoDialogHtml = `
+            <div class="modal fade show" tabindex="-1" style="display:block;background:rgba(2,6,23,.78);backdrop-filter:blur(3px)">
+              <div class="modal-dialog modal-dialog-centered modal-lg">
+                <div class="modal-content kaja-modal">
+                  <div class="modal-header"><h5 class="modal-title">Editar Permisos - ${escapeHtml(nombre)}</h5></div>
+                  <div class="modal-body" style="max-height:400px;overflow-y:auto">
+                    <label class="form-label">Selecciona los permisos para este rol:</label>
+                    <div class="border rounded p-3 bg-dark">
+                      ${permisosHtml || '<p class="text-muted">Sin permisos disponibles</p>'}
+                    </div>
+                  </div>
+                  <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary btn-sm" onclick="this.closest('.modal').remove()">Cancelar</button>
+                    <button type="button" class="btn btn-kaja btn-sm" id="confirmPermisoBtn">Guardar permisos</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          `;
+          document.body.insertAdjacentHTML('beforeend', permisoDialogHtml);
+          const confirmPermisoBtn = document.getElementById('confirmPermisoBtn');
+          const permisoDialog = document.querySelector('.modal.show');
+          let permisosSeleccionados = null;
+          confirmPermisoBtn.onclick = () => {
+            const checks = permisoDialog.querySelectorAll('input[name="permiso"]:checked');
+            permisosSeleccionados = Array.from(checks).map(cb => cb.value);
+            permisoDialog.remove();
+          };
+          permisoDialog.querySelector('.btn-outline-secondary').onclick = () => {
+            permisoDialog.remove();
+          };
+          await new Promise(resolve => {
+            const checkDialog = setInterval(() => {
+              if (!document.querySelector('.modal.show')) {
+                clearInterval(checkDialog);
+                resolve();
+              }
+            }, 100);
+          });
+          if (permisosSeleccionados === null) return;
+          const aEnviar = permisosSeleccionados.length ? permisosSeleccionados : (role?.permisos || []);
           await KajaApi.actualizarRol(id, { nombre, permisos: aEnviar });
         }
         loadSection(section);
@@ -3304,6 +3439,10 @@ const ordenarProductos = (lista, campo, direccion) => {
   }
 
   if (section === 'developer') {
+    if (!esDesarrollador()) {
+      content.innerHTML = '<p>Acceso restringido a desarrolladores.</p>';
+      return;
+    }
     const ses = JSON.parse(localStorage.getItem('kajaSessionUser') || '{}');
     content.innerHTML = `
       <div class="subheader"><div><h1>Desarrollador web</h1><p>Acceso total: edita empresas, usuarios, roles, productos y conexión KAJA APP</p></div><span class="admin-badge active">ROL: ${escapeHtml(ses.rol || state.role || 'DEV')}</span></div>
