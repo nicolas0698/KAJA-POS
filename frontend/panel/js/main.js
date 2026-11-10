@@ -3134,9 +3134,21 @@ function loadSection(section) {
             ${categorias.map((categoria) => `<button class="category-filter" type="button" data-category="${escapeHtml(categoria)}">${escapeHtml(categoria)}</button>`).join('')}
             <button class="category-filter" type="button" data-category="Bajo stock">Bajo stock</button>
           </div>
-          <div class="d-flex align-items-center gap-2">
-            <span id="inventoryCountBadge" class="badge text-bg-primary">0 productos</span>
-            <span id="inventoryPageInfo" class="badge text-bg-secondary">Página 1 de 1</span>
+          <div class="d-flex flex-wrap align-items-center gap-2 flex-1">
+            <div class="input-group input-group-sm w-100">
+              <input type="text" id="inventorySearchInput" class="form-control form-control-sm" placeholder="Buscar producto..." />
+            </div>
+            <div class="d-flex align-items-center gap-2">
+              <span id="inventoryTotalBadge" class="badge text-bg-secondary">0 productos</span>
+              <span id="inventoryFilteredBadge" class="badge text-bg-primary">0 productos</span>
+              <span id="inventoryPageInfo" class="badge text-bg-secondary">Página 1 de 1</span>
+            </div>
+            <div class="d-flex align-items-center gap-2">
+              <button id="inventorySortProduct" class="btn btn-outline-light btn-sm">Producto</button>
+              <button id="inventorySortCode" class="btn btn-outline-light btn-sm">Código</button>
+              <button id="inventorySortStock" class="btn btn-outline-light btn-sm">Stock</button>
+              <button id="inventorySortPrice" class="btn btn-outline-light btn-sm">Precio</button>
+            </div>
           </div>
         </div>
         <div class="table-responsive">
@@ -3173,6 +3185,27 @@ function loadSection(section) {
     let pageCount = 1;
     let activeCategoryFilter = 'Todos';
     let productos = [];
+let searchQuery = "";
+let sortCampo = "id";
+let sortDireccion = "asc";
+const aplicarOrden = () => {
+  localStorage.setItem("kajaInventarioOrden", `${sortCampo}|${sortDireccion}`);
+};
+const ordenarProductos = (lista, campo, direccion) => {
+  const copia = [...lista];
+  copia.sort((a, b) => {
+    const va = a[campo] ?? a.codigo ?? a.nombre ?? a.categoria ?? "";
+    const vb = b[campo] ?? b.codigo ?? b.nombre ?? b.categoria ?? "";
+    const numA = Number(va);
+    const numB = Number(vb);
+    const esNumero = !isNaN(numA) && !isNaN(numB);
+    const comparacion = esNumero
+      ? direccion === "asc" ? numA - numB : numB - numA
+      : direccion === "asc" ? String(va).localeCompare(String(vb), "es") : String(vb).localeCompare(String(va), "es");
+    return comparacion;
+  });
+  return copia;
+};
 
     const renderPage = () => {
       let items = Array.isArray(productos) ? productos : [];
