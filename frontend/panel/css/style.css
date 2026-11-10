@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap');
+﻿@import url('https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap');
 
 :root {
   --kaja-bg: #071827;
@@ -48,7 +48,7 @@ p, span, small, label, td, th, li, button, input, select, textarea, .status-badg
   font-family: "Manrope", "Segoe UI", sans-serif;
 }
 
-/* ── LOGIN ESTILOS DE BOOTSTRAP ── */
+/* â”€â”€ LOGIN ESTILOS DE BOOTSTRAP â”€â”€ */
 /* El login usa clases de Bootstrap (card, form-control, btn).
    Solo ajustamos el foco de los campos para conservar el glow KAJA. */
 .login-card input:focus,
@@ -1680,7 +1680,7 @@ p, span, small, label, td, th, li, button, input, select, textarea, .status-badg
 .kaja-viewer-nav { display: flex; flex-wrap: wrap; gap: 8px; }
 /* ============================================================
    DASHBOARD CLICKEABLE + ESTILO SUIZO
-   Tarjetas y paneles navegables con retícula mínima, acento único
+   Tarjetas y paneles navegables con retÃ­cula mÃ­nima, acento Ãºnico
    y mucho aire. Sin sombras pesadas ni degradados.
    ============================================================ */
 .dash-go {
@@ -1755,11 +1755,11 @@ p, span, small, label, td, th, li, button, input, select, textarea, .status-badg
 .ticket-legal small { color: #cbd5e1; font-size: 0.66rem; line-height: 1.35; }
 .ticket-legal small:last-child { color: #facc15; font-weight: 600; }
 
-/* ═══════════════════════════════════════════════════════════════
-   KAJA VISUAL UPGRADE — Animaciones, micro-interacciones y glow
-   ═══════════════════════════════════════════════════════════════ */
+/* â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+   KAJA VISUAL UPGRADE â€” Animaciones, micro-interacciones y glow
+   â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â• */
 
-/* ── Keyframes nuevos ─────────────────────────────────────────── */
+/* â”€â”€ Keyframes nuevos â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 @keyframes kajaFloat {
   0%, 100% { transform: translateY(0px); }
   50%       { transform: translateY(-6px); }
@@ -1796,7 +1796,7 @@ p, span, small, label, td, th, li, button, input, select, textarea, .status-badg
   50%       { border-color: rgba(56,189,248,0.65); }
 }
 
-/* ── Fondo animado del login ──────────────────────────────────── */
+/* â”€â”€ Fondo animado del login â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 .login-screen {
   position: relative;
   overflow: hidden;
@@ -1807,7 +1807,7 @@ p, span, small, label, td, th, li, button, input, select, textarea, .status-badg
     linear-gradient(180deg, #020817 0%, #0f172a 45%, #111827 100%);
 }
 
-/* Partículas CSS puras */
+/* PartÃ­culas CSS puras */
 .login-screen::before,
 .login-screen::after {
   content: "";
@@ -1842,7 +1842,7 @@ p, span, small, label, td, th, li, button, input, select, textarea, .status-badg
 
 .login-shell { position: relative; z-index: 1; }
 
-/* ── Login cards: entrada animada ────────────────────────────── */
+/* â”€â”€ Login cards: entrada animada â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 .login-card {
   animation: kajaSlideUp 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
   will-change: transform;
@@ -1864,7 +1864,7 @@ p, span, small, label, td, th, li, button, input, select, textarea, .status-badg
   background-size: 200% 100%;
 }
 
-/* ── Logo del sidebar flotante + glow ───────────────────────── */
+/* â”€â”€ Logo del sidebar flotante + glow â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 .sidebar-logo {
   animation: kajaGlowPulse 3.5s ease-in-out infinite;
   transition: transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1) !important;
@@ -1874,7 +1874,7 @@ p, span, small, label, td, th, li, button, input, select, textarea, .status-badg
   filter: drop-shadow(0 0 24px rgba(250,204,21,0.5)) !important;
 }
 
-/* ── Sidebar: ítem del menú mejorado ────────────────────────── */
+/* â”€â”€ Sidebar: Ã­tem del menÃº mejorado â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 .menu li {
   transition: all 0.28s cubic-bezier(0.22, 1, 0.36, 1);
   position: relative;
@@ -1892,7 +1892,7 @@ p, span, small, label, td, th, li, button, input, select, textarea, .status-badg
 }
 .menu li:hover::after { transform: scaleY(1); }
 
-/* ── KPI cards: entrada escalonada + hover lift ─────────────── */
+/* â”€â”€ KPI cards: entrada escalonada + hover lift â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 .card {
   animation: kajaSlideUp 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
   transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.3s ease !important;
@@ -1925,7 +1925,7 @@ p, span, small, label, td, th, li, button, input, select, textarea, .status-badg
   transform: scale(1.12) rotate(-4deg);
 }
 
-/* ── Panel boxes: glow border animado ───────────────────────── */
+/* â”€â”€ Panel boxes: glow border animado â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 .panel-box,
 .ring-panel,
 .bars-panel {
@@ -1943,13 +1943,13 @@ p, span, small, label, td, th, li, button, input, select, textarea, .status-badg
   transform: translateY(-2px);
 }
 
-/* ── Progress bars: animación de llenado ────────────────────── */
+/* â”€â”€ Progress bars: animaciÃ³n de llenado â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 .progress-bar span {
   animation: kajaBarFill 1.2s cubic-bezier(0.22, 1, 0.36, 1) both;
   animation-delay: 0.3s;
 }
 
-/* ── Tablas: filas con fade-in ───────────────────────────────── */
+/* â”€â”€ Tablas: filas con fade-in â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 .admin-manager-table tbody tr,
 .kaja-table tbody tr,
 table.table-dark tbody tr {
@@ -1962,7 +1962,7 @@ table.table-dark tbody tr:hover {
   transform: translateX(2px);
 }
 
-/* ── Botón KAJA: shimmer + ripple ───────────────────────────── */
+/* â”€â”€ BotÃ³n KAJA: shimmer + ripple â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 .btn-kaja {
   position: relative;
   overflow: hidden;
@@ -1984,7 +1984,7 @@ table.table-dark tbody tr:hover {
 }
 .btn-kaja:active { transform: scale(0.97) !important; }
 
-/* ── Inputs: focus con glow animado ─────────────────────────── */
+/* â”€â”€ Inputs: focus con glow animado â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 .login-card input:focus,
 .login-screen .login-card select:focus,
 .form-control:focus,
@@ -1994,19 +1994,19 @@ table.table-dark tbody tr:hover {
   transition: border-color 0.2s ease, box-shadow 0.2s ease;
 }
 
-/* ── Toast mejorado ──────────────────────────────────────────── */
+/* â”€â”€ Toast mejorado â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 .kaja-toast {
   animation: kajaSlideUp 0.3s cubic-bezier(0.34, 1.56, 0.64, 1) both !important;
   backdrop-filter: blur(12px) !important;
 }
 
-/* ── Badge de estado: glow verde ────────────────────────────── */
+/* â”€â”€ Badge de estado: glow verde â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 .admin-badge.active,
 .status-badge.active {
   animation: kajaPulse 2.5s ease-in-out infinite;
 }
 
-/* ── Clock: glow azul pulsante ───────────────────────────────── */
+/* â”€â”€ Clock: glow azul pulsante â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 .clock {
   animation: kajaPulse 3s ease-in-out infinite;
   background: linear-gradient(135deg, #0f172a, #1e293b) !important;
@@ -2014,7 +2014,7 @@ table.table-dark tbody tr:hover {
   transition: color 0.3s ease;
 }
 
-/* ── Empresa indicator: shimmer ──────────────────────────────── */
+/* â”€â”€ Empresa indicator: shimmer â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 .empresa-indicator {
   position: relative;
   overflow: hidden;
@@ -2029,7 +2029,7 @@ table.table-dark tbody tr:hover {
   background-size: 200% 100%;
 }
 
-/* ── Ticket box: borde animado ───────────────────────────────── */
+/* â”€â”€ Ticket box: borde animado â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 .ticket-box {
   animation: kajaBorderGlow 4s ease-in-out infinite;
   transition: box-shadow 0.3s ease;
@@ -2040,19 +2040,19 @@ table.table-dark tbody tr:hover {
     0 0 18px rgba(250,204,21,0.12) !important;
 }
 
-/* ── Barra de rotación del visor estadístico ─────────────────── */
+/* â”€â”€ Barra de rotaciÃ³n del visor estadÃ­stico â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 .kaja-rotate-bar span {
   background: linear-gradient(90deg, #38bdf8, #6366f1, #facc15) !important;
   background-size: 200% 100% !important;
   animation: kajaShimmer 2s linear infinite;
 }
 
-/* ── Content section: entrada suave ─────────────────────────── */
+/* â”€â”€ Content section: entrada suave â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 #content {
   animation: kajaFadeScale 0.4s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-/* ── Admin card panel: hover lift ───────────────────────────── */
+/* â”€â”€ Admin card panel: hover lift â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 .admin-card-panel {
   transition: transform 0.3s ease, box-shadow 0.3s ease;
 }
@@ -2061,7 +2061,7 @@ table.table-dark tbody tr:hover {
   box-shadow: 0 24px 42px rgba(2,6,23,0.28), 0 0 0 1px rgba(56,189,248,0.15) !important;
 }
 
-/* ── Dashboard header: gradiente de texto ───────────────────── */
+/* â”€â”€ Dashboard header: gradiente de texto â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 .top h1,
 .subheader h1 {
   background: linear-gradient(135deg, #f8fafc 30%, #7dd3fc 70%, #facc15 100%);
@@ -2071,7 +2071,7 @@ table.table-dark tbody tr:hover {
   animation: kajaSlideIn 0.5s ease both;
 }
 
-/* ── Scroll personalizado ────────────────────────────────────── */
+/* â”€â”€ Scroll personalizado â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 ::-webkit-scrollbar { width: 7px; height: 7px; }
 ::-webkit-scrollbar-track { background: rgba(15,23,42,0.4); border-radius: 999px; }
 ::-webkit-scrollbar-thumb {
@@ -2083,7 +2083,7 @@ table.table-dark tbody tr:hover {
   background: linear-gradient(180deg, #7dd3fc 0%, #fde68a 100%);
 }
 
-/* ── Chart toggle: hover mejorado ───────────────────────────── */
+/* â”€â”€ Chart toggle: hover mejorado â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 .chart-toggle {
   transition: all 0.22s cubic-bezier(0.22, 1, 0.36, 1);
   cursor: pointer;
@@ -2098,7 +2098,7 @@ table.table-dark tbody tr:hover {
   transform: translateY(-1px);
 }
 
-/* ── Category filter: hover mejorado ───────────────────────── */
+/* â”€â”€ Category filter: hover mejorado â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 .category-filter {
   transition: all 0.22s cubic-bezier(0.22, 1, 0.36, 1);
   cursor: pointer;
@@ -2113,7 +2113,7 @@ table.table-dark tbody tr:hover {
   transform: translateY(-1px);
 }
 
-/* ── Sale product item: hover ───────────────────────────────── */
+/* â”€â”€ Sale product item: hover â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 .sale-product-item,
 .report-item {
   transition: all 0.22s ease;
@@ -2126,12 +2126,12 @@ table.table-dark tbody tr:hover {
   transform: translateX(3px);
 }
 
-/* ── Empty state: animación suave ───────────────────────────── */
+/* â”€â”€ Empty state: animaciÃ³n suave â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 .empty-sale {
   animation: kajaFadeScale 0.5s ease both;
 }
 
-/* ── Btn-link: hover suave ──────────────────────────────────── */
+/* â”€â”€ Btn-link: hover suave â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 .btn-link {
   transition: color 0.2s ease, transform 0.2s ease;
   display: inline-block;
@@ -2142,7 +2142,7 @@ table.table-dark tbody tr:hover {
 }
 .btn-link.danger:hover { color: #f87171; }
 
-/* ── Sidebar completo: gradiente sutil ──────────────────────── */
+/* â”€â”€ Sidebar completo: gradiente sutil â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 .sidebar {
   background: linear-gradient(180deg, #0f1623 0%, #111827 60%, #0e1520 100%) !important;
   border-right: 1px solid rgba(56,189,248,0.1) !important;
@@ -2157,7 +2157,7 @@ table.table-dark tbody tr:hover {
   pointer-events: none;
 }
 
-/* ── Dashboard bg: gradiente sutil ─────────────────────────── */
+/* â”€â”€ Dashboard bg: gradiente sutil â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 .dashboard {
   background: linear-gradient(135deg, #090f1a 0%, #0f172a 50%, #0d1424 100%) !important;
 }
@@ -2173,7 +2173,7 @@ table.table-dark tbody tr:hover {
   pointer-events: none;
 }
 
-/* ── login-card.active-card: glow extra ────────────────────── */
+/* â”€â”€ login-card.active-card: glow extra â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 .active-card {
   box-shadow:
     0 0 0 2px rgba(56,189,248,0.3),
@@ -2182,7 +2182,7 @@ table.table-dark tbody tr:hover {
   animation: kajaBorderGlow 3s ease-in-out infinite;
 }
 
-/* ── Eyebrow badge: shimmer ─────────────────────────────────── */
+/* â”€â”€ Eyebrow badge: shimmer â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 .login-screen .eyebrow {
   position: relative;
   overflow: hidden;
@@ -2198,7 +2198,7 @@ table.table-dark tbody tr:hover {
   background-size: 200% 100%;
 }
 
-/* ── login-header: animación ────────────────────────────────── */
+/* â”€â”€ login-header: animaciÃ³n â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 .login-screen .login-header {
   animation: kajaSlideUp 0.45s ease both;
 }
@@ -2209,14 +2209,14 @@ table.table-dark tbody tr:hover {
   background-clip: text;
 }
 
-/* ── Conexión badge: animación ──────────────────────────────── */
+/* â”€â”€ ConexiÃ³n badge: animaciÃ³n â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 #kaja-conexion-badge {
   animation: kajaSlideUp 0.6s ease both;
   backdrop-filter: blur(10px) !important;
   transition: background 0.4s ease, color 0.4s ease, border-color 0.4s ease;
 }
 
-/* ── Qty buttons: hover ─────────────────────────────────────── */
+/* â”€â”€ Qty buttons: hover â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 .qty-btn {
   transition: all 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
@@ -2225,7 +2225,7 @@ table.table-dark tbody tr:hover {
   transform: scale(1.12);
 }
 
-/* ── Mini btn: hover ────────────────────────────────────────── */
+/* â”€â”€ Mini btn: hover â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 .mini-btn {
   transition: all 0.2s ease;
 }
@@ -2234,7 +2234,7 @@ table.table-dark tbody tr:hover {
   filter: brightness(1.15);
 }
 
-/* ── Logout: hover ──────────────────────────────────────────── */
+/* â”€â”€ Logout: hover â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 #logout {
   transition: all 0.25s ease;
   border-top: 1px solid rgba(248,113,113,0.15);
@@ -2248,7 +2248,7 @@ table.table-dark tbody tr:hover {
   transform: translateX(6px) !important;
 }
 
-/* ── Responsive: sin romper móvil ───────────────────────────── */
+/* â”€â”€ Responsive: sin romper mÃ³vil â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 @media (max-width: 768px) {
   .top h1,
   .subheader h1 {
@@ -2273,7 +2273,7 @@ table.table-dark tbody tr:hover {
 
 /* prueba git */
 
-/* ── Enhanced Visual Polish & Modern Micro-interactions ─────── */
+/* â”€â”€ Enhanced Visual Polish & Modern Micro-interactions â”€â”€â”€â”€â”€â”€â”€ */
 .card, .modal-content {
   backdrop-filter: blur(16px);
   transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.25s ease, border-color 0.25s ease;
@@ -2307,7 +2307,7 @@ table tbody tr:hover {
   background-color: rgba(56, 189, 248, 0.05) !important;
 }
 
-/* ── Resalte dinámico al ver factura en pantalla ─────────────── */
+/* â”€â”€ Resalte dinÃ¡mico al ver factura en pantalla â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 .ticket-highlight {
   animation: ticketPulseGlow 1.5s ease-in-out;
 }
@@ -2340,10 +2340,10 @@ table tbody tr:hover {
 }
 
 
-/* ─────────────────────────────────────────────────────────────
+/* â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
    OVERRIDE FINAL: ESTILO SUIZO PLANO EN LOS ELEMENTOS CLICKEABLES
    (debe ir al final para ganar a los degradados y al glow previo)
-   ───────────────────────────────────────────────────────────── */
+   â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 .cards .card.dash-go,
 .analytics-grid .dash-go,
 .dashboard-insights .dash-go {
@@ -2699,7 +2699,7 @@ table tbody tr:hover {
    separa bloques, da jerarquia y evita que se vea "todo pegado".
    ============================================================ */
 
-/* 1) Zona de contenido: fondo con retícula sutil */
+/* 1) Zona de contenido: fondo con retÃ­cula sutil */
 .main #content {
   display: flex;
   flex-direction: column;
@@ -2723,7 +2723,7 @@ table tbody tr:hover {
   box-shadow: none !important;
 }
 
-/* 3) Encabezado de cada caja: franja superior con título */
+/* 3) Encabezado de cada caja: franja superior con tÃ­tulo */
 .panel-box > .panel-header,
 .insight-panel > .insight-header,
 .turnos-grid-wrap > * + * {
@@ -2882,7 +2882,7 @@ table tbody tr:hover {
 }
 .menu-item i { width: 18px; text-align: center; font-size: .92rem; opacity: .9; }
 
-/* FOCO VISIBLE: recorre el panel con TAB y se ve dónde estás. */
+/* FOCO VISIBLE: recorre el panel con TAB y se ve dÃ³nde estÃ¡s. */
 .menu-item:focus-visible,
 .sidebar a:focus-visible,
 .sidebar button:focus-visible,
@@ -3329,7 +3329,7 @@ button.menu-item.active {
 }
 
 /* ==========================================================
-   PLAN PRO (fase 3) — badge del menu y pantalla de mejora
+   PLAN PRO (fase 3) â€” badge del menu y pantalla de mejora
    ========================================================== */
 .menu-pro-badge {
   margin-left: auto;
@@ -3567,520 +3567,166 @@ button.menu-item.active {
 .login-screen {
   position: relative;
   min-height: 100vh;
-  padding: 28px 18px 52px;
+  padding: 2.5rem 1.25rem 3.5rem;
   display: flex;
   align-items: center;
   justify-content: center;
   overflow: hidden;
   background:
-    radial-gradient(ellipse at 15% 20%, rgba(56,189,248,0.10) 0%, transparent 45%),
-    radial-gradient(ellipse at 85% 75%, rgba(250,204,21,0.08) 0%, transparent 45%),
-    radial-gradient(ellipse at 50% 50%, rgba(99,102,241,0.06) 0%, transparent 60%),
-    linear-gradient(180deg, #020817 0%, #0f172a 45%, #111827 100%);
+    radial-gradient(ellipse at 15% 20%, rgba(56,189,248,0.12) 0%, transparent 45%),
+    radial-gradient(ellipse at 85% 75%, rgba(250,204,21,0.10) 0%, transparent 45%),
+    radial-gradient(ellipse at 50% 50%, rgba(99,102,241,0.08) 0%, transparent 60%),
+    linear-gradient(180deg, #020617 0%, #0f172a 45%, #111827 100%);
 }
-
 .login-screen::before,
-.login-screen::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  z-index: 0;
-}
+.login-screen::after { content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 0; }
 .login-screen::before {
   background-image:
-    radial-gradient(1.5px 1.5px at 10% 15%, rgba(56,189,248,0.55) 0%, transparent 100%),
-    radial-gradient(1px   1px   at 22% 80%, rgba(250,204,21,0.45) 0%, transparent 100%),
-    radial-gradient(2px   2px   at 40% 35%, rgba(56,189,248,0.35) 0%, transparent 100%),
-    radial-gradient(1px   1px   at 60% 65%, rgba(250,204,21,0.4)  0%, transparent 100%),
-    radial-gradient(1.5px 1.5px at 75% 20%, rgba(99,102,241,0.45) 0%, transparent 100%);
+    radial-gradient(1.5px 1.5px at 10% 15%, rgba(56,189,248,0.5) 0%, transparent 100%),
+    radial-gradient(1px 1px at 22% 80%, rgba(250,204,21,0.4) 0%, transparent 100%),
+    radial-gradient(2px 2px at 40% 35%, rgba(56,189,248,0.3) 0%, transparent 100%),
+    radial-gradient(1px 1px at 60% 65%, rgba(250,204,21,0.35) 0%, transparent 100%);
   animation: kajaFloat 8s ease-in-out infinite;
 }
-.login-screen::after {
-  background-image:
-    radial-gradient(1px 1px at 5%  60%, rgba(56,189,248,0.3)  0%, transparent 100%),
-    radial-gradient(2px 2px at 35% 10%, rgba(250,204,21,0.35) 0%, transparent 100%);
-  animation: kajaFloat 12s ease-in-out infinite reverse;
-}
-
-.login-shell {
-  position: relative;
-  z-index: 1;
-  width: 100%;
-  max-width: 960px;
-  margin: 0 auto;
-}
-
+.login-shell { position: relative; z-index: 1; width: 100%; max-width: 980px; margin: 0 auto; }
 .login-brand-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 18px 22px;
-  margin-bottom: 26px;
-  border-radius: 18px;
-  border: 1px solid rgba(56, 189, 248, 0.22);
-  background: rgba(15, 23, 42, 0.72);
-  box-shadow: 0 18px 35px rgba(2, 6, 23, 0.35);
-  backdrop-filter: blur(12px);
+  display: flex; align-items: center; justify-content: space-between; gap: 1rem;
+  padding: 1.25rem 1.5rem; margin-bottom: 2rem;
+  border-radius: 1.25rem; border: 1px solid rgba(148,163,184,0.18);
+  background: rgba(15,23,42,0.75); box-shadow: 0 20px 40px rgba(2,6,23,0.4); backdrop-filter: blur(14px);
 }
-
-.brand-mark {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.kaja-logo-mini {
-  width: 48px;
-  height: 48px;
-  object-fit: contain;
-  border-radius: 12px;
-  background: rgba(250, 204, 21, 0.10);
-  padding: 4px;
-  filter: drop-shadow(0 0 12px rgba(250, 204, 21, 0.25));
-}
-
-.brand-mark-text strong {
-  display: block;
-  color: #f8fafc;
-  font-weight: 800;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  font-size: 1.15rem;
-}
-.brand-mark-text small {
-  display: block;
-  color: #94a3b8;
-  font-size: 0.7rem;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  margin-top: 2px;
-}
-
+.brand-mark { display: flex; align-items: center; gap: 0.875rem; }
+.kaja-logo-mini { width: 3rem; height: 3rem; object-fit: contain; border-radius: 0.875rem; background: rgba(250,204,21,0.1); padding: 0.25rem; }
+.brand-mark-text strong { display: block; color: #f8fafc; font-weight: 800; letter-spacing: 0.05em; text-transform: uppercase; font-size: 1.2rem; }
+.brand-mark-text small { display: block; color: #94a3b8; font-size: 0.75rem; letter-spacing: 0.08em; text-transform: uppercase; margin-top: 0.125rem; }
 .brand-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 12px;
-  border-radius: 999px;
-  background: rgba(250, 204, 21, 0.12);
-  border: 1px solid rgba(250, 204, 21, 0.35);
-  color: #facc15;
-  font-size: 0.72rem;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  display: inline-flex; align-items: center; gap: 0.375rem; padding: 0.5rem 0.875rem;
+  border-radius: 9999px; background: rgba(250,204,21,0.12); border: 1px solid rgba(250,204,21,0.3);
+  color: #facc15; font-size: 0.75rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase;
 }
-
-.login-header {
-  text-align: center;
-  margin-bottom: 26px;
-}
-
+.login-header { text-align: center; margin-bottom: 2rem; }
 .login-header .eyebrow {
-  display: inline-block;
-  padding: 6px 14px;
-  border-radius: 999px;
-  background: rgba(56, 189, 248, 0.12);
-  border: 1px solid rgba(56, 189, 248, 0.28);
-  color: #7dd3fc;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
-  margin-bottom: 10px;
+  display: inline-block; padding: 0.4rem 1rem; border-radius: 9999px;
+  background: rgba(56,189,248,0.12); border: 1px solid rgba(56,189,248,0.25);
+  color: #7dd3fc; font-size: 0.7rem; font-weight: 700; letter-spacing: 0.15em; text-transform: uppercase; margin-bottom: 0.75rem;
 }
-
-.login-header h1 {
-  margin: 0 0 8px;
-  font-size: 2rem;
-  font-weight: 800;
-  color: #f8fafc;
-  letter-spacing: -0.02em;
-}
-
-.login-subtitle {
-  margin: 0;
-  color: #cbd5e1;
-  font-size: 0.92rem;
-  line-height: 1.5;
-}
-
+.login-header h1 { margin: 0 0 0.625rem; font-size: 2.25rem; font-weight: 800; color: #f8fafc; letter-spacing: -0.025em; }
+.login-subtitle { margin: 0; color: #94a3b8; font-size: 1rem; line-height: 1.6; }
 .btn-login-back {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  margin-top: 14px;
-  padding: 8px 14px;
-  font-size: 0.82rem;
-  font-weight: 600;
-  color: #cbd5e1;
-  border: 1px solid rgba(148, 163, 184, 0.25);
-  border-radius: 10px;
-  background: rgba(15, 23, 42, 0.6);
-  transition: all 0.2s ease;
+  display: inline-flex; align-items: center; gap: 0.375rem; margin-top: 1rem; padding: 0.625rem 1rem;
+  font-size: 0.875rem; font-weight: 600; color: #cbd5e1; border: 1px solid rgba(148,163,184,0.25);
+  border-radius: 0.75rem; background: rgba(15,23,42,0.6); transition: all 0.2s;
 }
-.btn-login-back:hover {
-  color: #f8fafc;
-  border-color: rgba(250, 204, 21, 0.5);
-  background: rgba(250, 204, 21, 0.12);
-}
+.btn-login-back:hover { color: #f8fafc; border-color: rgba(250,204,21,0.5); background: rgba(250,204,21,0.1); }
 
-/* GRID de selección */
-.login-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(260px, 1fr));
-  gap: 18px;
-  margin-bottom: 18px;
-}
-@media (max-width: 900px) {
-  .login-grid { grid-template-columns: repeat(2, minmax(240px, 1fr)); }
-}
-@media (max-width: 600px) {
-  .login-grid { grid-template-columns: 1fr; }
-}
+.login-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.25rem; margin-bottom: 1.25rem; }
+@media (max-width: 900px) { .login-grid { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 640px) { .login-grid { grid-template-columns: 1fr; } }
 
 .login-card {
-  display: flex;
-  flex-direction: column;
-  height: 100%;
-  min-height: 420px;
-  border-radius: 20px;
-  border: 1px solid rgba(148, 163, 184, 0.12);
-  background: linear-gradient(180deg, rgba(17, 24, 39, 0.85), rgba(15, 23, 42, 0.75));
-  color: #f8fafc;
-  box-shadow: 0 20px 35px rgba(2, 6, 23, 0.3);
-  transition: transform 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
-  cursor: pointer;
+  display: flex; flex-direction: column; min-height: 420px; border-radius: 1.5rem;
+  border: 1px solid rgba(148,163,184,0.15); background: linear-gradient(180deg, rgba(30,41,59,0.7), rgba(15,23,42,0.8));
+  color: #f8fafc; box-shadow: 0 25px 50px -12px rgba(2,6,23,0.5); transition: all 0.25s ease; cursor: pointer; overflow: hidden;
 }
-.login-card:hover {
-  transform: translateY(-4px);
-  border-color: rgba(56, 189, 248, 0.35);
-  box-shadow: 0 24px 48px rgba(2, 6, 23, 0.4);
-}
+.login-card:hover { transform: translateY(-4px); border-color: rgba(56,189,248,0.35); box-shadow: 0 30px 60px -12px rgba(2,6,23,0.6); }
+.login-card-identity { display: flex; align-items: center; gap: 0.75rem; padding: 1.25rem 1.25rem 1rem; }
+.card-mark { width: 3.25rem; height: 3.25rem; border-radius: 1rem; display: grid; place-items: center; font-size: 1.35rem; color: #0f172a; box-shadow: 0 10px 20px rgba(0,0,0,0.25); }
+.company-mark { background: linear-gradient(135deg, #34d399, #10b981); }
+.admin-mark { background: linear-gradient(135deg, #38bdf8, #3b82f6); }
+.guest-mark { background: linear-gradient(135deg, #a78bfa, #8b5cf6); }
+.login-card-identity div > span { display: block; font-size: 0.7rem; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.1em; margin-bottom: 0.125rem; }
+.login-card-identity div > strong { display: block; font-size: 1rem; color: #f8fafc; font-weight: 700; }
+.login-card h2 { margin: 1rem 1.25rem 0.5rem; font-size: 1.2rem; color: #f8fafc; font-weight: 700; }
+.login-card p.helper-text, .helper-text { margin: 0.25rem 1.25rem 1rem; font-size: 0.875rem; color: #94a3b8; line-height: 1.6; }
+.login-card .btn-kaja { margin: auto 1.25rem 1.25rem; width: calc(100% - 2.5rem); padding: 0.875rem 1.25rem; font-size: 0.95rem; font-weight: 700; border-radius: 0.875rem; }
+.login-note { text-align: center; margin-top: 1rem; font-size: 0.875rem; color: #94a3b8; }
+.login-note i { color: #7dd3fc; margin-right: 0.375rem; }
 
-.login-card-identity {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 16px 18px 12px;
-}
-
-.card-mark {
-  width: 52px;
-  height: 52px;
-  border-radius: 14px;
-  display: grid;
-  place-items: center;
-  font-size: 1.35rem;
-  color: #111827;
-  box-shadow: 0 10px 20px rgba(0,0,0,0.25);
-}
-.company-mark { background: linear-gradient(135deg, rgba(16, 185, 129, 0.9), rgba(52, 211, 153, 0.8)); }
-.admin-mark   { background: linear-gradient(135deg, rgba(56, 189, 248, 0.9), rgba(59, 130, 246, 0.8)); }
-.guest-mark   { background: linear-gradient(135deg, rgba(168, 85, 247, 0.9), rgba(139, 92, 246, 0.8)); }
-
-.login-card-identity div > span {
-  display: block;
-  font-size: 0.68rem;
-  color: #94a3b8;
-  text-transform: uppercase;
-  letter-spacing: 0.1em;
-  margin-bottom: 2px;
-}
-.login-card-identity div > strong {
-  display: block;
-  font-size: 0.95rem;
-  color: #f8fafc;
-  font-weight: 700;
-}
-
-.login-card h2 {
-  margin: 14px 18px 6px;
-  font-size: 1.1rem;
-  color: #f8fafc;
-  font-weight: 700;
-}
-
-.login-card p.helper-text,
-.helper-text {
-  margin: 4px 18px 14px;
-  font-size: 0.78rem;
-  color: #94a3b8;
-  line-height: 1.5;
-}
-
-.login-card .btn-kaja {
-  margin: 0 18px 18px;
-  width: auto;
-  padding: 12px 20px;
-  font-size: 0.9rem;
-  font-weight: 700;
-  align-self: center;
-}
-
-.login-note {
-  text-align: center;
-  margin-top: 14px;
-  font-size: 0.82rem;
-  color: #94a3b8;
-}
-.login-note i { color: #7dd3fc; margin-right: 6px; }
-
-/* PANEL de paso (empresa / staff centrado) */
-.login-panel {
-  display: flex;
-  justify-content: center;
-  align-items: flex-start;
-  min-height: 560px;
-}
-
+.login-panel { display: flex; justify-content: center; align-items: flex-start; padding: 0.5rem 0; }
 .login-panel .login-card {
-  width: 100%;
-  max-width: 440px;
-  min-height: auto;
-  padding: 0;
-  position: relative;
-  overflow: hidden;
+  width: 100%; max-width: 480px; min-height: auto; padding: 0; cursor: default;
+  background: rgba(15,23,42,0.85); backdrop-filter: blur(16px); border: 1px solid rgba(148,163,184,0.18);
 }
+.login-panel .login-card:hover { transform: none; }
+.login-panel .login-card-identity { padding: 1.5rem 1.75rem 1.25rem; border-bottom: 1px solid rgba(148,163,184,0.12); background: rgba(30,41,59,0.4); }
+.login-panel .login-card h2 { margin: 1.5rem 1.75rem 0.375rem; font-size: 1.5rem; font-weight: 700; }
+.login-panel .helper-text { margin: 0 1.75rem 1.25rem; font-size: 0.9rem; }
 
-.login-panel .login-card-identity {
-  padding: 18px 22px 14px;
-  border-bottom: 1px solid rgba(148, 163, 184, 0.12);
-  background: rgba(15, 23, 42, 0.5);
-}
-
-.login-panel .login-card h2 {
-  margin: 16px 22px 4px;
-  font-size: 1.35rem;
-}
-
-.login-panel .login-panel p.helper-text,
-.login-panel .helper-text {
-  margin: 0 22px 18px;
-  text-align: left;
-}
-
-.login-form {
-  padding: 0 22px 26px;
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
-
-.login-form .mb-3 {
-  margin: 0 !important;
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
-
-.login-form .form-label {
-  font-size: 0.82rem;
-  font-weight: 700;
-  color: #cbd5e1;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  margin-bottom: 0 !important;
-}
-
-.password-wrap {
-  position: relative;
-  display: flex;
-  align-items: center;
-  width: 100%;
-}
-.password-wrap .form-control {
-  width: 100%;
-  flex: 1;
-  padding: 14px 44px 14px 14px !important;
-  background: rgba(15, 23, 42, 0.85) !important;
-  border: 1px solid rgba(148, 163, 184, 0.22) !important;
-  color: #f8fafc !important;
-  border-radius: 12px !important;
-  font-size: 1rem !important;
-  transition: all 0.2s ease;
-  box-sizing: border-box !important;
-  min-width: 0;
-}
-.password-wrap .form-control:focus {
-  border-color: rgba(56, 189, 248, 0.8) !important;
-  outline: none !important;
-  box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.15) !important;
-  background: rgba(15, 23, 42, 0.92) !important;
-}
-
+.login-form { padding: 0 1.75rem 2rem; display: flex; flex-direction: column; gap: 1.25rem; }
+.login-form .mb-3 { margin: 0 !important; display: flex; flex-direction: column; gap: 0.5rem; }
+.login-form .form-label { font-size: 0.8rem; font-weight: 600; color: #cbd5e1; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 0 !important; }
 .login-form .form-control,
 .login-panel .login-form .form-select {
-  width: 100% !important;
-  padding: 12px 14px;
-  background: rgba(15, 23, 42, 0.85) !important;
-  border: 1px solid rgba(148, 163, 184, 0.22) !important;
-  color: #f8fafc !important;
-  border-radius: 12px !important;
-  font-size: 1rem !important;
-  transition: all 0.2s ease;
-  box-sizing: border-box !important;
-  margin: 0 !important;
+  width: 100% !important; padding: 0.875rem 1rem; background: rgba(30,41,59,0.6) !important;
+  border: 1px solid rgba(148,163,184,0.2) !important; color: #f8fafc !important; border-radius: 0.875rem !important;
+  font-size: 1rem !important; transition: all 0.2s ease; box-sizing: border-box !important; margin: 0 !important;
 }
 .login-form .form-control:focus,
 .login-panel .login-form .form-select:focus {
-  border-color: rgba(56, 189, 248, 0.8) !important;
-  outline: none !important;
-  box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.15) !important;
-  background: rgba(15, 23, 42, 0.92) !important;
+  border-color: rgba(56,189,248,0.7) !important; outline: none !important;
+  box-shadow: 0 0 0 3px rgba(56,189,248,0.15) !important; background: rgba(30,41,59,0.8) !important;
 }
+.login-form .form-control::placeholder { color: #64748b; }
 
+.password-wrap { position: relative; display: flex; align-items: center; width: 100%; }
+.password-wrap .form-control {
+  width: 100%; flex: 1; padding: 0.875rem 2.75rem 0.875rem 1rem !important; min-width: 0;
+  background: rgba(30,41,59,0.6) !important; border: 1px solid rgba(148,163,184,0.2) !important;
+  color: #f8fafc !important; border-radius: 0.875rem !important; font-size: 1rem !important;
+}
+.password-wrap .form-control:focus {
+  border-color: rgba(56,189,248,0.7) !important; box-shadow: 0 0 0 3px rgba(56,189,248,0.15) !important; background: rgba(30,41,59,0.8) !important;
+}
 .password-toggle {
-  position: absolute;
-  right: 10px;
-  top: 50%;
-  transform: translateY(-50%);
-  background: transparent !important;
-  border: none !important;
-  color: #94a3b8 !important;
-  cursor: pointer;
-  padding: 6px !important;
-  line-height: 1 !important;
-  display: flex !important;
-  align-items: center !important;
-  justify-content: center !important;
-  transition: color 0.2s ease;
-  font-size: 0.9rem !important;
-  z-index: 3 !important;
+  position: absolute; right: 0.75rem; top: 50%; transform: translateY(-50%);
+  background: transparent !important; border: none !important; color: #94a3b8 !important; cursor: pointer;
+  padding: 0.375rem !important; display: inline-flex !important; align-items: center !important; justify-content: center !important;
+  font-size: 1rem !important; line-height: 1 !important; z-index: 2 !important; border-radius: 0.375rem;
 }
 .password-toggle:hover { color: #facc15 !important; }
-.password-toggle i { font-size: 0.9rem !important; }
+.password-toggle i { font-size: 1rem !important; }
 
-.login-form button[type="submit"],
-.login-panel .btn-kaja.w-100 {
-  margin: 6px 0 0 !important;
-  width: 100% !important;
-  padding: 16px !important;
-  font-size: 1rem !important;
-  font-weight: 700 !important;
-  border-radius: 12px !important;
-  box-shadow: 0 16px 28px rgba(250, 204, 21, 0.28) !important;
+.login-form button[type="submit"], .login-panel .btn-kaja.w-100 {
+  margin: 0.5rem 0 0 !important; width: 100% !important; padding: 0.95rem 1rem !important;
+  font-size: 1rem !important; font-weight: 700 !important; border-radius: 0.875rem !important;
+  background: linear-gradient(135deg, #facc15, #f59e0b) !important; color: #0f172a !important; border: none !important;
+  box-shadow: 0 10px 25px -5px rgba(250,204,21,0.35) !important; transition: all 0.2s !important;
 }
+.login-form button[type="submit"]:hover, .login-panel .btn-kaja.w-100:hover { transform: translateY(-1px); box-shadow: 0 14px 30px -5px rgba(250,204,21,0.45) !important; }
 
-.login-message {
-  margin-top: 10px;
-  min-height: 22px;
-  font-size: 0.82rem;
-  font-weight: 600;
-  text-align: center;
-}
-.login-message.error { color: #fca5a5; }
+.login-message { margin-top: 0.25rem !important; min-height: 1.5rem; font-size: 0.875rem; font-weight: 500; text-align: center; }
+.login-message.error { color: #f87171; background: rgba(248,113,113,0.1); padding: 0.5rem 0.75rem; border-radius: 0.5rem; }
 
 .btn-secondary.w-100 {
-  margin-top: 10px;
-  width: 100%;
-  padding: 10px;
-  font-size: 0.85rem;
-  font-weight: 600;
-  border-radius: 10px;
-  background: rgba(148, 163, 184, 0.15);
-  color: #cbd5e1;
-  border: 1px solid rgba(148, 163, 184, 0.25);
+  margin-top: 0.75rem !important; width: 100% !important; padding: 0.75rem 1rem !important;
+  font-size: 0.9rem !important; font-weight: 600 !important; border-radius: 0.75rem !important;
+  background: rgba(51,65,85,0.5) !important; color: #cbd5e1 !important; border: 1px solid rgba(148,163,184,0.2) !important;
 }
-.btn-secondary.w-100:hover {
-  background: rgba(148, 163, 184, 0.3);
-  color: #f8fafc;
-}
+.btn-secondary.w-100:hover { background: rgba(71,85,105,0.6) !important; color: #f8fafc !important; }
 
-/* Picker de usuarios */
-.kaja-picker-label {
-  margin: 16px 22px 8px;
-  font-size: 0.75rem;
-  font-weight: 700;
-  color: #94a3b8;
-  text-transform: uppercase;
-  letter-spacing: 0.1em;
-}
-.kaja-user-picker {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin: 0 22px 16px;
-}
+.kaja-picker-label { margin: 1.25rem 1.75rem 0.625rem; font-size: 0.75rem; font-weight: 700; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.1em; }
+.kaja-user-picker { display: flex; flex-direction: column; gap: 0.625rem; margin: 0 1.75rem 1.25rem; }
 .kaja-user-chip {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 10px 14px;
-  border-radius: 12px;
-  border: 1px solid rgba(148, 163, 184, 0.15);
-  background: rgba(15, 23, 42, 0.6);
-  color: #f8fafc;
-  cursor: pointer;
-  transition: all 0.2s ease;
-  text-align: left;
+  display: flex; align-items: center; gap: 0.75rem; padding: 0.75rem 1rem; border-radius: 0.875rem;
+  border: 1px solid rgba(148,163,184,0.15); background: rgba(30,41,59,0.5); color: #f8fafc; cursor: pointer; transition: all 0.2s; text-align: left;
 }
-.kaja-user-chip:hover {
-  border-color: rgba(250, 204, 21, 0.45);
-  background: rgba(250, 204, 21, 0.1);
-}
-.kaja-user-chip.selected {
-  border-color: rgba(56, 189, 248, 0.6);
-  background: rgba(56, 189, 248, 0.15);
-  box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.4);
-}
-.kaja-user-avatar {
-  width: 32px;
-  height: 32px;
-  border-radius: 8px;
-  background: rgba(250, 204, 21, 0.2);
-  color: #111827;
-  font-weight: 800;
-  font-size: 0.85rem;
-  display: grid;
-  place-items: center;
-  flex-shrink: 0;
-}
-.kaja-user-data strong {
-  display: block;
-  font-size: 0.9rem;
-  color: #f8fafc;
-}
-.kaja-user-data small {
-  display: block;
-  font-size: 0.75rem;
-  color: #94a3b8;
-}
-
+.kaja-user-chip:hover { border-color: rgba(250,204,21,0.4); background: rgba(250,204,21,0.08); }
+.kaja-user-chip.selected { border-color: rgba(56,189,248,0.5); background: rgba(56,189,248,0.12); }
+.kaja-user-avatar { width: 2.25rem; height: 2.25rem; border-radius: 0.625rem; background: rgba(250,204,21,0.2); color: #facc15; font-weight: 700; font-size: 0.9rem; display: grid; place-items: center; flex-shrink: 0; }
+.kaja-user-data strong { display: block; font-size: 0.95rem; color: #f8fafc; }
+.kaja-user-data small { display: block; font-size: 0.8rem; color: #94a3b8; }
 .kaja-company-ok {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 12px 22px 16px;
-  border-bottom: 1px solid rgba(148, 163, 184, 0.12);
-  background: rgba(16, 185, 129, 0.1);
-  border-radius: 0 0 14px 14px;
+  display: flex; align-items: center; gap: 0.75rem; padding: 1rem 1.75rem; margin: 0;
+  border-bottom: 1px solid rgba(148,163,184,0.12); background: rgba(16,185,129,0.08);
 }
 .kaja-company-ok i { color: #34d399; font-size: 1.1rem; }
 .kaja-company-ok span { font-weight: 700; color: #f8fafc; }
-.kaja-company-ok small { color: #94a3b8; font-size: 0.78rem; }
+.kaja-company-ok small { color: #94a3b8; font-size: 0.8rem; margin-left: auto; }
 
 .kaja-pulse { animation: kajaPulse 0.9s ease-in-out; }
-
-/* Tarjetas activas (paso 2) */
-.login-card.active-card {
-  border-color: rgba(56, 189, 248, 0.5);
-  box-shadow: 0 24px 48px rgba(2, 6, 23, 0.45), 0 0 0 1px rgba(56, 189, 248, 0.2);
-  transform: scale(1.02);
-}
-
+.login-card.active-card { border-color: rgba(56,189,248,0.4); box-shadow: 0 25px 50px -12px rgba(2,6,23,0.6), 0 0 0 1px rgba(56,189,248,0.15); }
 .kaja-card-wide { max-width: 520px; }
 
-/* Modal credenciales empresa creada (mantener legibilidad oscura) */
-.kaja-modal-ok .kaja-credentials div {
-  display: flex;
-  justify-content: space-between;
-  padding: 8px 0;
-  border-bottom: 1px solid rgba(148, 163, 184, 0.1);
-  font-size: 0.9rem;
-}
-.kaja-modal-ok .kaja-credentials div span { color: #94a3b8; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.06em; }
+.kaja-modal-ok .kaja-credentials div { display: flex; justify-content: space-between; padding: 0.625rem 0; border-bottom: 1px solid rgba(148,163,184,0.1); font-size: 0.95rem; }
+.kaja-modal-ok .kaja-credentials div span { color: #94a3b8; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.05em; }
 .kaja-modal-ok .kaja-credentials div strong { color: #f8fafc; font-weight: 700; }
-

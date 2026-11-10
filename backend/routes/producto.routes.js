@@ -23,7 +23,7 @@ router.use(authMiddleware);
 /* IMPORTACION Y PLANTILLA van ANTES de "/:id" para que Express no los
    interprete como un id de producto. */
 router.get('/plantilla', requirePermission('PRODUCTO_VER'), descargarPlantilla);
-router.post('/importar', requirePermission('PRODUCTO_CREAR'), upload.single('archivo'), importarInventario);
+router.post('/importar', upload.single('archivo'), importarInventario);
 
 router.get('/', requirePermission('PRODUCTO_VER'), obtenerProductos);
 router.post('/', requirePermission('PRODUCTO_CREAR'), crearProducto);
