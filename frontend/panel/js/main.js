@@ -3258,7 +3258,7 @@ function loadSection(section) {
     const categorias = getCategoriasDisponibles();
     content.innerHTML = `
       <div class="subheader">
-        <div><h1>Inventario</h1><p>Productos registrados en la empresa</p></div>
+        <div><h1>Inventario</h1></div>
         <div class="d-flex flex-wrap gap-2 align-items-center">
           <span id="sessionBadge" class="session-badge" title="Sesión activa"></span>
           <button id="manageCategoriesBtn" class="btn btn-outline-light btn-sm">Categorías</button>
