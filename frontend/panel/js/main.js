@@ -1604,9 +1604,9 @@ async function abrirFormularioEmpresa() {
                 <fieldset class="kaja-form-card">
                   <legend><i class="fa-solid fa-key"></i> Contrasena de acceso</legend>
                   <label class="form-label" for="adminPassword">Contrasena (minimo 8 caracteres)</label>
-                  <input id="adminPassword" type="password" class="form-control" placeholder="Minimo 8 caracteres" required>
+                  ${passwordInput('adminPassword', 'Minimo 8 caracteres')}
                   <label class="form-label" for="adminPassword2">Repetir contrasena</label>
-                  <input id="adminPassword2" type="password" class="form-control" placeholder="Repite la contrasena" required>
+                  ${passwordInput('adminPassword2', 'Repite la contrasena')}
                   <p class="kaja-form-hint"><i class="fa-solid fa-circle-info"></i> Guarda esta contrasena: es la que usara el usuario para entrar.</p>
                 </fieldset>
               </div>
@@ -1941,13 +1941,17 @@ async function loadAdminSectionApi(section) {
     }
 
     if (section === 'roles') {
-      const roles = await KajaApi.roles();
+      const esDev = esDesarrollador();
+      const roles = (await KajaApi.roles()).filter((rol) => esDev || !['DESARROLLADOR', 'DEVELOPER'].includes(String(rol.nombre || '').toUpperCase()));
       content.innerHTML = `
-        <div class="subheader"><div><h1>Roles</h1><p>Permisos por perfil</p></div></div>
+        <div class="subheader"><div><h1>Roles</h1><p>Permisos por perfil${esDev ? '' : ' (solo consulta)'}</p></div></div>
         <div class="admin-manager-grid"><section class="admin-card-panel wide"><div class="admin-manager-table-wrap">
           <table class="admin-manager-table table table-dark table-striped table-hover align-middle">
             <thead><tr><th>Rol</th><th>Permisos</th><th>Acciones</th></tr></thead>
-            <tbody>${roles.map((rol) => `<tr><td>${escapeHtml(rol.nombre)}</td><td>${escapeHtml((rol.permisos || []).join(', ') || 'Sin permisos')}</td><td><div class="admin-actions"><button class="btn-link" data-action="editRole" data-id="${rol.id}">Editar</button></div></td></tr>`).join('')}</tbody>
+            <tbody>${roles.map((rol) => {
+              const chips = (rol.permisos || []).map((p) => `<span class="badge bg-secondary">${escapeHtml(String(p))}</span>`).join('') || '<span class="text-muted">Sin permisos</span>';
+              return `<tr><td><strong>${escapeHtml(rol.nombre)}</strong></td><td>${chips}</td><td><div class="admin-actions">${esDev ? `<button class="btn-link" data-action="editRole" data-id="${rol.id}">Editar</button>` : '<span class="text-muted">Solo lectura</span>'}</div></td></tr>`;
+            }).join('') || '<tr><td colspan="3">No se encontraron registros</td></tr>'}</tbody>
           </table>
         </div></section></div>`;
     }
@@ -1978,113 +1982,113 @@ async function loadAdminSectionApi(section) {
           await KajaApi.eliminarEmpresa(id);
           toastKaja('EMPRESA ELIMINADA', 'ok');
         } else if (section === 'usuarios' && action.dataset.action === 'editUser') {
+          const esDev = esDesarrollador();
           const user = (await KajaApi.usuarios({ page: 1, pageSize: 100 })).data.find((item) => String(item.id) === String(id));
-          const nombre = await promptKaja('Nombre completo:', user?.nombre);
-          const usuario = nombre && await promptKaja('Usuario:', user?.usuario);
-          // Dialog para seleccionar rol con desplegable
-          const rolDialogHtml = `
+          if (!user) return toastKaja('Usuario no encontrado', 'warn');
+          const rolOptions = ['ADMINISTRADOR', 'CAJERO', 'INVENTARIO', 'EDITOR']
+            .map((r) => `<option value="${r}" ${String(user.rol).toUpperCase() === r ? 'selected' : ''}>${r.charAt(0) + r.slice(1).toLowerCase()}</option>`).join('');
+          const rolExtra = esDev ? `<option value="DESARROLLADOR" ${String(user.rol).toUpperCase() === 'DESARROLLADOR' ? 'selected' : ''}>Desarrollador</option>` : '';
+          const dialogHtml = `
             <div class="modal fade show" tabindex="-1" style="display:block;background:rgba(2,6,23,.78);backdrop-filter:blur(3px)">
               <div class="modal-dialog modal-dialog-centered modal-sm">
                 <div class="modal-content kaja-modal">
-                  <div class="modal-header"><h5 class="modal-title">Seleccionar Rol</h5></div>
+                  <div class="modal-header"><h5 class="modal-title">Editar Usuario</h5><button type="button" class="btn-close btn-close-white" onclick="this.closest('.modal').remove()" aria-label="Cerrar"></button></div>
                   <div class="modal-body">
-                    <label class="form-label">Rol del usuario:</label>
-                    <select id="editRolSelect" class="form-select">
-                      <option value="ADMINISTRADOR" ${user?.rol === 'ADMINISTRADOR' ? 'selected' : ''}>Administrador</option>
-                      <option value="CAJERO" ${user?.rol === 'CAJERO' ? 'selected' : ''}>Cajero</option>
-                      <option value="INVENTARIO" ${user?.rol === 'INVENTARIO' ? 'selected' : ''}>Inventario</option>
-                      <option value="EDITOR" ${user?.rol === 'EDITOR' ? 'selected' : ''}>Editor</option>
-                    </select>
+                    <div class="row g-3">
+                      <div class="col-12"><label class="form-label">Nombre completo</label><input type="text" id="editUserNombre" class="form-control" value="${escapeHtml(user.nombre)}" required></div>
+                      <div class="col-12"><label class="form-label">Usuario</label><input type="text" id="editUserUsuario" class="form-control" value="${escapeHtml(user.usuario)}" required></div>
+                      <div class="col-12"><label class="form-label">Rol</label><select id="editUserRol" class="form-select">${rolOptions}${rolExtra}</select></div>
+                      <div class="col-12"><label class="form-check"><input class="form-check-input" type="checkbox" id="editUserActivo" ${Number(user.activo) === 1 ? 'checked' : ''}><span class="form-check-label">Activo</span></label></div>
+                      <div class="col-12 mt-3"><label class="form-label">Nueva contraseña (dejar vacío para no cambiar)</label><input type="password" id="editUserPassword" class="form-control" placeholder="Minimo 8 caracteres"></div>
+                    </div>
                   </div>
                   <div class="modal-footer">
                     <button type="button" class="btn btn-outline-secondary btn-sm" onclick="this.closest('.modal').remove()">Cancelar</button>
-                    <button type="button" class="btn btn-kaja btn-sm" id="confirmEditRolBtn">Guardar</button>
+                    <button type="button" class="btn btn-kaja btn-sm" id="confirmEditUserBtn">Guardar cambios</button>
                   </div>
                 </div>
               </div>
-            </div>
-          `;
-          document.body.insertAdjacentHTML('beforeend', rolDialogHtml);
-          const confirmEditRolBtn = document.getElementById('confirmEditRolBtn');
-          const rolDialog = document.querySelector('.modal.show');
-          let rolSeleccionado = null;
-          confirmEditRolBtn.onclick = () => {
-            rolSeleccionado = document.getElementById('editRolSelect').value;
-            rolDialog.remove();
+            </div>`;
+          document.body.insertAdjacentHTML('beforeend', dialogHtml);
+          const confirmEditUserBtn = document.getElementById('confirmEditUserBtn');
+          const userDialog = document.querySelector('.modal.show');
+          let cambios = null;
+          confirmEditUserBtn.onclick = () => {
+            const nombre = document.getElementById('editUserNombre')?.value.trim();
+            const usuario = document.getElementById('editUserUsuario')?.value.trim();
+            const rol = document.getElementById('editUserRol')?.value;
+            const password = document.getElementById('editUserPassword')?.value;
+            if (!nombre || !usuario || !rol) { alertKaja('Nombre, usuario y rol son obligatorios'); return; }
+            const payload = { nombre, usuario, rol, activo: document.getElementById('editUserActivo')?.checked ? 1 : 0 };
+            if (password) payload.password = password;
+            cambios = payload;
+            userDialog.remove();
           };
-          rolDialog.querySelector('.btn-outline-secondary').onclick = () => {
-            rolDialog.remove();
-          };
+          userDialog.querySelector('.btn-close')?.addEventListener('click', () => userDialog.remove());
           await new Promise(resolve => {
             const checkDialog = setInterval(() => {
-              if (!document.querySelector('.modal.show')) {
-                clearInterval(checkDialog);
-                resolve();
-              }
+              if (!document.querySelector('.modal.show')) { clearInterval(checkDialog); resolve(); }
             }, 100);
           });
-          const rol = rolSeleccionado || user?.rol;
-          if (nombre && usuario && rol) await KajaApi.actualizarUsuario(id, { nombre, usuario, rol });
+          if (!cambios) return;
+          await KajaApi.actualizarUsuario(id, cambios);
+          toastKaja('USUARIO ACTUALIZADO', 'ok');
         } else if (section === 'usuarios' && action.dataset.action === 'passwordUser') {
           const password = await promptKaja('Nueva contraseña (mínimo 8 caracteres):');
           if (password) await KajaApi.cambiarPasswordUsuario(id, password);
         } else if (section === 'usuarios' && action.dataset.action === 'toggleUser') {
           await KajaApi.cambiarEstadoUsuario(id, Number(action.dataset.active) !== 1);
         } else if (section === 'roles' && action.dataset.action === 'editRole') {
+          if (!esDesarrollador()) return toastKaja('Solo el desarrollador puede editar roles', 'warn');
           const role = (await KajaApi.roles()).find((item) => String(item.id) === String(id));
-          const nombre = await promptKaja('Nombre del rol:', role?.nombre);
-          if (!nombre) return;
-          /* Obtener todos los permisos disponibles para selección múltiple */
+          if (!role) return toastKaja('Rol no encontrado', 'warn');
           const todosPermisos = await KajaApi.permisos ? await KajaApi.permisos() : [];
-          const permisosActuales = role?.permisos || [];
-          const permisosHtml = todosPermisos.map((p) => `
-            <label class="form-check-label d-block mb-2">
-              <input type="checkbox" class="form-check-input" name="permiso" value="${escapeHtml(p.codigo || p)}" ${permisosActuales.includes(p.codigo || p) ? 'checked' : ''}>
-              ${escapeHtml(p.nombre || p.codigo || p)}
-            </label>
-          `).join('');
-          const permisoDialogHtml = `
+          const permisosActuales = new Set(role.permisos || []);
+          const permisosHtml = todosPermisos.map((p) => {
+            const codigo = String(p.codigo || p);
+            const nombre = String(p.nombre || codigo);
+            return `<label class="form-check-label d-block mb-2"><input type="checkbox" class="form-check-input" name="permiso" value="${escapeHtml(codigo)}" ${permisosActuales.has(codigo) ? 'checked' : ''}> ${escapeHtml(nombre)}</label>`;
+          }).join('');
+          const dialogHtml = `
             <div class="modal fade show" tabindex="-1" style="display:block;background:rgba(2,6,23,.78);backdrop-filter:blur(3px)">
               <div class="modal-dialog modal-dialog-centered modal-lg">
                 <div class="modal-content kaja-modal">
-                  <div class="modal-header"><h5 class="modal-title">Editar Permisos - ${escapeHtml(nombre)}</h5></div>
-                  <div class="modal-body" style="max-height:400px;overflow-y:auto">
+                  <div class="modal-header"><h5 class="modal-title">Editar Rol - ${escapeHtml(role.nombre)}</h5><button type="button" class="btn-close btn-close-white" onclick="this.closest('.modal').remove()" aria-label="Cerrar"></button></div>
+                  <div class="modal-body">
+                    <div class="mb-3"><label class="form-label">Nombre del rol</label><input type="text" id="editRoleNombre" class="form-control" value="${escapeHtml(role.nombre)}" required></div>
                     <label class="form-label">Selecciona los permisos para este rol:</label>
-                    <div class="border rounded p-3 bg-dark">
-                      ${permisosHtml || '<p class="text-muted">Sin permisos disponibles</p>'}
-                    </div>
+                    <div class="border rounded p-3 bg-dark" style="max-height:360px;overflow-y:auto">${permisosHtml || '<p class="text-muted">Sin permisos disponibles</p>'}</div>
                   </div>
                   <div class="modal-footer">
                     <button type="button" class="btn btn-outline-secondary btn-sm" onclick="this.closest('.modal').remove()">Cancelar</button>
-                    <button type="button" class="btn btn-kaja btn-sm" id="confirmPermisoBtn">Guardar permisos</button>
+                    <button type="button" class="btn btn-kaja btn-sm" id="confirmEditRoleBtn">Guardar rol</button>
                   </div>
                 </div>
               </div>
-            </div>
-          `;
-          document.body.insertAdjacentHTML('beforeend', permisoDialogHtml);
-          const confirmPermisoBtn = document.getElementById('confirmPermisoBtn');
-          const permisoDialog = document.querySelector('.modal.show');
-          let permisosSeleccionados = null;
-          confirmPermisoBtn.onclick = () => {
-            const checks = permisoDialog.querySelectorAll('input[name="permiso"]:checked');
-            permisosSeleccionados = Array.from(checks).map(cb => cb.value);
-            permisoDialog.remove();
+            </div>`;
+          document.body.insertAdjacentHTML('beforeend', dialogHtml);
+          const confirmEditRoleBtn = document.getElementById('confirmEditRoleBtn');
+          const rolDialog = document.querySelector('.modal.show');
+          let rolSeleccionado = null;
+          confirmEditRoleBtn.onclick = () => {
+            const nombre = document.getElementById('editRoleNombre')?.value.trim();
+            const checks = rolDialog.querySelectorAll('input[name="permiso"]:checked');
+            const permisosSeleccionados = Array.from(checks).map(cb => cb.value);
+            if (!nombre) { alertKaja('El nombre del rol es obligatorio'); return; }
+            rolSeleccionado = { nombre, permisos: permisosSeleccionados };
+            rolDialog.remove();
           };
-          permisoDialog.querySelector('.btn-outline-secondary').onclick = () => {
-            permisoDialog.remove();
-          };
+          rolDialog.querySelector('.btn-close')?.addEventListener('click', () => rolDialog.remove());
+          const cancelRoleBtn = rolDialog.querySelector('.btn-outline-secondary');
+          if (cancelRoleBtn) cancelRoleBtn.onclick = () => rolDialog.remove();
           await new Promise(resolve => {
             const checkDialog = setInterval(() => {
-              if (!document.querySelector('.modal.show')) {
-                clearInterval(checkDialog);
-                resolve();
-              }
+              if (!document.querySelector('.modal.show')) { clearInterval(checkDialog); resolve(); }
             }, 100);
           });
-          if (permisosSeleccionados === null) return;
-          const aEnviar = permisosSeleccionados.length ? permisosSeleccionados : (role?.permisos || []);
-          await KajaApi.actualizarRol(id, { nombre, permisos: aEnviar });
+          if (!rolSeleccionado) return;
+          await KajaApi.actualizarRol(id, rolSeleccionado);
+          toastKaja('ROL ACTUALIZADO', 'ok');
         }
         loadSection(section);
       } catch (error) { toastKaja(error.message || 'No se pudo completar la acción', 'err'); }
@@ -3299,6 +3303,16 @@ function loadSection(section) {
                 <th style="border:1px solid rgba(250,204,21,.4);">Estado</th>
                 <th style="border:1px solid rgba(250,204,21,.4);">Acciones</th>
               </tr>
+              <tr class="inventory-filter-row">
+                <td></td>
+                <td><input type="text" class="inventory-filter-input" data-col="codigo" placeholder="filtrar código..." /></td>
+                <td><input type="text" class="inventory-filter-input" data-col="nombre" placeholder="filtrar producto..." /></td>
+                <td><input type="text" class="inventory-filter-input" data-col="categoria" placeholder="filtrar categoría..." /></td>
+                <td><input type="text" class="inventory-filter-input" data-col="stock" placeholder="filtrar stock..." /></td>
+                <td><input type="text" class="inventory-filter-input" data-col="precio" placeholder="filtrar precio..." /></td>
+                <td><select class="inventory-filter-select" data-col="estado"><option value="">Estado</option><option value="Activo">Activo</option><option value="Inactivo">Inactivo</option></select></td>
+                <td></td>
+              </tr>
             </thead>
             <tbody id="inventoryDynamicBody">
               <tr><td colspan="8" class="text-center text-muted">Cargando inventario...</td></tr>
@@ -3323,6 +3337,7 @@ function loadSection(section) {
 let searchQuery = "";
 let sortCampo = "id";
 let sortDireccion = "asc";
+const filtrosColumna = {};
 const aplicarOrden = () => {
   localStorage.setItem("kajaInventarioOrden", `${sortCampo}|${sortDireccion}`);
 };
@@ -3349,10 +3364,37 @@ const ordenarProductos = (lista, campo, direccion) => {
       } else if (activeCategoryFilter && activeCategoryFilter !== 'Todos') {
         items = items.filter((p) => String(p.categoria || '').trim().toLowerCase() === String(activeCategoryFilter).trim().toLowerCase());
       }
+      const q = String(searchQuery || '').trim().toLowerCase();
+      if (q) {
+        items = items.filter((p) =>
+          String(p.nombre || '').toLowerCase().includes(q) ||
+          String(p.codigo || '').toLowerCase().includes(q) ||
+          String(p.descripcion || '').toLowerCase().includes(q) ||
+          String(p.categoria || '').toLowerCase().includes(q)
+        );
+      }
+      /* Filtros por columna (estilo Excel) */
+      Object.entries(filtrosColumna).forEach(([col, valor]) => {
+        if (!valor) return;
+        const v = String(valor).trim().toLowerCase();
+        items = items.filter((p) => {
+          if (col === 'estado') {
+            const estado = Number(p.activo ?? 1) === 1 ? 'Activo' : 'Inactivo';
+            return String(estado).toLowerCase().includes(v);
+          }
+          return String(p[col] || '').toLowerCase().includes(v);
+        });
+      });
 
+      const totalProductos = productos.length;
       const totalFiltered = items.length;
       pageCount = Math.max(1, Math.ceil(totalFiltered / pageSize));
       if (currentPage > pageCount) currentPage = pageCount;
+
+      const badgeTotal = document.getElementById('inventoryTotalBadge');
+      if (badgeTotal) badgeTotal.textContent = `${totalProductos} productos`;
+      const badgeFiltered = document.getElementById('inventoryFilteredBadge');
+      if (badgeFiltered) badgeFiltered.textContent = `${totalFiltered} productos`;
 
       const start = (currentPage - 1) * pageSize;
       const slice = items.slice(start, start + pageSize);
@@ -3409,6 +3451,22 @@ const ordenarProductos = (lista, campo, direccion) => {
       });
     });
 
+    /* Filtros por columna (estilo Excel): se aplican al teclear y reinician la paginación */
+    document.querySelectorAll('.inventory-filter-input').forEach((input) => {
+      input.addEventListener('input', () => {
+        filtrosColumna[input.dataset.col] = input.value;
+        currentPage = 1;
+        renderPage();
+      });
+    });
+    document.querySelectorAll('.inventory-filter-select').forEach((select) => {
+      select.addEventListener('change', () => {
+        filtrosColumna[select.dataset.col] = select.value;
+        currentPage = 1;
+        renderPage();
+      });
+    });
+
     document.getElementById('inventoryPrevPage')?.addEventListener('click', () => {
       if (currentPage > 1) { currentPage -= 1; renderPage(); }
     });
@@ -3425,8 +3483,10 @@ const ordenarProductos = (lista, campo, direccion) => {
       } catch (error) {
         const cuerpo = document.getElementById('inventoryDynamicBody');
         if (cuerpo) cuerpo.innerHTML = `<tr><td colspan="8" class="text-center text-danger">${escapeHtml(error.message || 'No se pudo cargar el inventario')}</td></tr>`;
-        const badge = document.getElementById('inventoryCountBadge');
-        if (badge) badge.textContent = 'Error';
+        const badgeTotal = document.getElementById('inventoryTotalBadge');
+        if (badgeTotal) badgeTotal.textContent = 'Error';
+        const badgeFiltered = document.getElementById('inventoryFilteredBadge');
+        if (badgeFiltered) badgeFiltered.textContent = 'Error';
         const info = document.getElementById('inventoryPageInfo');
         if (info) info.textContent = 'Pagina 1 de 1';
         return;
@@ -3562,6 +3622,16 @@ const ordenarProductos = (lista, campo, direccion) => {
   }
 }
 
+/* INPUT DE CONTRASEÑA CON BOTON "OJITO" PARA MOSTRAR/OCULTAR */
+function passwordInput(id, placeholder, autocomplete = 'current-password') {
+  return `
+    <div class="password-wrap">
+      <input id="${id}" class="form-control bg-dark text-light border-secondary" type="password" placeholder="${escapeHtml(placeholder)}" autocomplete="${autocomplete}" />
+      <button type="button" class="password-toggle" data-for="${id}" aria-label="Mostrar contrasena" title="Mostrar contrasena"><i class="fa-solid fa-eye"></i></button>
+    </div>
+  `;
+}
+
 function renderLogin() {
   const isSelectMode = state.loginMode === 'select';
   const isCompanyMode = state.loginMode === 'company';
@@ -3662,7 +3732,7 @@ function renderLogin() {
                 </div>
                 <div class="mb-3">
                   <label class="form-label" for="companyPassword">Contrasena de la empresa</label>
-                  <input id="companyPassword" class="form-control bg-dark text-light border-secondary" type="password" placeholder="Contrasena" autocomplete="current-password" />
+                  ${passwordInput('companyPassword', 'Contrasena', 'current-password')}
                 </div>
                 <button type="submit" class="btn btn-kaja w-100 fw-semibold">Validar empresa</button>
               </form>
@@ -3728,7 +3798,7 @@ function renderLogin() {
                 </div>
                 <div class="mb-3">
                   <label class="form-label" for="staffPassword">Contrasena</label>
-                  <input id="staffPassword" class="form-control bg-dark text-light border-secondary" type="password" placeholder="Contrasena" autocomplete="current-password" />
+                  ${passwordInput('staffPassword', 'Contrasena', 'current-password')}
                 </div>
                 <button type="submit" class="btn btn-kaja w-100 fw-semibold">Entrar al sistema</button>
               </form>
@@ -3881,6 +3951,18 @@ function renderLogin() {
       }
     }) || '../landing/index.html';
     window.location.href = target;
+  });
+
+  /* BOTONES OJITO: mostrar/ocultar contrasena en los inputs de login */
+  document.querySelectorAll('.password-toggle').forEach((btn) => {
+    btn.onclick = () => {
+      const input = document.getElementById(btn.dataset.for);
+      if (!input) return;
+      const mostrar = input.type === 'password';
+      input.type = mostrar ? 'text' : 'password';
+      btn.innerHTML = mostrar ? '<i class="fa-solid fa-eye-slash"></i>' : '<i class="fa-solid fa-eye"></i>';
+      btn.setAttribute('aria-label', mostrar ? 'Ocultar contrasena' : 'Mostrar contrasena');
+    };
   });
 }
 

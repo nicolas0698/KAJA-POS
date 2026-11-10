@@ -3519,3 +3519,544 @@ button.menu-item.active {
   from { opacity: 0; }
   to { opacity: 1; }
 }
+
+/* FILTROS DE COLUMNA DEL INVENTARIO (estilo Excel) */
+.inventory-filter-row th,
+.inventory-filter-row td {
+  padding: 4px 8px !important;
+  font-size: 0.7rem;
+  vertical-align: middle;
+}
+.inventory-filter-row th {
+  border-bottom: 1px solid rgba(250,204,21,.25) !important;
+}
+.inventory-filter-row input,
+.inventory-filter-row select {
+  width: 100%;
+  padding: 4px 6px;
+  font-size: 0.72rem;
+  background: rgba(15,23,42,0.6);
+  border: 1px solid rgba(250,204,21,.25);
+  color: #f8fafc;
+  border-radius: 6px;
+  box-sizing: border-box;
+}
+.inventory-filter-row input::placeholder {
+  color: rgba(203,213,225,.55);
+}
+.inventory-filter-row select {
+  appearance: none;
+  background-image: linear-gradient(45deg, transparent 50%, #facc15 50%), linear-gradient(135deg, #facc15 50%, transparent 50%);
+  background-position: calc(100% - 8px) 6px, calc(100% - 8px) 10px;
+  background-size: 5px 5px, 5px 5px;
+  background-repeat: no-repeat;
+  padding-right: 20px;
+}
+.inventory-filter-row input:focus,
+.inventory-filter-row select:focus {
+  border-color: rgba(56,189,248,.7);
+  outline: none;
+  box-shadow: 0 0 0 2px rgba(56,189,248,.12);
+}
+
+/* ════════════════════════════════════════════════════════════════════
+   LOGIN MODERNO — estilo limpio tipo Tailwind (fondos, blur, rings,
+   tarjetas elevadas, inputs oscuros y botones KAJA)
+   ════════════════════════════════════════════════════════════════════ */
+
+.login-screen {
+  position: relative;
+  min-height: 100vh;
+  padding: 28px 18px 52px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse at 15% 20%, rgba(56,189,248,0.10) 0%, transparent 45%),
+    radial-gradient(ellipse at 85% 75%, rgba(250,204,21,0.08) 0%, transparent 45%),
+    radial-gradient(ellipse at 50% 50%, rgba(99,102,241,0.06) 0%, transparent 60%),
+    linear-gradient(180deg, #020817 0%, #0f172a 45%, #111827 100%);
+}
+
+.login-screen::before,
+.login-screen::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+}
+.login-screen::before {
+  background-image:
+    radial-gradient(1.5px 1.5px at 10% 15%, rgba(56,189,248,0.55) 0%, transparent 100%),
+    radial-gradient(1px   1px   at 22% 80%, rgba(250,204,21,0.45) 0%, transparent 100%),
+    radial-gradient(2px   2px   at 40% 35%, rgba(56,189,248,0.35) 0%, transparent 100%),
+    radial-gradient(1px   1px   at 60% 65%, rgba(250,204,21,0.4)  0%, transparent 100%),
+    radial-gradient(1.5px 1.5px at 75% 20%, rgba(99,102,241,0.45) 0%, transparent 100%);
+  animation: kajaFloat 8s ease-in-out infinite;
+}
+.login-screen::after {
+  background-image:
+    radial-gradient(1px 1px at 5%  60%, rgba(56,189,248,0.3)  0%, transparent 100%),
+    radial-gradient(2px 2px at 35% 10%, rgba(250,204,21,0.35) 0%, transparent 100%);
+  animation: kajaFloat 12s ease-in-out infinite reverse;
+}
+
+.login-shell {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  max-width: 960px;
+  margin: 0 auto;
+}
+
+.login-brand-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 18px 22px;
+  margin-bottom: 26px;
+  border-radius: 18px;
+  border: 1px solid rgba(56, 189, 248, 0.22);
+  background: rgba(15, 23, 42, 0.72);
+  box-shadow: 0 18px 35px rgba(2, 6, 23, 0.35);
+  backdrop-filter: blur(12px);
+}
+
+.brand-mark {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.kaja-logo-mini {
+  width: 48px;
+  height: 48px;
+  object-fit: contain;
+  border-radius: 12px;
+  background: rgba(250, 204, 21, 0.10);
+  padding: 4px;
+  filter: drop-shadow(0 0 12px rgba(250, 204, 21, 0.25));
+}
+
+.brand-mark-text strong {
+  display: block;
+  color: #f8fafc;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  font-size: 1.15rem;
+}
+.brand-mark-text small {
+  display: block;
+  color: #94a3b8;
+  font-size: 0.7rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  margin-top: 2px;
+}
+
+.brand-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgba(250, 204, 21, 0.12);
+  border: 1px solid rgba(250, 204, 21, 0.35);
+  color: #facc15;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.login-header {
+  text-align: center;
+  margin-bottom: 26px;
+}
+
+.login-header .eyebrow {
+  display: inline-block;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: rgba(56, 189, 248, 0.12);
+  border: 1px solid rgba(56, 189, 248, 0.28);
+  color: #7dd3fc;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  margin-bottom: 10px;
+}
+
+.login-header h1 {
+  margin: 0 0 8px;
+  font-size: 2rem;
+  font-weight: 800;
+  color: #f8fafc;
+  letter-spacing: -0.02em;
+}
+
+.login-subtitle {
+  margin: 0;
+  color: #cbd5e1;
+  font-size: 0.92rem;
+  line-height: 1.5;
+}
+
+.btn-login-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 14px;
+  padding: 8px 14px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: #cbd5e1;
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  border-radius: 10px;
+  background: rgba(15, 23, 42, 0.6);
+  transition: all 0.2s ease;
+}
+.btn-login-back:hover {
+  color: #f8fafc;
+  border-color: rgba(250, 204, 21, 0.5);
+  background: rgba(250, 204, 21, 0.12);
+}
+
+/* GRID de selección */
+.login-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(260px, 1fr));
+  gap: 18px;
+  margin-bottom: 18px;
+}
+@media (max-width: 900px) {
+  .login-grid { grid-template-columns: repeat(2, minmax(240px, 1fr)); }
+}
+@media (max-width: 600px) {
+  .login-grid { grid-template-columns: 1fr; }
+}
+
+.login-card {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 420px;
+  border-radius: 20px;
+  border: 1px solid rgba(148, 163, 184, 0.12);
+  background: linear-gradient(180deg, rgba(17, 24, 39, 0.85), rgba(15, 23, 42, 0.75));
+  color: #f8fafc;
+  box-shadow: 0 20px 35px rgba(2, 6, 23, 0.3);
+  transition: transform 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
+  cursor: pointer;
+}
+.login-card:hover {
+  transform: translateY(-4px);
+  border-color: rgba(56, 189, 248, 0.35);
+  box-shadow: 0 24px 48px rgba(2, 6, 23, 0.4);
+}
+
+.login-card-identity {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 16px 18px 12px;
+}
+
+.card-mark {
+  width: 52px;
+  height: 52px;
+  border-radius: 14px;
+  display: grid;
+  place-items: center;
+  font-size: 1.35rem;
+  color: #111827;
+  box-shadow: 0 10px 20px rgba(0,0,0,0.25);
+}
+.company-mark { background: linear-gradient(135deg, rgba(16, 185, 129, 0.9), rgba(52, 211, 153, 0.8)); }
+.admin-mark   { background: linear-gradient(135deg, rgba(56, 189, 248, 0.9), rgba(59, 130, 246, 0.8)); }
+.guest-mark   { background: linear-gradient(135deg, rgba(168, 85, 247, 0.9), rgba(139, 92, 246, 0.8)); }
+
+.login-card-identity div > span {
+  display: block;
+  font-size: 0.68rem;
+  color: #94a3b8;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  margin-bottom: 2px;
+}
+.login-card-identity div > strong {
+  display: block;
+  font-size: 0.95rem;
+  color: #f8fafc;
+  font-weight: 700;
+}
+
+.login-card h2 {
+  margin: 14px 18px 6px;
+  font-size: 1.1rem;
+  color: #f8fafc;
+  font-weight: 700;
+}
+
+.login-card p.helper-text,
+.helper-text {
+  margin: 4px 18px 14px;
+  font-size: 0.78rem;
+  color: #94a3b8;
+  line-height: 1.5;
+}
+
+.login-card .btn-kaja {
+  margin: 0 18px 18px;
+  width: auto;
+  padding: 12px 20px;
+  font-size: 0.9rem;
+  font-weight: 700;
+  align-self: center;
+}
+
+.login-note {
+  text-align: center;
+  margin-top: 14px;
+  font-size: 0.82rem;
+  color: #94a3b8;
+}
+.login-note i { color: #7dd3fc; margin-right: 6px; }
+
+/* PANEL de paso (empresa / staff centrado) */
+.login-panel {
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  min-height: 560px;
+}
+
+.login-panel .login-card {
+  width: 100%;
+  max-width: 440px;
+  min-height: auto;
+  padding: 0;
+  position: relative;
+  overflow: hidden;
+}
+
+.login-panel .login-card-identity {
+  padding: 18px 22px 14px;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.12);
+  background: rgba(15, 23, 42, 0.5);
+}
+
+.login-panel .login-card h2 {
+  margin: 16px 22px 4px;
+  font-size: 1.35rem;
+}
+
+.login-panel .login-panel p.helper-text,
+.login-panel .helper-text {
+  margin: 0 22px 18px;
+  text-align: left;
+}
+
+.login-form {
+  padding: 0 22px 26px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.login-form .mb-3 {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.login-form .form-label {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #cbd5e1;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.password-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.password-wrap .form-control {
+  width: 100%;
+  padding-right: 44px;
+  background: rgba(15, 23, 42, 0.8);
+  border: 1px solid rgba(148, 163, 184, 0.2);
+  color: #f8fafc;
+  border-radius: 10px;
+  font-size: 0.95rem;
+  transition: all 0.2s ease;
+}
+.password-wrap .form-control:focus {
+  border-color: rgba(56, 189, 248, 0.8);
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.15);
+  background: rgba(15, 23, 42, 0.9);
+}
+
+.password-toggle {
+  position: absolute;
+  right: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  background: transparent;
+  border: none;
+  color: #94a3b8;
+  cursor: pointer;
+  padding: 6px;
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: color 0.2s ease;
+}
+.password-toggle:hover { color: #facc15; }
+.password-toggle i { font-size: 1.1rem; }
+
+.login-panel .login-form .form-control {
+  padding-right: 44px;
+}
+
+.login-form button[type="submit"],
+.login-panel .btn-kaja.w-100 {
+  margin-top: 8px;
+  width: 100%;
+  padding: 14px;
+  font-size: 0.95rem;
+  font-weight: 700;
+  border-radius: 10px;
+  box-shadow: 0 14px 24px rgba(250, 204, 21, 0.25);
+}
+
+.login-message {
+  margin-top: 10px;
+  min-height: 22px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  text-align: center;
+}
+.login-message.error { color: #fca5a5; }
+
+.btn-secondary.w-100 {
+  margin-top: 10px;
+  width: 100%;
+  padding: 10px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  border-radius: 10px;
+  background: rgba(148, 163, 184, 0.15);
+  color: #cbd5e1;
+  border: 1px solid rgba(148, 163, 184, 0.25);
+}
+.btn-secondary.w-100:hover {
+  background: rgba(148, 163, 184, 0.3);
+  color: #f8fafc;
+}
+
+/* Picker de usuarios */
+.kaja-picker-label {
+  margin: 16px 22px 8px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: #94a3b8;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+}
+.kaja-user-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0 22px 16px;
+}
+.kaja-user-chip {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  border: 1px solid rgba(148, 163, 184, 0.15);
+  background: rgba(15, 23, 42, 0.6);
+  color: #f8fafc;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  text-align: left;
+}
+.kaja-user-chip:hover {
+  border-color: rgba(250, 204, 21, 0.45);
+  background: rgba(250, 204, 21, 0.1);
+}
+.kaja-user-chip.selected {
+  border-color: rgba(56, 189, 248, 0.6);
+  background: rgba(56, 189, 248, 0.15);
+  box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.4);
+}
+.kaja-user-avatar {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  background: rgba(250, 204, 21, 0.2);
+  color: #111827;
+  font-weight: 800;
+  font-size: 0.85rem;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+.kaja-user-data strong {
+  display: block;
+  font-size: 0.9rem;
+  color: #f8fafc;
+}
+.kaja-user-data small {
+  display: block;
+  font-size: 0.75rem;
+  color: #94a3b8;
+}
+
+.kaja-company-ok {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 22px 16px;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.12);
+  background: rgba(16, 185, 129, 0.1);
+  border-radius: 0 0 14px 14px;
+}
+.kaja-company-ok i { color: #34d399; font-size: 1.1rem; }
+.kaja-company-ok span { font-weight: 700; color: #f8fafc; }
+.kaja-company-ok small { color: #94a3b8; font-size: 0.78rem; }
+
+.kaja-pulse { animation: kajaPulse 0.9s ease-in-out; }
+
+/* Tarjetas activas (paso 2) */
+.login-card.active-card {
+  border-color: rgba(56, 189, 248, 0.5);
+  box-shadow: 0 24px 48px rgba(2, 6, 23, 0.45), 0 0 0 1px rgba(56, 189, 248, 0.2);
+  transform: scale(1.02);
+}
+
+.kaja-card-wide { max-width: 520px; }
+
+/* Modal credenciales empresa creada (mantener legibilidad oscura) */
+.kaja-modal-ok .kaja-credentials div {
+  display: flex;
+  justify-content: space-between;
+  padding: 8px 0;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.1);
+  font-size: 0.9rem;
+}
+.kaja-modal-ok .kaja-credentials div span { color: #94a3b8; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.06em; }
+.kaja-modal-ok .kaja-credentials div strong { color: #f8fafc; font-weight: 700; }
+
