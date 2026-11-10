@@ -1,20 +1,64 @@
 const UsuarioService = require('../services/usuario.service');
+const PlanService = require('../services/plan.service');
+const Auditoria = require('../services/auditoria.service');
+
+const esDesarrollador = (req) =>
+    ['DESARROLLADOR', 'DEVELOPER'].includes(String(req.usuario?.rol || '').toUpperCase());
+
+/* DESARROLLADOR TOTAL (plataforma): puede operar usuarios de otra empresa
+   indicando empresa_id (query/body). El resto queda acotado a su empresa. */
+const empresaObjetivo = (req, fuente = {}) => {
+    if (esDesarrollador(req)) {
+        const raw = fuente.empresa_id ?? req.query?.empresa_id ?? req.body?.empresa_id;
+        const id = Number(raw);
+        if (Number.isFinite(id) && id > 0) return id;
+    }
+    return req.usuario.empresa_id;
+};
 
 const listar = async (req, res) => {
     try {
-        const result = await UsuarioService.listar(req.usuario.empresa_id, req.query);
-        return res.json({ data: result.rows, meta: { total: result.total, page: result.page, pageSize: result.pageSize } });
+        const empresaId = empresaObjetivo(req, req.query);
+        if (!empresaId) return res.status(400).json({ mensaje: 'Debes indicar una empresa válida' });
+        const result = await UsuarioService.listar(empresaId, req.query);
+        return res.json({ data: result.rows, meta: { total: result.total, page: result.page, pageSize: result.pageSize, empresa_id: empresaId } });
     } catch (error) { return res.status(500).json({ mensaje: 'No se pudieron cargar los usuarios' }); }
 };
 
-const obtener = async (req, res) => {
-    const user = await UsuarioService.obtenerPorId(req.params.id, req.usuario.empresa_id);
-    return user ? res.json(user) : res.status(404).json({ mensaje: 'Usuario no encontrado' });
-};
-
+/* LIMITE DE USUARIOS POR PLAN (fase 3): el alta se corta en el BACKEND
+   con 403 LIMITE_USUARIOS. El desarrollador no tiene limite y puede crear
+   usuarios (cajero/admin/inventario) en la empresa que indique. */
 const crear = async (req, res) => {
     try {
-        const user = await UsuarioService.crear(req.usuario.empresa_id, req.body || {});
+        const esDev = esDesarrollador(req);
+        const empresaId = empresaObjetivo(req, req.body || {});
+        if (!empresaId) return res.status(400).json({ mensaje: 'Debes indicar la empresa del usuario' });
+
+        if (!esDev) {
+            const [plan, actuales] = await Promise.all([
+                PlanService.obtenerPlan(empresaId),
+                PlanService.contarUsuarios(empresaId)
+            ]);
+            const limite = plan?.limite_usuarios ?? 0;
+
+            if (actuales >= limite) {
+                return res.status(403).json({
+                    codigo: 'LIMITE_USUARIOS',
+                    mensaje: `Tu plan permite hasta ${limite} usuario(s) activos. Actualiza a PRO para agregar más.`,
+                    limite,
+                    actuales,
+                    plan: plan?.plan || 'FREE'
+                });
+            }
+        }
+
+        const user = await UsuarioService.crear(empresaId, req.body || {});
+        await Auditoria.registrar({
+            empresaId,
+            usuarioId: req.usuario?.id || null,
+            accion: 'USUARIO_CREADO',
+            detalle: `Usuario creado: ${user?.usuario || user?.id || 'desconocido'} (empresa ${empresaId}${esDev ? ', por desarrollador' : ''})`
+        });
         return res.status(201).json({ mensaje: 'Usuario creado correctamente', data: user });
     } catch (error) {
         const status = /ya existe/i.test(error.message) ? 409 : 400;
@@ -24,7 +68,8 @@ const crear = async (req, res) => {
 
 const actualizar = async (req, res) => {
     try {
-        const user = await UsuarioService.actualizar(req.usuario.empresa_id, req.params.id, req.body || {});
+        const empresaId = empresaObjetivo(req, req.body || {});
+        const user = await UsuarioService.actualizar(empresaId, req.params.id, req.body || {});
         return res.json({ mensaje: 'Usuario actualizado correctamente', data: user });
     } catch (error) {
         const status = /ya existe/i.test(error.message) ? 409 : 400;
@@ -34,16 +79,18 @@ const actualizar = async (req, res) => {
 
 const cambiarEstado = async (req, res) => {
     try {
-        await UsuarioService.cambiarEstado(req.params.id, req.usuario.empresa_id, Boolean(req.body?.activo));
+        const empresaId = empresaObjetivo(req, req.body || {});
+        await UsuarioService.cambiarEstado(req.params.id, empresaId, Boolean(req.body?.activo));
         return res.json({ mensaje: 'Estado de usuario actualizado correctamente' });
     } catch (error) { return res.status(500).json({ mensaje: 'No se pudo actualizar el estado del usuario' }); }
 };
 
 const cambiarPassword = async (req, res) => {
     try {
-        await UsuarioService.cambiarPassword(req.usuario.empresa_id, req.params.id, req.body?.password);
+        const empresaId = empresaObjetivo(req, req.body || {});
+        await UsuarioService.cambiarPassword(empresaId, req.params.id, req.body?.password);
         return res.json({ mensaje: 'Contraseña actualizada correctamente' });
     } catch (error) { return res.status(400).json({ mensaje: error.message }); }
 };
 
-module.exports = { listar, obtener, crear, actualizar, cambiarEstado, cambiarPassword };
+module.exports = { listar, crear, actualizar, cambiarEstado, cambiarPassword };

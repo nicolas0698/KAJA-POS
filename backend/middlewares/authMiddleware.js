@@ -1,6 +1,8 @@
 const jwt = require('jsonwebtoken');
 
-const JWT_SECRET = process.env.JWT_SECRET || 'dev_secret_change_me';
+/* El secreto se valida una sola vez en config/secretos.js (falla al arrancar
+   en produccion si sigue con el valor de ejemplo). */
+const { JWT_SECRET } = require('../config/secretos');
 
 const authMiddleware = (req, res, next) => {
     const authHeader = String(req.headers.authorization || '');

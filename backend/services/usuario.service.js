@@ -32,7 +32,6 @@ const cambiarPassword = async (empresaId, id, password) => {
 
 module.exports = {
     listar: Usuario.listar,
-    obtenerPorId: Usuario.obtenerPorId,
     crear,
     actualizar,
     cambiarEstado: Usuario.cambiarEstado,

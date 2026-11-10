@@ -65,7 +65,7 @@ const Producto = {
                    (COALESCE(p.precio, 0) - COALESCE(p.precio_compra, 0)) AS utilidad,
                    CASE WHEN COALESCE(p.precio, 0) > 0 THEN ROUND(((COALESCE(p.precio, 0) - COALESCE(p.precio_compra, 0)) / p.precio) * 100, 2) ELSE 0 END AS margen_utilidad
             FROM productos_producto p
-            LEFT JOIN categorias c ON c.id = p.categoria_id
+            LEFT JOIN categorias c ON c.id = p.categoria_id AND c.empresa_id = p.empresa_id
             WHERE ${where}
             ORDER BY p.${column} ${direction}`;
 
@@ -79,20 +79,6 @@ const Producto = {
         const [countRows] = await conexion.query(`SELECT COUNT(*) AS total FROM productos_producto p WHERE ${where}`, params);
         const [rows] = await conexion.query(`${baseSelect} LIMIT ? OFFSET ?`, [...params, safePageSize, (safePage - 1) * safePageSize]);
         return { rows, total: Number(countRows[0]?.total || 0), page: safePage, pageSize: safePageSize };
-    },
-
-    async obtenerPorId(id, empresa_id) {
-        const [resultados] = await conexion.query(
-            `SELECT p.*, COALESCE(c.nombre, 'General') AS categoria,
-                    COALESCE(p.precio_compra, 0) AS precio_compra,
-                    COALESCE(p.precio, 0) AS precio_venta,
-                    (COALESCE(p.precio, 0) - COALESCE(p.precio_compra, 0)) AS utilidad
-             FROM productos_producto p
-             LEFT JOIN categorias c ON c.id = p.categoria_id
-             WHERE p.id = ? AND p.empresa_id = ?`,
-            [id, empresa_id]
-        );
-        return resultados[0];
     },
 
     async crear(producto, empresa_id) {
@@ -122,14 +108,37 @@ const Producto = {
         return resultado;
     },
 
-    /* ELIMINADO DEFINITIVO DE PRODUCTO POR ID Y EMPRESA.
-       Se elimina fisicamente del catalogo. Antes de borrarlo se desasocian TODAS las tablas
-       que lo referencian (descubiertas con information_schema), de modo que:
-       - si la columna admite NULL, se desasocia y el historial se conserva;
-       - si es NOT NULL, se vuelve nullable en el momento y luego se desasocia;
-       - solo si eso no es posible, se borra la fila dependiente.
-       Asi el DELETE nunca falla por FK (ER_ROW_IS_REFERENCED_2). */
-    async eliminar(id, empresa_id, forzar = true) {
+    /* BORRADO DE PRODUCTO (2.2) — DOS MODOS DISTINTOS:
+       - forzar=false (POR DEFECTO): DESACTIVACION (soft delete). El producto
+         queda con activo=0: desaparece del catalogo pero se conservan sus
+         ventas, movimientos e historial. Es lo que hace el boton "Desactivar".
+       - forzar=true (?forzar=1): borrado FISICO definitivo. Antes se
+         desasocian TODAS las tablas que lo referencian (descubiertas con
+         information_schema), de modo que:
+         - si la columna admite NULL, se desasocia y el historial se conserva;
+         - si es NOT NULL, se vuelve nullable en el momento y luego se desasocia;
+         - solo si eso no es posible, se borra la fila dependiente.
+         Asi el DELETE nunca falla por FK (ER_ROW_IS_REFERENCED_2). */
+    async eliminar(id, empresa_id, forzar = false) {
+        /* --- MODO SUAVE: desactivar --- */
+        if (!forzar) {
+            const [existentes] = await conexion.query(
+                'SELECT activo FROM productos_producto WHERE id = ? AND empresa_id = ? LIMIT 1',
+                [id, empresa_id]
+            );
+            if (!existentes.length) {
+                throw new Error('El producto no existe o no pertenece a la empresa actual');
+            }
+            if (Number(existentes[0].activo) === 1) {
+                await conexion.query(
+                    'UPDATE productos_producto SET activo = 0 WHERE id = ? AND empresa_id = ?',
+                    [id, empresa_id]
+                );
+            }
+            return { desactivado: true };
+        }
+
+        /* --- MODO FORZADO: borrado fisico definitivo --- */
         const connection = await conexion.getConnection();
         try {
             await connection.beginTransaction();

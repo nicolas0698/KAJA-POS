@@ -1,18 +1,20 @@
 window.KajaApi = (() => {
   const getApiCandidates = () => {
+    /* Si index.html ya definio la lista (o una URL explicita), ESA es la
+       lista: nunca se mezcla con orignes locales ni con dominios ajenos. */
     const configured = (window.KAJA_CONFIG && window.KAJA_CONFIG.apiCandidates) || [];
+    if (configured.length) return configured;
+
     const fallback = [
       (window.KAJA_CONFIG && window.KAJA_CONFIG.apiBase) || window.__KAJA_API_BASE__ || '',
       window.location.protocol !== 'file:' ? `${window.location.origin}/api` : '',
-      'http://localhost:3100/api',
-      'http://localhost:3000/api',
-      'https://proyecto-kaja-production.up.railway.app/api'
+      'http://localhost:3000/api'
     ].filter(Boolean).map((value) => String(value).replace(/\/+$/, ''));
 
-    return [...new Set([...configured, ...fallback])];
+    return [...new Set(fallback)];
   };
 
-  const getApiBase = () => getApiCandidates()[0] || 'http://localhost:3100/api';
+  const getApiBase = () => getApiCandidates()[0] || 'http://localhost:3000/api';
 
   const API_URL = getApiBase();
 
@@ -44,10 +46,16 @@ window.KajaApi = (() => {
            otros servidores (asi no se manda el token a produccion por error). */
         if (response.status === 401) {
           localStorage.removeItem('token');
-          throw Object.assign(new Error(body?.mensaje || 'Sesion expirada'), { respuesta: true });
+          throw Object.assign(new Error(body?.mensaje || 'Sesion expirada'), { respuesta: true, status: 401, codigo: body?.codigo || null });
         }
         if (!response.ok) {
-          throw Object.assign(new Error(body?.mensaje || 'No se pudo completar la solicitud'), { respuesta: true });
+          /* Se conserva `codigo` (p.ej. PLAN_REQUIERE_PRO, LIMITE_USUARIOS)
+             para que la interfaz pueda reaccionar de forma distinta. */
+          throw Object.assign(new Error(body?.mensaje || 'No se pudo completar la solicitud'), {
+            respuesta: true,
+            status: response.status,
+            codigo: body?.codigo || null
+          });
         }
         return body;
       } catch (error) {
@@ -177,13 +185,15 @@ window.KajaApi = (() => {
     },
     desactivarProducto: async (id) => {
       try {
+        /* Sin ?forzar=1: el backend SOLO desactiva (soft delete) y conserva
+           el historial de ventas. El borrado fisico es eliminarProductoDefinitivo. */
         return await json(`/productos/${id}`, 'DELETE');
       } catch (error) {
         if (!esModoInvitado()) throw error;
         const productos = respaldoLocal('kajaProductos', []);
-        const next = productos.filter((producto) => String(producto.id) !== String(id));
+        const next = productos.map((producto) => String(producto.id) === String(id) ? { ...producto, activo: 0 } : producto);
         localStorage.setItem('kajaProductos', JSON.stringify(next));
-        return { ok: true, eliminado: true };
+        return { ok: true, desactivado: true };
       }
     },
     eliminarProductoDefinitivo: async (id) => {
@@ -227,15 +237,16 @@ window.KajaApi = (() => {
 /* PUENTE FRONTEND-BACKEND: VERIFICA SALUD DEL SERVIDOR Y SINCRONIZA PRODUCTOS Y CATEGORIAS AL CACHE LOCAL */
 (() => {
   /* getApiBase vive dentro del cierre de window.KajaApi: aqui se replica la misma
-     resolucion de candidatos (config, origen, localhost y produccion). */
+     resolucion de candidatos (config explicita, origen del navegador, localhost). */
   const resolveApiBase = () => {
     const configured = (window.KAJA_CONFIG && window.KAJA_CONFIG.apiCandidates) || [];
+    const explícita = (window.KAJA_CONFIG && window.KAJA_CONFIG.apiBase) || window.__KAJA_API_BASE__ || '';
     const candidatos = [
       ...configured,
-      (window.KAJA_CONFIG && window.KAJA_CONFIG.apiBase) || window.__KAJA_API_BASE__ || '',
+      explícita,
       window.location.protocol !== 'file:' ? `${window.location.origin}/api` : ''
     ].filter(Boolean).map((value) => String(value).replace(/\/+$/, ''));
-    return candidatos[0] || 'https://proyecto-kaja-production.up.railway.app/api';
+    return candidatos[0] || 'http://localhost:3000/api';
   };
   const API_BASE = resolveApiBase();
   async function health() {

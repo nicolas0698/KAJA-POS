@@ -9,6 +9,10 @@ const listar = async (empresaId, query = {}) => {
     if (query.hasta) { filters.push('t.fecha <= ?'); params.push(query.hasta); }
     if (query.usuario_id) { filters.push('t.usuario_id = ?'); params.push(query.usuario_id); }
 
+    const page = Number(query.page || 1);
+    const pageSize = Math.min(Number(query.pageSize || 50), 200);
+    const offset = (page - 1) * pageSize;
+
     const [rows] = await conexion.query(
         `SELECT t.id, t.nombre, t.fecha, t.hora_inicio, t.hora_fin, t.estado, t.notas,
                 t.usuario_id, t.fecha_creacion,
@@ -17,8 +21,8 @@ const listar = async (empresaId, query = {}) => {
          LEFT JOIN usuarios u ON u.id = t.usuario_id
          WHERE ${filters.join(' AND ')}
          ORDER BY t.fecha DESC, t.hora_inicio ASC
-         LIMIT 200`,
-        params
+         LIMIT ? OFFSET ?`,
+        [pageSize, offset, ...params]
     );
     return rows;
 };
@@ -59,6 +63,7 @@ const eliminar = async (id, empresaId) => {
    Recibe celdas { usuario_id, fecha, turno } y sincroniza lo que haya cambiado:
    si el turno viene vacio se elimina; si ya existe se actualiza. */
 const asignar = async (empresaId, { desde, hasta, celdas }) => {
+    console.log('[MODELO ASIGNAR] empresaId:', empresaId, 'desde:', desde, 'hasta:', hasta, 'celdas count:', celdas.length, 'first celda:', JSON.stringify(celdas[0]));
     const inicio = String(desde || '').trim();
     const fin = String(hasta || '').trim();
     if (!inicio || !fin) throw new Error('Se necesita el rango de fechas');
@@ -85,8 +90,21 @@ const asignar = async (empresaId, { desde, hasta, celdas }) => {
         .trim()
         .toUpperCase();
 
+    /* Normaliza una fecha que puede venir de MySQL (objeto Date o string ISO)
+       siempre al formato YYYY-MM-DD. */
+    const normalizarFecha = (f) => {
+        if (f instanceof Date) return f.toISOString().slice(0, 10);
+        const s = String(f);
+        return s.includes('T') ? s.slice(0, 10) : s.slice(0, 10);
+    };
+
     const resumen = { creados: 0, actualizados: 0, eliminados: 0, omitidos: 0 };
 
+    /* 5.2: PRIMERO se valida todo el lote SIN tocar la BD y DESPUES se
+       aplican los cambios en UNA sola transaccion. Antes cada celda hacia
+       2-3 consultas sueltas: un fallo a mitad dejaba la semana guardada a
+       medias y el doble de idas y vueltas al servidor. */
+    const validas = [];
     for (const celda of celdas) {
         const usuarioId = Number(celda?.usuario_id || 0);
         const fecha = String(celda?.fecha || '').trim();
@@ -98,57 +116,144 @@ const asignar = async (empresaId, { desde, hasta, celdas }) => {
             resumen.omitidos++;
             continue;
         }
-
-        /* El usuario debe existir y pertenecer a la empresa */
-        const [usuarios] = await conexion.query(
-            'SELECT id FROM usuarios WHERE id = ? AND empresa_id = ? LIMIT 1',
-            [usuarioId, empresaId]
-        );
-        if (!usuarios.length) {
-            resumen.omitidos++;
-            continue;
-        }
-
-        const [existentes] = await conexion.query(
-            'SELECT id FROM turnos WHERE empresa_id = ? AND usuario_id = ? AND fecha = ? LIMIT 1',
-            [empresaId, usuarioId, fecha]
-        );
-        const existente = existentes[0];
-
-        /* Celda vacia = quitar el turno de ese dia */
-        if (!turno) {
-            if (existente) {
-                await conexion.query('DELETE FROM turnos WHERE id = ? AND empresa_id = ?', [existente.id, empresaId]);
-                resumen.eliminados++;
-            }
-            continue;
-        }
-
-        /* Si el turno no existe en la paleta se usa LIBRE. El nombre que se guarda es
-           siempre la clave canonica (MANANA, TARDE...), no la que envio el
-           cliente, para que el panel y el CSS reconozcan la clase .turno-*. */
-        const nombreTurno = Object.prototype.hasOwnProperty.call(HORARIOS, turno) ? turno : 'LIBRE';
-        const horario = HORARIOS[nombreTurno];
-
-        if (existente) {
-            await conexion.query(
-                `UPDATE turnos SET nombre = ?, hora_inicio = ?, hora_fin = ?, estado = 'PROGRAMADO'
-                 WHERE id = ? AND empresa_id = ?`,
-                [nombreTurno, horario[0], horario[1], existente.id, empresaId]
-            );
-            resumen.actualizados++;
-            continue;
-        }
-
-        await conexion.query(
-            `INSERT INTO turnos (empresa_id, usuario_id, nombre, fecha, hora_inicio, hora_fin, estado)
-             VALUES (?, ?, ?, ?, ?, ?, 'PROGRAMADO')`,
-            [empresaId, usuarioId, nombreTurno, fecha, horario[0], horario[1]]
-        );
-        resumen.creados++;
+        validas.push({ usuarioId, fecha, turno });
     }
 
-    return resumen;
+    if (!validas.length) return resumen;
+
+    const usuarioIds = [...new Set(validas.map((celda) => celda.usuarioId))];
+
+    const conn = await conexion.getConnection();
+    try {
+        /* LOTE 1: de una sola vez, que usuarios del lote pertenecen a la empresa.
+           Expandimos manualmente el IN (?) porque mysql2/promise no lo
+           aplanza automático cuando pasamos un array como parámetro único. */
+        const placeholders = usuarioIds.map(() => '?').join(', ');
+        const [usuarios] = await conn.query(
+            `SELECT id FROM usuarios WHERE empresa_id = ? AND id IN (${placeholders})`,
+            [empresaId, ...usuarioIds]
+        );
+        console.log('[DEBUG LOTE1] usuarioIds:', usuarioIds, '-> found:', usuarios.length, 'valid ids:', [...new Set(usuarios.map(u => Number(u.id)))]);
+        const usuariosValidos = new Set(usuarios.map((u) => Number(u.id)));
+
+        /* LOTE 2: de una sola vez, los turnos que ya existen en el rango. */
+        const placeholders2 = usuarioIds.map(() => '?').join(', ');
+        const [existentes] = await conn.query(
+            `SELECT id, usuario_id, fecha, nombre, hora_inicio, hora_fin
+             FROM turnos
+             WHERE empresa_id = ? AND fecha >= ? AND fecha <= ? AND usuario_id IN (${placeholders2})`,
+            [empresaId, inicio, fin, ...usuarioIds]
+        );
+        console.log('[DEBUG LOTE2] existentes count:', existentes.length, 'usuarioIds:', usuarioIds);
+        /* Mapa por usuario+fecha. Si hubiera filas duplicadas se conserva la
+           primera, igual que el antiguo LIMIT 1 por celda.
+           IMPORTANTE: normalizamos la fecha a YYYY-MM-DD para que el mapa
+           coincida correctamente con la clave que construimos abajo. */
+        const porCelda = new Map();
+        for (const fila of existentes) {
+            const fKey = normalizarFecha(fila.fecha);
+            const clave = `${Number(fila.usuario_id)}|${fKey}`;
+            if (!porCelda.has(clave)) porCelda.set(clave, fila);
+        }
+        console.log('[DEBUG porCelda] size:', porCelda.size, 'claves:', [...porCelda.keys()]);
+
+        await conn.beginTransaction();
+
+        for (const { usuarioId, fecha, turno } of validas) {
+            console.log('[DEBUG loop start] validas entry:', { usuarioId, fecha, turno });
+
+            /* El usuario debe existir y pertenecer a la empresa */
+            if (!usuariosValidos.has(usuarioId)) {
+                console.log('[DEBUG omitido] usuario no valido:', usuarioId);
+                resumen.omitidos++;
+                continue;
+            }
+
+            const clave = `${usuarioId}|${fecha}`;
+            const existente = porCelda.get(clave);
+            console.log('[DEBUG existente found]', !!existente, 'clave:', clave, 'porCelda keys count:', porCelda.size, 'existente.fecha:', existente?.fecha);
+
+            /* Celda vacia = quitar el turno de ese dia */
+            if (!turno) {
+                console.log('[DEBUG celda vacia] existente:', !!existente);
+                if (existente) {
+                    console.log('[DEBUG DELETE] borrando id=', existente.id);
+                    await conn.query('DELETE FROM turnos WHERE id = ? AND empresa_id = ?', [existente.id, empresaId]);
+                    porCelda.delete(clave);
+                    resumen.eliminados++;
+                    console.log('[DEBUG después DELETE] eliminados:', resumen.eliminados);
+                } else {
+                    console.log('[DEBUG DELETE] no hay existente para clave:', clave);
+                }
+                continue;
+            }
+
+            /* Si el turno no existe en la paleta se usa LIBRE. El nombre que se guarda es
+               siempre la clave canonica (MANANA, TARDE...), no la que envio el
+               cliente, para que el panel y el CSS reconozcan la clase .turno-*. */
+            const nombreTurno = Object.prototype.hasOwnProperty.call(HORARIOS, turno) ? turno : 'LIBRE';
+            const horario = HORARIOS[nombreTurno];
+
+            if (existente) {
+                /* SIN CAMBIOS = NO SE TOCA LA FILA (2.4). Antes se re-escribia
+                   siempre con estado='PROGRAMADO', de modo que un simple re-guardado
+                   de la rejilla borraba el estado (EN_CURSO/CERRADO) y podia pisar
+                   las notas. Ahora:
+                     - si no cambio nada, la fila se queda intacta;
+                     - si cambio el tipo u horario, solo se actualizan esos campos:
+                       ESTADO Y NOTAS NO SE TOCAN AQUI (el ciclo del turno lo maneja
+                       exclusivamente PATCH /api/turnos/:id/estado).
+                    OJO: MySQL devuelve TIME como '06:00:00' y la paleta usa '06:00',
+                    por eso se comparan solo las primeras 5 cifras. */
+                const hhmm = (valor) => String(valor || '').slice(0, 5);
+                const sinCambios =
+                    String(existente.nombre) === nombreTurno &&
+                    hhmm(existente.hora_inicio) === horario[0] &&
+                    hhmm(existente.hora_fin) === horario[1];
+
+                if (sinCambios) {
+                    resumen.omitidos++;
+                    continue;
+                }
+
+                await conn.query(
+                    `UPDATE turnos SET nombre = ?, hora_inicio = ?, hora_fin = ?
+                     WHERE id = ? AND empresa_id = ?`,
+                    [nombreTurno, horario[0], horario[1], existente.id, empresaId]
+                );
+                /* El mapa refleja el cambio: si el mismo dia llega otra celda
+                   en este lote, se comporta igual que si hubiera releido la BD. */
+                existente.nombre = nombreTurno;
+                existente.hora_inicio = horario[0];
+                existente.hora_fin = horario[1];
+                resumen.actualizados++;
+                continue;
+            }
+
+            const [resultado] = await conn.query(
+                `INSERT INTO turnos (empresa_id, usuario_id, nombre, fecha, hora_inicio, hora_fin, estado)
+                 VALUES (?, ?, ?, ?, ?, ?, 'PROGRAMADO')`,
+                [empresaId, usuarioId, nombreTurno, fecha, horario[0], horario[1]]
+            );
+            porCelda.set(clave, {
+                id: resultado.insertId,
+                usuario_id: usuarioId,
+                fecha,
+                nombre: nombreTurno,
+                hora_inicio: horario[0],
+                hora_fin: horario[1]
+            });
+            resumen.creados++;
+        }
+
+        await conn.commit();
+        return resumen;
+    } catch (error) {
+        try { await conn.rollback(); } catch (rollbackError) { /* la BD ya cerro la conexion */ }
+        throw error;
+    } finally {
+        conn.release();
+    }
 };
 
 /* USUARIOS ACTIVOS DE LA EMPRESA: son las filas de la rejilla */

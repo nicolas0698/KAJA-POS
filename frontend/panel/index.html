@@ -58,31 +58,48 @@
   </script>
 
   <script>
-    window.KAJA_CONFIG = window.KAJA_CONFIG || {};
-    const candidateApis = [
-      window.KAJA_CONFIG.apiBase,
-      window.__KAJA_API_BASE__,
-      window.location.protocol !== 'file:' ? `${window.location.origin}/api` : '',
-      'http://localhost:3100/api',
-      'http://localhost:3000/api',
-      'https://proyecto-kaja-production.up.railway.app/api'
-    ].filter(Boolean).map((value) => String(value).replace(/\/+$/, ''));
+    /* ==========================================================
+       URL DE LA API (fase 4.4 — despliegue gratis).
+       - EN PRODUCCION (Cloudflare Pages) descomenta la linea de abajo y
+         pon la URL de tu backend en Render, por ejemplo:
+           window.__KAJA_API_BASE__ = 'https://tu-servicio.onrender.com/api';
+         Cuando hay una URL explicita, SOLO se usa esa (no se prueban
+         orignes locales ni otros dominios: asi no se manda el token a
+         otro servidor por error).
+       - EN LOCAL no hace falta nada: se usa el origen del navegador
+         (el backend en :3000 sirve el panel en /panel/).
+       ========================================================== */
+    // window.__KAJA_API_BASE__ = 'https://tu-servicio.onrender.com/api';
 
-    window.KAJA_CONFIG.apiBase = candidateApis[0] || 'http://localhost:3100/api';
+    window.KAJA_CONFIG = window.KAJA_CONFIG || {};
+    const apiExplicita = String(window.KAJA_CONFIG.apiBase || window.__KAJA_API_BASE__ || '')
+      .replace(/\/+$/, '');
+
+    const candidateApis = apiExplicita
+      ? [apiExplicita]
+      : [
+          window.location.protocol !== 'file:' ? `${window.location.origin}/api` : '',
+          'http://localhost:3000/api'
+        ].filter(Boolean).map((value) => String(value).replace(/\/+$/, ''));
+
+    window.KAJA_CONFIG.apiBase = candidateApis[0] || 'http://localhost:3000/api';
     window.KAJA_CONFIG.apiCandidates = [...new Set(candidateApis)];
 
     /* SELLO DE BUILD: sirve para confirmar en el navegador que version del
-       frontend se esta viendo (util cuando hay cache de Railway o del CDN). */
-    window.KAJA_BUILD = '20261009e.1';
+       frontend se esta viendo (util cuando hay cache del CDN). */
+    window.KAJA_BUILD = '20261110a.1';
     console.log('%c KAJA build ' + window.KAJA_BUILD + ' ', 'background:#facc15;color:#0b1830;font-weight:700;border-radius:4px');
   </script>
 
   <!-- CSS DEL ASISTENTE VIRTUAL -->
   <link rel="stylesheet" href="/shared/chatbot/kaja-chatbot.css?v=20261009e">
 
-  <!-- API y JS -->
+  <!-- API y JS (modularizado) -->
+  <script src="js/panel-core.js?v=20261110"></script>
+  <script src="js/panel-ui.js?v=20261110"></script>
   <script src="js/api.js?v=20261009e"></script>
   <script src="js/main.js?v=20261009e"></script>
+  <script type="module" src="js/panel-modules.js?v=20261110"></script>
 
   <!-- ASISTENTE VIRTUAL (widget flotante) -->
   <script src="/shared/chatbot/kaja-chatbot.js?v=20261009e" data-logo="/landing/assets/logo-kaja.png"></script>

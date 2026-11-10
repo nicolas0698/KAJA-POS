@@ -3,8 +3,10 @@ const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const conexion = require('../config/conexion');
 
-const JWT_SECRET = process.env.JWT_SECRET || 'dev_secret_change_me';
-const JWT_EXPIRES_IN = process.env.JWT_EXPIRES_IN || '8h';
+/* Secreto validado al arrancar (ver config/secretos.js). */
+const { JWT_SECRET, JWT_EXPIRES_IN } = require('../config/secretos');
+const PlanService = require('./plan.service');
+const Auditoria = require('./auditoria.service');
 const CREDENCIALES_INVALIDAS = 'Usuario o contraseña incorrectos';
 
 const ALL_PERMISSIONS = [
@@ -58,6 +60,8 @@ const verifyPassword = async (password, storedHash) => {
 };
 
 /* OBTIENE LOS PERMISOS DEL ROL PARA QUE permisoMiddleware PUEDA VALIDARLOS */
+/* Roles cuyos permisos por defecto ya se re-sembraron en este proceso (5.4). */
+const rolesSembrados = new Set();
 const obtenerPermisos = async (rolId, rolNombre) => {
     const roleName = String(rolNombre || '').trim().toUpperCase();
     const [rows] = await conexion.query(
@@ -77,21 +81,26 @@ const obtenerPermisos = async (rolId, rolNombre) => {
     defaultPermisos.forEach((permiso) => merged.add(permiso));
 
     const roleId = rolId || (roleName ? (await conexion.query('SELECT id FROM roles WHERE nombre = ? LIMIT 1', [roleName]))[0]?.[0]?.id : null);
-    if (roleId && defaultPermisos.some((permiso) => !merged.has(permiso))) {
-        // no-op: el Set ya incluye los permisos por defecto; si faltan filas en la tabla, se insertan a continuación
-    }
 
-    if (roleId) {
-        for (const permiso of defaultPermisos) {
-            if (!permisos.includes(permiso)) {
-                await conexion.query(
-                    `INSERT IGNORE INTO rol_permisos (rol_id, permiso_id)
-                     SELECT ?, p.id
-                     FROM permisos p
-                     WHERE p.codigo = ?`,
-                    [roleId, permiso]
-                );
+    /* 5.4: el INSERT de permisos por defecto solo se ejecuta la PRIMERA vez
+       que se detecta un hueco para ese rol (antes: en CADA login). La
+       seleccion de arriba sigue corriendo siempre para respetar los cambios
+       hechos desde la consola de roles. */
+    if (roleId && !rolesSembrados.has(roleId) && defaultPermisos.some((permiso) => !permisos.includes(permiso))) {
+        try {
+            for (const permiso of defaultPermisos) {
+                if (!permisos.includes(permiso)) {
+                    await conexion.query(
+                        `INSERT IGNORE INTO rol_permisos (rol_id, permiso_id)
+                         SELECT ?, p.id
+                         FROM permisos p
+                         WHERE p.codigo = ?`,
+                        [roleId, permiso]
+                    );
+                }
             }
+        } finally {
+            rolesSembrados.add(roleId);
         }
     }
 
@@ -123,6 +132,10 @@ const login = async (usuario, password) => {
     const rol = String(user.rol || '').toUpperCase();
     const permisos = await obtenerPermisos(user.rol_id, rol);
 
+    /* PLAN DE LA EMPRESA (fase 3): el frontend lo usa para pintar el menú
+       y la pantalla de upsell sin tener que adivinar. */
+    const plan = user.empresa_id ? await PlanService.obtenerPlan(user.empresa_id) : null;
+
     const token = jwt.sign(
         {
             id: user.id,
@@ -136,6 +149,13 @@ const login = async (usuario, password) => {
         { expiresIn: JWT_EXPIRES_IN }
     );
 
+    await Auditoria.registrar({
+        empresaId: user.empresa_id || null,
+        usuarioId: user.id,
+        accion: 'LOGIN',
+        detalle: `Inicio de sesión: ${user.usuario}`
+    });
+
     return {
         token,
         usuario: {
@@ -147,7 +167,14 @@ const login = async (usuario, password) => {
             rol,
             permisos,
             empresa: user.empresa_id
-                ? { id: user.empresa_id, nombre: user.empresa_nombre, nit: user.empresa_nit }
+                ? {
+                    id: user.empresa_id,
+                    nombre: user.empresa_nombre,
+                    nit: user.empresa_nit,
+                    plan: plan?.plan || 'FREE',
+                    plan_vence: plan?.plan_vence || null,
+                    limite_usuarios: plan?.limite_usuarios ?? null
+                }
                 : null
         }
     };

@@ -1,0 +1,53 @@
+# ==========================================================
+# RENDER — Blueprint del backend KAJA (Web Service gratis)
+# ----------------------------------------------------------
+# Este archivo permite crear/actualizar el servicio con un solo
+# clic desde render.com (New > Blueprint) apuntando al repo.
+# Si prefieres el camino manual, sigue DESPLIEGUE.md (Paso 2):
+# crear el Web Service a mano y pegar estas mismas variables.
+#
+# NOTA SOBRE EL PUERTO: NO se define PORT aqui. Render inyecta
+# su propia variable PORT en el entorno y el servidor (backend/server.js)
+# ya la lee con `process.env.PORT`. Fijarla a mano romperia el
+# enlace del proxy de Render.
+# ==========================================================
+
+services:
+  - type: web
+    name: kaja-api
+    runtime: node
+    plan: free                 # plan gratis (si tu cuenta no lo permite, borra esta linea)
+    rootDir: .                 # package.json de la RAIZ (pnpm workspaces -> backend)
+    buildCommand: pnpm install # instala backend/ via pnpm-workspace.yaml
+    startCommand: pnpm start   # ejecuta `node backend/server.js` (script "start" de la raiz)
+    healthCheckPath: /api/health
+    autoDeploy: true           # redespliega al hacer push a la rama principal
+
+    envVars:
+      # ---------- No sensibles (valor fijo) ----------
+      - key: NODE_ENV
+        value: production
+      - key: HOST
+        value: 0.0.0.0          # obligatorio para que el proxy de Render alcance al servidor
+      - key: MYSQL_SSL
+        value: "true"           # TiDB Cloud exige TLS en su endpoint publico
+      - key: ALLOWED_ORIGINS
+        value: http://localhost:3000,http://127.0.0.1:3000
+        # ^ EDITAR: agrega aqui el dominio de Cloudflare Pages, por ejemplo:
+        #   http://localhost:3000,https://kaja-xxx.pages.dev
+        # (es fail-closed: sin el dominio del frontend, el navegador bloquea las peticiones)
+      - key: PLAN_FREE_MAX_USUARIOS
+        value: "3"              # usuarios maximos por empresa con plan FREE
+      - key: DEV_USER
+        value: developer        # usuario desarrollador que el servidor crea/verifica al arrancar
+
+      # ---------- Secretos (se configuran en el dashboard de Render) ----------
+      # "sync: false" = Render no los escribe desde este archivo; entra al panel
+      # del servicio (Environment > Environment Variables) y pega el valor ahi.
+      # Tambien puedes fijarlos en las env vars del servicio tras crearlo.
+      - key: MYSQL_URL
+        sync: false             # mysql://usuario:clave@host:4000/kaja?ssl=true  (ver DESPLIEGUE.md Paso 1)
+      - key: JWT_SECRET
+        sync: false             # genera uno con la instruccion de DESPLIEGUE.md (Paso 2)
+      - key: DEV_PASSWORD
+        sync: false             # OBLIGATORIO cambiar la de fabrica antes de publicar

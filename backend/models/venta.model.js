@@ -24,17 +24,24 @@ const normalizarMetodo = (m) => {
     const v = String(m || 'EFECTIVO').toUpperCase().trim();
     return METODOS_PAGO.includes(v) ? v : 'EFECTIVO';
 };
+/* 5.4: la comprobacion de la columna metodo_pago se hace UNA SOLA VEZ por
+   proceso (antes: SHOW COLUMNS en CADA venta). Si la tabla aun no existe,
+   no se marca como resuelto y se reintenta en la proxima venta. */
+let columnaMetodoPagoResuelta = false;
 async function asegurarColumnaMetodo(conn) {
+    if (columnaMetodoPagoResuelta) return;
     try {
         const [columns] = await conn.query("SHOW COLUMNS FROM ventas LIKE 'metodo_pago'");
         if (!columns.length) {
             await conn.query("ALTER TABLE ventas ADD COLUMN metodo_pago VARCHAR(20) NOT NULL DEFAULT 'EFECTIVO'");
         }
+        columnaMetodoPagoResuelta = true;
     } catch (error) {
         try {
             await conn.query("ALTER TABLE ventas ADD COLUMN IF NOT EXISTS metodo_pago VARCHAR(20) NOT NULL DEFAULT 'EFECTIVO'");
+            columnaMetodoPagoResuelta = true;
         } catch (fallbackError) {
-            /* La columna ya existe o la tabla no está lista aún */
+            /* La columna ya existe o la tabla no está lista aún: se reintenta en la próxima venta */
         }
     }
 }

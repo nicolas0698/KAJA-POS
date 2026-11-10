@@ -1,13 +1,16 @@
 /**
  * GUARDIA DE ESQUEMA (sanador idempotente, compatible con MySQL 8).
  * Se ejecuta en cada arranque del servidor ANTES de aceptar peticiones.
- * - Crea las tablas que falten (mismo orden de dependencias que setup-db.js).
+ * - Crea las tablas que falten (esquema unico y completo: era la fuente
+ *   de verdad que antes estaba repartida en setup-db.js / migrate.js,
+ *   retirados en la fase 2.5).
  * - Agrega las columnas que falten usando information_schema
  *   (NO usa "ADD COLUMN IF NOT EXISTS" porque MySQL lo rechaza: es sintaxis de MariaDB).
- * - Siembra roles base y la categoria "General" por empresa.
+ * - Siembra roles, permisos base, permisos por rol y la categoria "General" por empresa.
  * - NUNCA borra datos: solo agrega lo faltante.
  */
 const conexionPool = require('../config/conexion');
+const logger = require('../utils/logger');
 
 /* LIMITE DE TIEMPO: EVITA QUE EL ARRANQUE O /api/health SE QUEDEN COLGADOS
    CUANDO LA BASE DE DATOS NO RESPONDE (ANTES EL SERVIDOR NO LLEGABA A ESCUCHAR). */
@@ -38,6 +41,9 @@ const TABLE_DDLS = [
         nit VARCHAR(20) NOT NULL UNIQUE,
         activo TINYINT(1) NOT NULL DEFAULT 1,
         password_hash VARCHAR(255) NULL,
+        plan ENUM('FREE','PRO') NOT NULL DEFAULT 'FREE',
+        plan_vence DATE NULL,
+        limite_usuarios INT NOT NULL DEFAULT 3,
         fecha_creacion DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
         updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
         PRIMARY KEY (id),
@@ -200,6 +206,10 @@ const TABLE_DDLS = [
 
 const COLUMNS = [
     ['empresas', 'password_hash', 'VARCHAR(255) NULL'],
+    /* PLAN COMERCIAL (fase 3): FREE/PRO + vencimiento + limite de usuarios */
+    ['empresas', 'plan', "ENUM('FREE','PRO') NOT NULL DEFAULT 'FREE'"],
+    ['empresas', 'plan_vence', 'DATE NULL'],
+    ['empresas', 'limite_usuarios', 'INT NOT NULL DEFAULT 3'],
     ['roles', 'activo', 'TINYINT(1) NOT NULL DEFAULT 1'],
     ['usuarios', 'nombre', 'VARCHAR(150) NULL'],
     ['usuarios', 'email', 'VARCHAR(254) NULL'],
@@ -225,10 +235,47 @@ const NULLABLES = [
     ['venta_detalles', 'producto_id']
 ];
 
+/* INDICES (5.9). Lista aparte de TABLE_DDLS a proposito: un
+   CREATE TABLE IF NOT EXISTS NO añade claves a una tabla que ya existe,
+   asi que los indices se crean aqui, de forma idempotente, tanto para
+   bases nuevas como para las viejas. Se comprueba antes en
+   information_schema.STATISTICS para no repetir el ALTER. */
+const INDEXES = [
+    /* El listado de usuarios SIEMPRE filtra por empresa y a veces por rol
+       (usuario.model.js: u.empresa_id = ? [AND u.rol = ?]): el compuesto
+       sirve para ambas cosas y para el ORDER BY u.rol. */
+    ['usuarios', 'idx_usuarios_empresa_rol', ['empresa_id', 'rol']],
+    /* Consulta de turnos por empleado: rejilla y listado por usuario
+       (turno.model.js: usuario_id = ? [AND fecha entre ? y ?]). */
+    ['turnos', 'idx_turnos_usuario_fecha', ['usuario_id', 'fecha']]
+];
+
 /* PERMISOS BASE (idempotente: INSERT IGNORE es valido en MySQL).
-   Sin la fila en la tabla permisos, authService no podria asignar el permiso al rol. */
+   Sin la fila en la tabla permisos, authService no podria asignar el permiso al rol.
+   Esta lista es la FUENTE UNICA desde la fase 2.5: los scripts antiguos
+   (migrate.js, setup-db.js, kaja_complete.sql) se retiraron y todo lo que
+   faltaba se sanaba aqui, al arrancar. */
 const PERMISOS = [
+    ['EMPRESA_VER', 'Ver empresas'],
+    ['EMPRESA_CREAR', 'Crear empresas'],
+    ['EMPRESA_EDITAR', 'Editar empresas'],
+    ['USUARIO_VER', 'Ver usuarios'],
+    ['USUARIO_CREAR', 'Crear usuarios'],
+    ['USUARIO_EDITAR', 'Editar usuarios'],
+    ['USUARIO_DESACTIVAR', 'Activar o desactivar usuarios'],
+    ['CATEGORIA_VER', 'Ver categorías'],
+    ['CATEGORIA_CREAR', 'Crear categorías'],
+    ['CATEGORIA_EDITAR', 'Editar categorías'],
+    ['CATEGORIA_DESACTIVAR', 'Activar o desactivar categorías'],
+    ['PRODUCTO_VER', 'Ver productos'],
+    ['PRODUCTO_CREAR', 'Crear productos'],
+    ['PRODUCTO_EDITAR', 'Editar productos'],
+    ['PRODUCTO_DESACTIVAR', 'Activar o desactivar productos'],
+    ['VENTA_CREAR', 'Crear ventas'],
+    ['VENTA_VER', 'Ver ventas'],
+    ['VENTA_ANULAR', 'Anular ventas'],
     ['TURNO_GESTIONAR', 'Programar y eliminar turnos'],
+    ['REPORTE_VER', 'Ver reportes'],
     ['REPORTE_EXPORTAR', 'Exportar reportes']
 ];
 
@@ -240,6 +287,19 @@ const ROLES = [
     ['EDITOR', 'Editor con permisos administrativos amplios'],
     ['DEVELOPER', 'Alias de desarrollador y mantenimiento técnico']
 ];
+
+/* PERMISOS POR ROL (semillas por defecto de una instalacion nueva).
+   Solo se asignan a un rol que NO tiene ningun permiso registrado:
+   asi jamas se pisa una personalizacion hecha por el cliente. */
+const TODOS_LOS_CODIGOS = PERMISOS.map(([codigo]) => codigo);
+const ROL_PERMISOS = {
+    ADMINISTRADOR: TODOS_LOS_CODIGOS,
+    DESARROLLADOR: TODOS_LOS_CODIGOS,
+    EDITOR: TODOS_LOS_CODIGOS,
+    DEVELOPER: TODOS_LOS_CODIGOS,
+    CAJERO: ['PRODUCTO_VER', 'VENTA_CREAR', 'VENTA_VER', 'VENTA_ANULAR', 'TURNO_GESTIONAR', 'REPORTE_VER'],
+    INVENTARIO: ['PRODUCTO_VER', 'PRODUCTO_CREAR', 'PRODUCTO_EDITAR', 'PRODUCTO_DESACTIVAR', 'CATEGORIA_VER', 'CATEGORIA_CREAR', 'CATEGORIA_EDITAR', 'CATEGORIA_DESACTIVAR']
+};
 
 const tableExists = async (db, table) => {
     const [rows] = await db.query(
@@ -259,9 +319,18 @@ const columnExists = async (db, table, column) => {
     return rows.length > 0;
 };
 
+const indexExists = async (db, table, indexName) => {
+    const [rows] = await db.query(
+        `SELECT 1 FROM information_schema.STATISTICS
+         WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND INDEX_NAME = ? LIMIT 1`,
+        [table, indexName]
+    );
+    return rows.length > 0;
+};
+
 /* SANA LA ESTRUCTURA. Devuelve el resumen de lo reparado. */
 const ensureSchema = async (db = conexionPool) => {
-    const resumen = { tablasCreadas: [], columnasAgregadas: [], columnasAjustadas: [], rolesCreados: 0, categoriasCreadas: 0 };
+    const resumen = { tablasCreadas: [], columnasAgregadas: [], columnasAjustadas: [], indicesCreados: [], rolesCreados: 0, permisosCreados: 0, permisosAsignados: 0, categoriasCreadas: 0 };
 
     /* SI LA BASE NO RESPONDE RAPIDO, NO SE INTENTA SANEAR (EVITA COLGAR EL ARRANQUE). */
     if (!(await baseDisponible(db))) return resumen;
@@ -319,6 +388,19 @@ const ensureSchema = async (db = conexionPool) => {
         }
     }
 
+    /* INDICES (5.9): solo si no existen ya (information_schema.STATISTICS). */
+    for (const [table, indexName, columnas] of INDEXES) {
+        try {
+            if (!(await tableExists(db, table))) continue;
+            if (await indexExists(db, table, indexName)) continue;
+            const columnasSql = columnas.map((column) => `\`${column}\``).join(', ');
+            await db.query(`CREATE INDEX \`${indexName}\` ON \`${table}\` (${columnasSql})`);
+            resumen.indicesCreados.push(`${indexName} (${columnas.join(', ')})`);
+        } catch (error) {
+            console.warn(`⚠️ No se pudo crear el índice ${indexName}:`, error.message || error);
+        }
+    }
+
     /* EL ENUM DE ROLES DEBE ACEPTAR LOS ROLES TECNICOS */
     try {
         await db.query(`ALTER TABLE usuarios MODIFY COLUMN rol
@@ -334,6 +416,7 @@ const ensureSchema = async (db = conexionPool) => {
             const [existentes] = await db.query('SELECT id FROM permisos WHERE codigo = ? LIMIT 1', [codigo]);
             if (existentes.length) continue;
             await db.query('INSERT IGNORE INTO permisos (codigo, nombre) VALUES (?, ?)', [codigo, nombre]);
+            resumen.permisosCreados += 1;
         }
     } catch (error) {
         console.warn('⚠️ No se pudieron sembrar los permisos:', error.message || error);
@@ -349,6 +432,33 @@ const ensureSchema = async (db = conexionPool) => {
         }
     } catch (error) {
         console.warn('⚠️ No se pudieron sembrar los roles:', error.message || error);
+    }
+
+    /* PERMISOS POR ROL (2.5): semillas por defecto SOLO para roles que hoy
+       no tienen ningun permiso asignado (instalacion nueva). Un rol ya
+       personalizado por el cliente nunca se toca. */
+    try {
+        for (const [rol, codigos] of Object.entries(ROL_PERMISOS)) {
+            const [filasRol] = await db.query('SELECT id FROM roles WHERE nombre = ? LIMIT 1', [rol]);
+            if (!filasRol.length) continue;
+
+            const [yaAsignados] = await db.query(
+                'SELECT 1 FROM rol_permisos WHERE rol_id = ? LIMIT 1',
+                [filasRol[0].id]
+            );
+            if (yaAsignados.length) continue;
+
+            for (const codigo of codigos) {
+                await db.query(
+                    `INSERT IGNORE INTO rol_permisos (rol_id, permiso_id)
+                     SELECT ?, id FROM permisos WHERE codigo = ?`,
+                    [filasRol[0].id, codigo]
+                );
+                resumen.permisosAsignados += 1;
+            }
+        }
+    } catch (error) {
+        console.warn('⚠️ No se pudieron asignar permisos por rol:', error.message || error);
     }
 
     /* CATEGORIA "GENERAL" POR EMPRESA */
@@ -380,10 +490,10 @@ const ensureSchema = async (db = conexionPool) => {
         console.warn('⚠️ No se pudo vincular rol_id de usuarios:', error.message || error);
     }
 
-    if (resumen.tablasCreadas.length || resumen.columnasAgregadas.length || resumen.rolesCreados || resumen.categoriasCreadas) {
-        console.log('🛠️ Esquema sanado:', JSON.stringify(resumen));
+    if (resumen.tablasCreadas.length || resumen.columnasAgregadas.length || resumen.indicesCreados.length || resumen.rolesCreados || resumen.permisosCreados || resumen.permisosAsignados || resumen.categoriasCreadas) {
+        logger.info('Esquema sanado', { resumen });
     } else {
-        console.log('✅ Esquema verificado: sin cambios pendientes');
+        logger.info('Esquema verificado: sin cambios pendientes');
     }
     return resumen;
 };

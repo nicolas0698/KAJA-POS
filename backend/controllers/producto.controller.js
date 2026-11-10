@@ -1,5 +1,7 @@
 const ProductoService = require('../services/producto.service');
 const InventarioImportService = require('../services/inventarioImportService');
+const PlanService = require('../services/plan.service');
+const conexion = require('../config/conexion');
 
 const obtenerProductos = async (req, res) => {
     try {
@@ -12,18 +14,34 @@ const obtenerProductos = async (req, res) => {
     }
 };
 
-const obtenerProductoPorId = async (req, res) => {
-    try {
-        const result = await ProductoService.obtenerPorId(req.params.id, req.usuario.empresa_id);
-        return result ? res.status(200).json(result) : res.status(404).json({ mensaje: 'Producto no encontrado' });
-    } catch (error) {
-        console.error('❌ Error al consultar el producto:', error.message || error);
-        return res.status(500).json({ mensaje: 'Error al consultar el producto' });
-    }
-};
-
 const crearProducto = async (req, res) => {
     try {
+        const empresaId = req.usuario.empresa_id;
+        const rol = String(req.usuario?.rol || '').toUpperCase();
+        const esDev = ['DESARROLLADOR', 'DEVELOPER'].includes(rol);
+
+        /* 6.4: limite de productos para plan FREE. */
+        if (empresaId && !esDev) {
+            const plan = await PlanService.obtenerPlan(empresaId);
+            if ((plan?.plan || 'FREE') === 'FREE') {
+                const limiteProductos = Math.max(1, Number(process.env.PLAN_FREE_MAX_PRODUCTOS || 50));
+                const [conteo] = await conexion.query(
+                    'SELECT COUNT(*) AS total FROM productos_producto WHERE empresa_id = ? AND activo = 1',
+                    [empresaId]
+                );
+                const actuales = Number(conteo[0]?.total || 0);
+                if (actuales >= limiteProductos) {
+                    return res.status(403).json({
+                        codigo: 'LIMITE_PRODUCTOS',
+                        mensaje: `Tu plan FREE permite hasta ${limiteProductos} producto(s) activos. Actualiza a PRO para agregar más.`,
+                        limite: limiteProductos,
+                        actuales,
+                        plan: 'FREE'
+                    });
+                }
+            }
+        }
+
         const payload = req.body || {};
         const codigo = String(payload.codigo || '').trim();
         if (!payload.nombre || Number(payload.precio) < 0 || Number(payload.stock) < 0) {
@@ -50,17 +68,28 @@ const actualizarProducto = async (req, res) => {
 
 const eliminarProducto = async (req, res) => {
     try {
-        /* forzar=true (query ?forzar=1 o body.forzar) BORRA DEFINITIVO AUNQUE TENGA VENTAS */
+        /* DOS MODOS (2.2):
+           - sin forzar  -> DESACTIVA el producto (conserva ventas e historial)
+           - ?forzar=1   -> borrado FISICO definitivo (desasocia lo referenciado) */
         const forzar = String(req.query.forzar || req.body?.forzar || '') === '1' || req.body?.forzar === true;
         await ProductoService.eliminar(req.params.id, req.usuario.empresa_id, forzar);
-        return res.status(200).json({ mensaje: forzar ? 'Producto eliminado definitivamente' : 'Producto eliminado correctamente' });
+        return res.status(200).json({
+            mensaje: forzar
+                ? 'Producto eliminado definitivamente'
+                : 'Producto desactivado: ya no aparece en el catálogo y conserva su historial'
+        });
     } catch (error) {
         console.error('❌ Error al eliminar el producto:', error.message || error);
-        /* SE DEVUELVE EL MOTIVO REAL PARA PODER DIAGNOSTICAR (FK, columnas, permisos). */
+        if (/no existe o no pertenece/i.test(error.message || '')) {
+            return res.status(404).json({ mensaje: 'Producto no encontrado' });
+        }
+        /* El detalle SQL solo va al LOG del servidor: al cliente se le da un
+           mensaje util sin exponer estructura de la base de datos (1.10). */
+        const referencia = /ER_ROW_IS_REFERENCED|referenced/i.test(error.message || '');
         return res.status(500).json({
-            mensaje: 'Error al eliminar el producto',
-            detalle: error.message || String(error),
-            codigo_sql: error.code || error.sqlState || null
+            mensaje: referencia
+                ? 'No se puede eliminar: el producto tiene ventas asociadas. Desactívalo en su lugar.'
+                : 'Error al eliminar el producto'
         });
     }
 };
@@ -69,14 +98,13 @@ const eliminarProducto = async (req, res) => {
  * El archivo viaja en base64 dentro del JSON (campo "archivo"),
  * asi no hace falta subir librerias de multipart al proyecto.
  * Respuesta: { creados, actualizados, omitidos, errores[] }. */
+/* 5.6: Importacion Excel multer. */
 const importarInventario = async (req, res) => {
     try {
-        const base64 = String(req.body?.archivo || '').replace(/^data:.*;base64,/, '');
-        if (!base64) {
+        if (!req.file) {
             return res.status(400).json({ mensaje: 'No se recibio el archivo. Adjunta un .xlsx o .xls' });
         }
-
-        const buffer = Buffer.from(base64, 'base64');
+        const buffer = req.file.buffer;
         const resumen = await InventarioImportService.importarInventario(req.usuario.empresa_id, buffer);
         return res.status(200).json({
             mensaje: `Inventario cargado: ${resumen.creados} nuevo(s), ${resumen.actualizados} actualizado(s)`,
@@ -99,4 +127,4 @@ const descargarPlantilla = async (req, res) => {
     }
 };
 
-module.exports = { obtenerProductos, obtenerProductoPorId, crearProducto, actualizarProducto, eliminarProducto, importarInventario, descargarPlantilla };
+module.exports = { obtenerProductos, crearProducto, actualizarProducto, eliminarProducto, importarInventario, descargarPlantilla };

@@ -27,7 +27,23 @@ const norm = (texto) => String(texto ?? '')
     .trim()
     .toLowerCase();
 
-/* Mapa de alias -> nombre de columna interno */
+/* 5.3: caché de categorías por empresa (cargado una sola vez por proceso). */
+let categoriasCache = null; /* Map<number, {id: number, nombre: string}> */
+
+/* Obtiene (o carga) el mapa de categorías para una empresa.
+   Devuelve un Map nombreNormalizado -> { id, nombre } */
+const obtenerCategoriasEmpresa = async (empresaId) => {
+    if (categoriasCache && categoriasCache.empresaId === empresaId) return categoriasCache.mapa;
+    const [filas] = await conexion.query(
+        'SELECT id, nombre FROM categorias WHERE empresa_id = ?',
+        [empresaId]
+    );
+    const mapa = new Map();
+    for (const f of filas) mapa.set(norm(f.nombre), { id: f.id, nombre: f.nombre });
+    categoriasCache = { empresaId, mapa };
+    return mapa;
+};
+
 const ALIAS = {
     codigo: 'codigo', cod: 'codigo', sku: 'codigo', referencia: 'codigo',
     nombre: 'nombre', producto: 'nombre', articulo: 'nombre',
@@ -107,9 +123,8 @@ const mapearEncabezados = (fila) => {
     return mapa;
 };
 
-/* Devuelve el siguiente codigo libre tipo PRD-00001 */
-const siguienteCodigo = async (empresaId) => {
-    const [filas] = await conexion.query(
+const siguienteCodigo = async (empresaId, conn) => {
+    const [filas] = await conn.query(
         'SELECT codigo FROM productos_producto WHERE empresa_id = ? AND codigo LIKE "PRD-%"',
         [empresaId]
     );
@@ -121,23 +136,21 @@ const siguienteCodigo = async (empresaId) => {
     return `PRD-${String(maximo + 1).padStart(5, '0')}`;
 };
 
-/* Devuelve el id de la categoria por nombre; la crea si no existe */
-const categoriaPorNombre = async (empresaId, nombre) => {
-    const limpio = String(nombre || '').trim();
-    if (!limpio || norm(limpio) === 'general') return null;
-
-    const [existentes] = await conexion.query(
-        'SELECT id, nombre FROM categorias WHERE empresa_id = ?',
-        [empresaId]
-    );
-    const encontrada = existentes.find((fila) => norm(fila.nombre) === norm(limpio));
-    if (encontrada) return encontrada.id;
-
-    const [creada] = await conexion.query(
+/* 5.3: devuelve el id de categoría usando el mapa cacheado; si no existe,
+   la crea y la devuelve. */
+const categoriaPorNombreCache = async (empresaId, nombre, conn) => {
+    const mapa = await obtenerCategoriasEmpresa(empresaId);
+    const clave = norm(nombre);
+    let resultado = mapa.get(clave);
+    if (resultado) return resultado.id;
+    /* No existe: la insertamos */
+    const [creada] = await conn.query(
         'INSERT INTO categorias (empresa_id, nombre, activo) VALUES (?, ?, 1)',
-        [empresaId, limpio]
+        [empresaId, nombre]
     );
-    return creada.insertId;
+    const idNuevo = creada.insertId;
+    mapa.set(clave, { id: idNuevo, nombre: nombre });
+    return idNuevo;
 };
 
 /* Genera una plantilla .xlsx con los encabezados sugeridos, una fila de
@@ -293,12 +306,21 @@ const importarInventario = async (empresaId, buffer) => {
         }
 
         try {
-            /* Categoria: por id si viene numerico, si no por nombre (creandola) */
+            /* Categoria: por id si viene numerico, si no por nombre (creandola).
+               El id numerico SE VALIDA contra la empresa (1.8): si no, un
+               Excel con "categoria: 7" podria colgar el producto de una
+               categoria de OTRA empresa. */
             const textoCategoria = texto('categoria');
             let categoriaId = null;
             if (textoCategoria) {
                 const posibleId = Number(textoCategoria);
-                categoriaId = Number.isInteger(posibleId) && posibleId > 0 ? posibleId : null;
+                if (Number.isInteger(posibleId) && posibleId > 0) {
+                    const [propia] = await conexion.query(
+                        'SELECT id FROM categorias WHERE id = ? AND empresa_id = ? LIMIT 1',
+                        [posibleId, empresaId]
+                    );
+                    categoriaId = propia.length ? posibleId : null;
+                }
             }
             if (categoriaId === null) categoriaId = await categoriaPorNombre(empresaId, textoCategoria);
 

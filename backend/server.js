@@ -2,8 +2,12 @@ const express = require('express');
 const cors = require('cors');
 const path = require('path');
 const bcrypt = require('bcryptjs');
+const helmet = require('helmet');
+const rateLimit = require('express-rate-limit');
+const logger = require('./utils/logger');
 require('dotenv').config();
 
+const { DEV_USER, DEV_PASSWORD } = require('./config/secretos');
 const conexion = require('./config/conexion');
 const { ensureSchema, getSchemaStatus } = require('./database/schema-guard');
 const productoRoutes = require('./routes/producto.routes');
@@ -23,7 +27,8 @@ const app = express();
    comas) o si es localhost en cualquier puerto.
    Asi el mismo codigo sirve para:
      - desarrollo local (localhost)
-     - Railway (dominio up.railway.app)
+     - frontend en Cloudflare Pages (agrega https://tu-frontend.pages.dev
+       a ALLOWED_ORIGINS al crear el servicio; ver DESPLIEGUE.md)
      - servidor propio con dominio propio (https://tudominio.com)
    IMPORTANTE: al comprar el dominio, agrega https://tudominio.com a
    ALLOWED_ORIGINS. Cualquier origen no listado queda bloqueado (fail-closed).
@@ -32,8 +37,7 @@ const ORIGENES_POR_DEFECTO = [
     'http://localhost:3000',
     'http://127.0.0.1:3000',
     'http://localhost:5173',
-    'http://127.0.0.1:5173',
-    'https://proyecto-kaja-production.up.railway.app'
+    'http://127.0.0.1:5173'
 ].join(',');
 
 const listaOrigenes = (process.env.ALLOWED_ORIGINS || ORIGENES_POR_DEFECTO)
@@ -55,11 +59,28 @@ const corsOptions = {
     credentials: true
 };
 
+/* SEGURIDAD BASE (1.3 / 1.4):
+   - helmet: cabeceras defensivas (X-Content-Type-Options, frame, etc.)
+   - rate limit: frena fuerza bruta contra los dos logins publicos. */
+app.use(helmet({ contentSecurityPolicy: false }));
+
+const limitadorAuth = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: 10,
+    standardHeaders: 'draft-8',
+    legacyHeaders: false,
+    message: { mensaje: 'Demasiados intentos. Intenta de nuevo en unos minutos.' }
+});
+app.use('/api/auth', limitadorAuth);
+
 app.use(cors(corsOptions));
 app.options(/.*/, cors(corsOptions));
-/* 1mb alcanza para JSON normal; la importacion de Excel viaja en base64,
-   por eso el limite es mayor (hasta ~10 MB de archivo .xlsx). */
-app.use(express.json({ limit: '10mb' }));
+/* Importar Excel: unico endpoint con cuerpo grande (base64 de un .xlsx).
+   Se monta ANTES del parser general de 1 mb para que sea el unico que
+   acepte mas de 1 mb (express.json no re-parsea si el cuerpo ya esta leido). */
+app.use('/api/productos/importar', express.json({ limit: '10mb' }));
+/* 1 mb alcanza para JSON normal en el resto de la API. */
+app.use(express.json({ limit: '1mb' }));
 app.use(express.urlencoded({ extended: true }));
 
 /* ESTATICOS DEL FRONTEND (vive en ../frontend, fuera de este backend).
@@ -184,14 +205,25 @@ app.get('/', (req, res) => {
 
 /* VERIFICACION DE ESTADO DEL SERVIDOR PARA EL FRONTEND.
    Incluye el estado del esquema (tablas/columnas criticas) para diagnosticar
-   si el inventario/productos pueden consultarse. */
+   si el inventario/productos pueden consultarse.
+   5.1: el estado del esquema se cachea 60 s (el panel lo consulta cada 15 s
+   y antes cada peticion lanzaba varias consultas a information_schema). */
+const TTL_HEALTH_ESQUEMA_MS = 60000;
+let cacheEsquema = { valor: null, vence: 0 };
+
 app.get('/api/health', async (req, res) => {
-    const esquema = await getSchemaStatus();
+    let esquema = cacheEsquema.valor;
+    if (!esquema || Date.now() >= cacheEsquema.vence) {
+        esquema = await getSchemaStatus();
+        cacheEsquema = { valor: esquema, vence: Date.now() + TTL_HEALTH_ESQUEMA_MS };
+    }
     res.json({ ok: true, servicio: 'kaja-api', hora: new Date().toISOString(), esquema });
 });
 
-/* ESPACIO RESERVADO PARA CONEXION CON LA APP MOVIL */
-app.get('/api/app/status', (req, res) => {
+/* ESPACIO RESERVADO PARA CONEXION CON LA APP MOVIL.
+   Ambos endpoints exigen token: antes /api/app/sync era publico y aceptaba
+   cualquier cuerpo (superficie de ataque sin uso). */
+app.get('/api/app/status', require('./middlewares/authMiddleware'), (req, res) => {
     res.json({
         ok: true,
         app: 'kaja-app',
@@ -200,7 +232,7 @@ app.get('/api/app/status', (req, res) => {
         endpoints: ['/api/app/status', '/api/app/sync']
     });
 });
-app.post('/api/app/sync', (req, res) => {
+app.post('/api/app/sync', require('./middlewares/authMiddleware'), (req, res) => {
     res.json({
         ok: true,
         mensaje: 'SINCRONIZACION CON LA APP MOVIL PENDIENTE DE ACTIVAR',
@@ -208,58 +240,18 @@ app.post('/api/app/sync', (req, res) => {
     });
 });
 
-/* REEMPLAZADA POR database/schema-guard.js (compatible con MySQL 8).
-   Se deja la llamada para no romper referencias internas. */
-const ensureCategoriaSchema = async () => {
-    try {
-        await ensureSchema();
-    } catch (error) {
-        console.warn('No se pudo asegurar la estructura de categorías:', error.message || error);
-    }
-};
-
-const ensureRoleSchema = async () => {
-    try {
-        await conexion.query(`
-            ALTER TABLE usuarios
-            MODIFY COLUMN rol ENUM('ADMINISTRADOR','CAJERO','INVENTARIO','DESARROLLADOR','EDITOR','DEVELOPER') NOT NULL DEFAULT 'CAJERO'
-        `);
-
-        await conexion.query(`
-            INSERT IGNORE INTO roles (nombre, descripcion)
-            VALUES ('ADMINISTRADOR', 'Acceso completo al sistema'),
-                   ('CAJERO', 'Operación de ventas y caja'),
-                   ('INVENTARIO', 'Gestión de productos y categorías'),
-                   ('DESARROLLADOR', 'Superusuario con acceso total al backend'),
-                   ('EDITOR', 'Editor con permisos administrativos amplios'),
-                   ('DEVELOPER', 'Alias de desarrollador y mantenimiento técnico')
-        `);
-    } catch (error) {
-        console.warn('No se pudo asegurar la compatibilidad de roles:', error.message || error);
-    }
-};
-
-/* REEMPLAZADA POR database/schema-guard.js (compatible con MySQL 8:
-   "ADD COLUMN IF NOT EXISTS" es sintaxis de MariaDB y MySQL lo rechaza).
-   Se deja la funcion para no romper referencias internas. */
-const ensureEmpresaRegistrationSchema = async () => {
-    try {
-        await ensureSchema();
-    } catch (error) {
-        console.warn('No se pudo asegurar la compatibilidad de registro de empresa:', error.message || error);
-    }
-};
+/* 5.5: los antiguos wrappers ensureCategoriaSchema / ensureRoleSchema /
+   ensureEmpresaRegistrationSchema se ELIMINARON: eran redundantes con
+   ensureSchema() del bootstrap (schema-guard ya amplia el ENUM de roles,
+   siembra los 6 roles, los permisos y la estructura de categorías).
+   Antes el saneo se ejecutaba 3 veces al arranque. */
 
 const ensureDeveloperUser = async () => {
-    /* Se aceptan ambos nombres de variable: el corto (DEV_USER) y el antiguo
-       (KAJA_DEV_USER), para no romper despliegues que ya tengan la vieja. */
-    const username = process.env.DEV_USER || process.env.KAJA_DEV_USER || 'developer';
-    const password = process.env.DEV_PASSWORD || process.env.KAJA_DEV_PASSWORD || 'KajaDev2026!';
+    /* Credenciales tomadas de config/secretos.js: en produccion el servidor
+       ya no arranca si DEV_PASSWORD sigue con el valor de fabrica. */
+    const username = DEV_USER;
+    const password = DEV_PASSWORD;
     try {
-        await ensureCategoriaSchema();
-        await ensureRoleSchema();
-        await ensureEmpresaRegistrationSchema();
-
         const [roles] = await conexion.query("SELECT id, nombre FROM roles WHERE nombre IN ('DESARROLLADOR', 'DEVELOPER', 'ADMINISTRADOR') ORDER BY FIELD(nombre, 'DESARROLLADOR', 'DEVELOPER', 'ADMINISTRADOR') LIMIT 1");
         const role = roles[0];
         const [companies] = await conexion.query('SELECT id FROM empresas ORDER BY id ASC LIMIT 1');
@@ -292,6 +284,30 @@ const ensureDeveloperUser = async () => {
     }
 };
 
+/* ==========================================================
+   MANEJADORES GLOBALES (1.12) — van DESPUES de todas las rutas.
+   - 404 en JSON para /api/* (sin esto Express devuelve HTML).
+   - Error global: en produccion no se filtra el detalle interno.
+   ========================================================== */
+app.use('/api', (req, res) => {
+    res.status(404).json({ mensaje: 'Endpoint no encontrado' });
+});
+
+app.use((err, req, res, next) => {
+    /* Cuerpo JSON invalido o demasiado grande (413) u otros fallos de middleware. */
+    const status = Number(err.status || err.statusCode) || 500;
+    const esPayloadGrande = status === 413;
+    logger.error('Error en request', { message: err.message || String(err), status });
+
+    if (res.headersSent) return next(err);
+
+    return res.status(status).json({
+        mensaje: esPayloadGrande
+            ? 'La petición es demasiado grande'
+            : (status === 500 ? 'Error interno del servidor' : (err.message || 'Error'))
+    });
+});
+
 /* PUERTO E INTERFAZ DE ESCUCHA.
    - HOST: 0.0.0.0 es obligatorio en contenedores (Railway, Docker) y en
      servidores con Nginx/apache delante; si se escucha solo en localhost,
@@ -309,8 +325,8 @@ const HOST = process.env.HOST || '0.0.0.0';
     }
     await ensureDeveloperUser();
     app.listen(PORT, HOST, () => {
-        console.log(`Servidor escuchando en ${HOST}:${PORT}`);
-        console.log(`Pagina publica: http://localhost:${PORT}/landing/`);
-        console.log(`Panel interno:   http://localhost:${PORT}/panel/`);
+        logger.info('Servidor iniciado', { host: HOST, port: PORT });
+        logger.info(`Pagina publica: http://localhost:${PORT}/landing/`);
+        logger.info(`Panel interno:   http://localhost:${PORT}/panel/`);
     });
 })();

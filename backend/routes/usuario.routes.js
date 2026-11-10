@@ -8,7 +8,6 @@ const router = express.Router();
 router.use(authMiddleware, requireEmpresa);
 router.get('/', requirePermission('USUARIO_VER'), controller.listar);
 router.post('/', requirePermission('USUARIO_CREAR'), controller.crear);
-router.get('/:id', requirePermission('USUARIO_VER'), controller.obtener);
 router.put('/:id', requirePermission('USUARIO_EDITAR'), controller.actualizar);
 router.patch('/:id/estado', requirePermission('USUARIO_DESACTIVAR'), controller.cambiarEstado);
 router.patch('/:id/password', requirePermission('USUARIO_EDITAR'), controller.cambiarPassword);

@@ -1,7 +1,20 @@
 const EmpresaService = require('../services/empresa.service');
+const Auditoria = require('../services/auditoria.service');
+
+/* Aislamiento entre empresas (1.6): el desarrollador ve todas; cualquier
+   otro rol solo ve la suya, aunque mande otro id en la ruta. */
+const esDesarrollador = (req) =>
+    ['DESARROLLADOR', 'DEVELOPER'].includes(String(req.usuario?.rol || '').toUpperCase());
+
+const empresaVisible = (req) =>
+    esDesarrollador(req) ? null : (req.usuario?.empresa_id || 0);
 
 const listar = async (req, res) => {
-    try { return res.json(EmpresaService.listar ? await EmpresaService.listar() : []); }
+    try {
+        const filtro = empresaVisible(req);
+        if (filtro === 0) return res.json([]);
+        return res.json(await EmpresaService.listar(filtro));
+    }
     catch (error) { return res.status(500).json({ mensaje: 'No se pudieron cargar las empresas' }); }
 };
 
@@ -66,19 +79,39 @@ const crear = async (req, res) => {
     }
 };
 
-const obtener = async (req, res) => {
-    const empresa = await EmpresaService.obtenerPorId(req.params.id);
-    return empresa ? res.json(empresa) : res.status(404).json({ mensaje: 'Empresa no encontrada' });
-};
-
 const actualizar = async (req, res) => {
     try {
-        const { nombre, nit } = req.body || {};
+        const { nombre, nit, plan, plan_vence, limite_usuarios } = req.body || {};
         if (!nombre || !nit) return res.status(400).json({ mensaje: 'Nombre y NIT son obligatorios' });
+
+        const rol = String(req.usuario?.rol || '').toUpperCase();
+        const esDev = ['DESARROLLADOR', 'DEVELOPER'].includes(rol);
+
+        /* PLAN (fase 3): solo el desarrollador puede cambiarlo. Un
+           administrador que mande "plan: PRO" en el body simplemente lo ignora. */
+        if (esDev && (plan !== undefined || plan_vence !== undefined || limite_usuarios !== undefined)) {
+            if (plan !== undefined && !['FREE', 'PRO'].includes(String(plan).toUpperCase())) {
+                return res.status(400).json({ mensaje: 'El plan debe ser FREE o PRO' });
+            }
+            if (limite_usuarios !== undefined && !(Number(limite_usuarios) >= 1)) {
+                return res.status(400).json({ mensaje: 'El límite de usuarios debe ser al menos 1' });
+            }
+            await EmpresaService.actualizarPlan(req.params.id, { plan, plan_vence, limite_usuarios });
+            await Auditoria.registrar({
+                empresaId: req.params.id,
+                usuarioId: req.usuario?.id || null,
+                accion: 'PLAN_ACTUALIZADO',
+                detalle: `Plan=${plan ?? 'sin cambio'}, vence=${plan_vence ?? 'sin cambio'}, limite=${limite_usuarios ?? 'sin cambio'}`
+            });
+        }
+
         const ok = await EmpresaService.actualizar(req.params.id, { nombre, nit });
         if (!ok) return res.status(404).json({ mensaje: 'Empresa no encontrada' });
         return res.json({ mensaje: 'Empresa actualizada correctamente' });
-    } catch (error) { return res.status(500).json({ mensaje: 'No se pudo actualizar la empresa' }); }
+    } catch (error) {
+        console.error('[empresas] error al actualizar:', error.message || error);
+        return res.status(500).json({ mensaje: 'No se pudo actualizar la empresa' });
+    }
 };
 
 const cambiarEstado = async (req, res) => {
@@ -107,4 +140,4 @@ const eliminar = async (req, res) => {
     }
 };
 
-module.exports = { listar, crear, obtener, actualizar, cambiarEstado, eliminar };
+module.exports = { listar, crear, actualizar, cambiarEstado, eliminar };

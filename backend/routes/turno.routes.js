@@ -3,6 +3,7 @@ const controller = require('../controllers/turno.controller');
 const authMiddleware = require('../middlewares/authMiddleware');
 const requireEmpresa = require('../middlewares/empresaMiddleware');
 const requirePermission = require('../middlewares/permisoMiddleware');
+const requirePlan = require('../middlewares/planMiddleware');
 
 /* Rutas de turnos.
    GET    /api/turnos                 Lista por rango de fechas
@@ -11,9 +12,11 @@ const requirePermission = require('../middlewares/permisoMiddleware');
    DELETE /api/turnos/:id             Elimina un turno
    POST   /api/turnos/asignar         Guarda la rejilla completa (estilo Excel)
    GET    /api/turnos/empleados       Empleados activos que se pueden asignar
-   El permiso TURNO_GESTIONAR lo tienen ADMINISTRADOR, DESARROLLADOR, EDITOR y CAJERO. */
+   El permiso TURNO_GESTIONAR lo tienen ADMINISTRADOR, DESARROLLADOR, EDITOR y CAJERO.
+   ADEMÁS, TODO el módulo exige plan PRO de la empresa (fase 3): el permiso
+   decide si el rol puede, el plan decide si la empresa lo tiene contratado. */
 const router = express.Router();
-router.use(authMiddleware, requireEmpresa);
+router.use(authMiddleware, requireEmpresa, requirePlan('PRO'));
 router.get('/', requirePermission('TURNO_GESTIONAR'), controller.listar);
 router.post('/', requirePermission('TURNO_GESTIONAR'), controller.crear);
 router.patch('/:id/estado', requirePermission('TURNO_GESTIONAR'), controller.cambiarEstado);

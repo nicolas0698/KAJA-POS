@@ -24,9 +24,9 @@ const CONTACT_ITEMS = [
 const MODULES = [
   { icon: "fas fa-boxes-stacked", title: "Inventario", text: "Consulta rápida del stock, categorías personalizadas y gestión de existencias." },
   { icon: "fas fa-tags", title: "Productos", text: "Administra precios, categorías, estados y disponibilidad operativa." },
-  { icon: "fas fa-file-invoice-dollar", title: "Facturación", text: "Generación de factura electrónica y vista directa para imprimir desde la pantalla." },
+  { icon: "fas fa-file-invoice-dollar", title: "Facturación", text: "Generación de facturas y vista directa para imprimir desde la pantalla." },
   { icon: "fas fa-chart-column", title: "Reportes por caja", text: "Monitorea movimientos, ventas y reportes del día por cada caja operativa." },
-  { icon: "fas fa-mobile-screen-button", title: "Módulo móvil", text: "Control de operaciones clave desde dispositivos móviles con acceso rápido y seguimiento en tiempo real." },
+  { icon: "fas fa-mobile-screen-button", title: "Acceso web adaptable", text: "Usa el panel desde computador, tablet o móvil con una interfaz optimizada para la operación diaria." },
   { icon: "fas fa-user-shield", title: "Usuarios y roles", text: "Control de accesos para administradores, cajeros y perfiles con permisos." },
   { icon: "fas fa-building", title: "Empresas", text: "Gestión centralizada de datos y configuración institucional del sistema." }
 ];
@@ -283,7 +283,7 @@ function renderApp() {
                       <img src="assets/logo-kaja.png" alt="Logo KAJA" class="mini-brand-logo" />
                       <div><strong>Turnos</strong><small>Programación del equipo</small></div>
                     </div>
-                    <span class="status">En línea</span>
+                    <span class="status">Plan PRO</span>
                   </div>
                   <div class="kaja-dash-body">
                     <aside class="kaja-dash-side">

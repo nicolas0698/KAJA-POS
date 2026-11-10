@@ -1,18 +1,24 @@
 const conexion = require('../config/conexion');
 
 const Empresa = {
-    async listar() {
+    /* Si se pasa empresaId, solo devuelve ESA empresa (aislamiento entre
+       clientes): cualquier rol distinto del desarrollador unicamente ve la
+       suya. Sin parametro, el desarrollador lista todas. */
+    async listar(empresaId = null) {
+        const where = empresaId ? 'WHERE id = ?' : '';
         const [rows] = await conexion.query(
-            `SELECT id, nombre, nit, activo, fecha_creacion
+            `SELECT id, nombre, nit, activo, plan, plan_vence, limite_usuarios, fecha_creacion
              FROM empresas
-             ORDER BY nombre`
+             ${where}
+             ORDER BY nombre`,
+            empresaId ? [empresaId] : []
         );
         return rows;
     },
 
     async obtenerPorId(id) {
         const [rows] = await conexion.query(
-            `SELECT id, nombre, nit, activo, fecha_creacion
+            `SELECT id, nombre, nit, activo, plan, plan_vence, limite_usuarios, fecha_creacion
              FROM empresas WHERE id = ? LIMIT 1`,
             [id]
         );
@@ -33,6 +39,34 @@ const Empresa = {
         const [result] = await conexion.query(
             'UPDATE empresas SET activo = ? WHERE id = ?',
             [activo ? 1 : 0, id]
+        );
+        return result.affectedRows > 0;
+    },
+
+    /* CAMBIO DE PLAN (fase 3): solo lo llama el desarrollador desde el
+       controlador. Acepta solo los campos enviados. */
+    async actualizarPlan(id, { plan, plan_vence, limite_usuarios }) {
+        const campos = [];
+        const params = [];
+
+        if (plan !== undefined) {
+            campos.push('plan = ?');
+            params.push(String(plan).toUpperCase() === 'PRO' ? 'PRO' : 'FREE');
+        }
+        if (plan_vence !== undefined) {
+            campos.push('plan_vence = ?');
+            params.push(plan_vence ? String(plan_vence).slice(0, 10) : null);
+        }
+        if (limite_usuarios !== undefined) {
+            campos.push('limite_usuarios = ?');
+            params.push(Math.max(1, Math.trunc(Number(limite_usuarios) || 1)));
+        }
+
+        if (!campos.length) return false;
+
+        const [result] = await conexion.query(
+            `UPDATE empresas SET ${campos.join(', ')} WHERE id = ?`,
+            [...params, id]
         );
         return result.affectedRows > 0;
     },

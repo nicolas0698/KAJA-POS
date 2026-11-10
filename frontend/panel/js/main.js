@@ -19,21 +19,15 @@ function getApiBase() {
   return 'http://localhost:3000/api';
 }
 
-const API_URL = getApiBase();
-
 const state = {
   companyValidated: false,
   usuariosEmpresa: [],
   token: null,
   user: null,
   role: null,
-  dashboardReport: null,
-  dashboardChartInstance: null,
   loginMode: 'select'
 };
 
-const DEFAULT_USER = 'admin';
-const DEFAULT_PASSWORD = 'Kaja123';
 const DEFAULT_NIT = '900000001-1';
 const DEFAULT_COMPANY_NAME = 'Sin empresa activa';
 
@@ -47,7 +41,6 @@ function getActiveCompanyLabel() {
   }
 }
 const DEFAULT_CATEGORIES = ['Panadería', 'Bebidas', 'Carnes', 'Limpieza', 'Abarrotes', 'General'];
-const GUEST_PRODUCTS = [];
 
 /* NOMBRE DEL USUARIO EN SESION (CAJERO QUE ATIENDE LA VENTA) */
 function getActiveUserLabel() {
@@ -56,6 +49,48 @@ function getActiveUserLabel() {
     return String(ses.nombre || ses.username || ses.usuario || state.user || '').trim() || 'Usuario KAJA';
   } catch (error) {
     return 'Usuario KAJA';
+  }
+}
+
+/* ESCAPA TEXTO ANTES DE METERLO EN innerHTML (XSS).
+   Cualquier dato que venga de la API o del usuario (nombres de producto,
+   categoria, empresa, usuario, factura...) debe pasar por aqui. */
+function escapeHtml(valor) {
+  if (valor === null || valor === undefined) return '';
+  return String(valor)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+/* ==========================================================
+   PLAN DE LA EMPRESA EN SESION (fase 3 — plan PRO).
+   Lo guarda el login en empresaSession. Si no hay plan guardado
+   se asume FREE: nunca se asume PRO por seguridad.
+   ========================================================== */
+function getPlanEmpresa() {
+  try {
+    const empresaSession = JSON.parse(localStorage.getItem('empresaSession') || 'null');
+    const plan = String((empresaSession && empresaSession.plan) || 'FREE').toUpperCase();
+    return plan === 'PRO' ? 'PRO' : 'FREE';
+  } catch (error) {
+    return 'FREE';
+  }
+}
+
+function esPlanPro() {
+  return !isGuestSession() && getPlanEmpresa() === 'PRO';
+}
+
+function getLimiteUsuariosEmpresa() {
+  try {
+    const empresaSession = JSON.parse(localStorage.getItem('empresaSession') || '{}');
+    const limite = Number(empresaSession?.limite_usuarios);
+    return Number.isFinite(limite) && limite > 0 ? limite : 3;
+  } catch (error) {
+    return 3;
   }
 }
 
@@ -132,10 +167,7 @@ function setGuestSession() {
 }
 
 const STORAGE_KEYS = {
-  categorias: 'kajaCategorias',
-  empresas: 'kajaEmpresas',
-  usuarios: 'kajaUsuarios',
-  roles: 'kajaRoles'
+  categorias: 'kajaCategorias'
 };
 
 function getStorageCollection(key, fallback) {
@@ -184,18 +216,10 @@ function normalizeCategoriaRecords(raw) {
     .filter(Boolean);
 }
 
-function normalizeCategoriaList(raw) {
-  return normalizeCategoriaRecords(raw).map((categoria) => categoria.nombre);
-}
-
 function guardarCategorias(categorias) {
   const limpia = [...new Set((categorias || []).map((categoria) => String(categoria).trim()).filter(Boolean))];
   const finalCategorias = limpia.length ? limpia : [...DEFAULT_CATEGORIES];
   return setStorageCollection(STORAGE_KEYS.categorias, finalCategorias);
-}
-
-function getEmpresas() {
-  return getStorageCollection(STORAGE_KEYS.empresas, [{ id: 1, nombre: 'Empresa 1', nit: DEFAULT_NIT, estado: 'Activa' }]);
 }
 
 /* LEE UN ARCHIVO DEL DISCO COMO BASE64 (para mandarlo dentro del JSON) */
@@ -210,60 +234,6 @@ function leerComoBase64(archivo) {
     };
     lector.readAsDataURL(archivo);
   });
-}
-
-function guardarEmpresas(empresas) {
-  return setStorageCollection(STORAGE_KEYS.empresas, empresas);
-}
-
-function getUsuarios() {
-  return getStorageCollection(STORAGE_KEYS.usuarios, [
-    {
-      id: 1,
-      nombre: 'Administrador principal',
-      usuario: DEFAULT_USER,
-      password: DEFAULT_PASSWORD,
-      rol: 'ADMINISTRADOR',
-      empresa: DEFAULT_COMPANY_NAME,
-      estado: 'Activo',
-      permisos: ['Ver', 'Editar', 'Gestionar', 'Reportes', 'Facturas']
-    },
-    {
-      id: 2,
-      nombre: 'Cajero 1',
-      usuario: 'cajero',
-      password: DEFAULT_PASSWORD,
-      rol: 'CAJERO',
-      empresa: DEFAULT_COMPANY_NAME,
-      estado: 'Activo',
-      permisos: ['Ventas', 'Caja', 'Reporte del día']
-    }
-  ]);
-}
-
-function guardarUsuarios(usuarios) {
-  return setStorageCollection(STORAGE_KEYS.usuarios, usuarios);
-}
-
-function getRoles() {
-  return getStorageCollection(STORAGE_KEYS.roles, [
-    { id: 1, nombre: 'ADMINISTRADOR', permisos: ['Ver', 'Editar', 'Gestionar usuarios', 'Gestionar roles', 'Reportes', 'Facturas'] },
-    { id: 2, nombre: 'CAJERO', permisos: ['Ventas', 'Caja', 'Reportes del día'] },
-    { id: 3, nombre: 'INVENTARIO', permisos: ['Inventario', 'Stock', 'Categorías'] }
-  ]);
-}
-
-function guardarRoles(roles) {
-  return setStorageCollection(STORAGE_KEYS.roles, roles);
-}
-
-function getSalesRecords() {
-  try {
-    const sales = JSON.parse(localStorage.getItem('kajaSales') || '[]');
-    return Array.isArray(sales) ? sales : [];
-  } catch (error) {
-    return [];
-  }
 }
 
 function getLastInvoice() {
@@ -281,10 +251,6 @@ function saveLastInvoice(factura) {
     return;
   }
   sessionStorage.setItem('kajaFacturaActual', JSON.stringify(factura));
-}
-
-function saveSalesRecords(sales) {
-  localStorage.setItem('kajaSales', JSON.stringify(Array.isArray(sales) ? sales : []));
 }
 
 function getInventoryProducts() {
@@ -324,58 +290,52 @@ function toastKaja(msg, tipo = 'ok') {
   setTimeout(() => el.remove(), 3200);
 }
 
-function createInvoiceNumber() {
-  const date = new Date();
-  return `FAC-${date.getFullYear()}${String(date.getMonth() + 1).padStart(2, '0')}${String(date.getDate()).padStart(2, '0')}-${Math.floor(Math.random() * 900 + 100)}`;
-}
+/* CONFIRMACION NATIVA (mantiene el comportamiento actual de confirm()) */
+function confirmKaja(mensaje) { return window.confirm(mensaje); }
 
-function getEntityNameByUser() {
-  return getActiveCompanyLabel();
+/* AVISO SIN BLOQUEAR: sustituye al aviso nativo bloqueante */
+function alertKaja(mensaje) { toastKaja(String(mensaje || ''), 'warn'); }
+
+/* INPUT MODAL QUE DEVUELVE UNA PROMESA (sustituye al prompt nativo).
+   Devuelve el texto escrito o null si se cancela. */
+function promptKaja(titulo, valorPorDefecto = '') {
+  return new Promise((resolver) => {
+    const overlay = document.createElement('div');
+    overlay.className = 'prompt-kaja-overlay';
+    overlay.innerHTML = `
+      <div class="prompt-kaja-card" role="dialog" aria-modal="true">
+        <h3 class="prompt-kaja-titulo">${escapeHtml(titulo)}</h3>
+        <input class="prompt-kaja-input" type="text" value="${escapeHtml(valorPorDefecto)}" />
+        <div class="prompt-kaja-acciones">
+          <button type="button" class="prompt-kaja-cancelar">Cancelar</button>
+          <button type="button" class="prompt-kaja-aceptar">Aceptar</button>
+        </div>
+      </div>`;
+    document.body.appendChild(overlay);
+
+    const input = overlay.querySelector('.prompt-kaja-input');
+    const cerrar = (valor) => {
+      document.removeEventListener('keydown', alPulsarTecla, true);
+      overlay.remove();
+      resolver(valor);
+    };
+    const alPulsarTecla = (event) => {
+      if (event.key === 'Escape') { event.preventDefault(); cerrar(null); }
+      if (event.key === 'Enter') { event.preventDefault(); cerrar(input.value); }
+    };
+
+    overlay.querySelector('.prompt-kaja-cancelar')?.addEventListener('click', () => cerrar(null));
+    overlay.querySelector('.prompt-kaja-aceptar')?.addEventListener('click', () => cerrar(input.value));
+    overlay.addEventListener('click', (event) => { if (event.target === overlay) cerrar(null); });
+    document.addEventListener('keydown', alPulsarTecla, true);
+
+    input.focus();
+    input.select();
+  });
 }
 
 function getEmpresaLabel() {
   return getActiveCompanyLabel();
-}
-
-function getArrayPermisos(permisos) {
-  if (!Array.isArray(permisos)) return [];
-  return permisos.filter(Boolean).map((item) => String(item).trim()).filter(Boolean);
-}
-
-function openAdminModal({ title, bodyHtml, onSave }) {
-  const modalHtml = `
-    <div class="modal fade show" tabindex="-1" style="display:block; background: rgba(15,23,42,0.7);">
-      <div class="modal-dialog modal-dialog-centered">
-        <div class="modal-content" style="background:#111827; border:1px solid rgba(250,204,21,.35); color:#f8fafc; border-radius:18px;">
-          <div class="modal-header" style="border-bottom:1px solid rgba(148,163,184,.2);">
-            <h5 class="modal-title">${title}</h5>
-            <button type="button" class="btn-close btn-close-white" data-dismiss="modal" aria-label="Cerrar"></button>
-          </div>
-          <div class="modal-body">${bodyHtml}</div>
-          <div class="modal-footer" style="border-top:1px solid rgba(148,163,184,.2);">
-            <button type="button" class="btn btn-secondary" data-dismiss="modal">Cancelar</button>
-            <button type="button" class="btn btn-kaja" id="saveAdminModal">Guardar</button>
-          </div>
-        </div>
-      </div>
-    </div>
-  `;
-
-  const existing = document.querySelector('.modal.show');
-  if (existing) existing.remove();
-
-  document.body.insertAdjacentHTML('beforeend', modalHtml);
-
-  const closeBtn = document.querySelector('[data-dismiss="modal"]');
-  const saveBtn = document.getElementById('saveAdminModal');
-
-  const closeModal = () => document.querySelector('.modal.show')?.remove();
-
-  closeBtn?.addEventListener('click', closeModal);
-  saveBtn?.addEventListener('click', () => {
-    if (typeof onSave === 'function') onSave(document.querySelector('.modal.show'));
-    closeModal();
-  });
 }
 
 function startClock() {
@@ -448,9 +408,9 @@ function renderCategoryBadge(icono, nombre = '') {
   let value = String(icono || '').trim();
   if (!value) value = inferCategoryIcon(nombre);
   if (/^fa[srlb]?\s+fa-|^fa-/.test(value)) {
-    return `<span class="category-badge-icon" aria-label="${etiqueta}"><i class="${value}" aria-hidden="true"></i></span>`;
+    return `<span class="category-badge-icon" aria-label="${etiqueta}"><i class="${escapeHtml(value)}" aria-hidden="true"></i></span>`;
   }
-  return `<span class="category-badge-icon" aria-label="${etiqueta}">${value}</span>`;
+  return `<span class="category-badge-icon" aria-label="${etiqueta}">${escapeHtml(value)}</span>`;
 }
 
 /* TITULOS DE CADA SECCION.
@@ -483,10 +443,10 @@ function renderDashboard() {
   /* NAVEGACION CON TECLADO: cada seccion del menu es un boton real, para
      poder recorrerla con TAB y activarla con Enter o Espacio.
      El menu va en grupos con icono para escanearlo rapido de un vistazo. */
-  const item = (seccion, icono, texto, activa) => `
+  const item = (seccion, icono, texto, activa, soloPro = false) => `
       <li>
         <button type="button" class="menu-item${activa ? ' active' : ''}" data-section="${seccion}" role="tab" aria-selected="${activa ? 'true' : 'false'}">
-          <i class="fa-solid ${icono}"></i><span>${texto}</span>
+          <i class="fa-solid ${icono}"></i><span>${texto}</span>${soloPro ? '<span class="menu-pro-badge" title="Disponible en el plan PRO">PRO</span>' : ''}
         </button>
       </li>`;
 
@@ -502,7 +462,7 @@ function renderDashboard() {
       </ul>
       <ul class="menu menu-foot"><li><button type="button" id="logout"><i class="fa-solid fa-right-from-bracket"></i><span>Cerrar sesión</span></button></li></ul>`
     : `<ul class="menu" role="tablist" aria-label="Secciones del panel">
-        ${grupo('Operación', item('dashboard', 'fa-chart-pie', 'Dashboard', true) + item('ventas', 'fa-cash-register', 'Ventas', false) + item('inventario', 'fa-boxes-stacked', 'Inventario', false) + item('turnos', 'fa-calendar-days', 'Turnos', false))}
+        ${grupo('Operación', item('dashboard', 'fa-chart-pie', 'Dashboard', true) + item('ventas', 'fa-cash-register', 'Ventas', false) + item('inventario', 'fa-boxes-stacked', 'Inventario', false) + item('turnos', 'fa-calendar-days', 'Turnos', false, !esPlanPro()))}
         ${grupo('Administración', item('empresas', 'fa-building', 'Empresas', false) + item('usuarios', 'fa-users', 'Usuarios', false) + item('roles', 'fa-user-shield', 'Roles', false))}
         ${grupo('Sistema', item('developer', 'fa-code', 'Desarrollador web', false))}
       </ul>
@@ -518,7 +478,7 @@ function renderDashboard() {
         <div class="empresa-indicator" title="Empresa con la que estás trabajando">
           <div class="empresa-indicator-row">
             <div class="mini-brand-mark neutral"><i class="fa-solid fa-building" style="color: #ffffff;"></i></div>
-            <strong>${getEmpresaLabel()}</strong>
+            <strong>${escapeHtml(getEmpresaLabel())}</strong>
           </div>
         </div>
 
@@ -536,8 +496,8 @@ function renderDashboard() {
             <div class="developer-badge" title="Sesión activa">
               <i class="fa-solid fa-circle-user"></i>
               <div>
-                <span>${guestMode ? 'Invitado' : (state.role || 'USUARIO')}</span>
-                <strong>${getActiveUserLabel()}</strong>
+                <span>${escapeHtml(guestMode ? 'Invitado' : (state.role || 'USUARIO'))}</span>
+                <strong>${escapeHtml(getActiveUserLabel())}</strong>
               </div>
             </div>
           </div>
@@ -584,115 +544,6 @@ function renderDashboard() {
   loadSection('dashboard');
 }
 
-/* FUNCION DE COMPATIBILIDAD PARA EL MINI GRAFICO OCULTO DEL DASHBOARD */
-function renderDashboardChart(view, productos) {
-  const chartRoot = document.getElementById('resumenInventario');
-  if (!chartRoot || !Array.isArray(productos)) return;
-
-  if (view === 'ventas' || view === 'categorias') {
-    const report = productos || {};
-    const dataset = view === 'ventas' ? (report.ventas_por_dia || []) : (report.ventas_por_categoria || []);
-    chartRoot.className = 'mini-chart';
-    if (!dataset.length) {
-      chartRoot.innerHTML = '<p class="empty-state-small">Sin datos para el periodo seleccionado</p>';
-      return;
-    }
-
-    if (window.Chart) {
-      chartRoot.innerHTML = '<canvas id="kajaDashboardChart" aria-label="Gráfico del dashboard"></canvas>';
-      state.dashboardChartInstance?.destroy();
-      const canvas = document.getElementById('kajaDashboardChart');
-      state.dashboardChartInstance = new Chart(canvas, {
-        type: view === 'ventas' ? 'line' : 'doughnut',
-        data: {
-          labels: dataset.map((item) => view === 'ventas' ? item.fecha : item.categoria),
-          datasets: [{
-            label: view === 'ventas' ? 'Ventas' : 'Ventas por categoría',
-            data: dataset.map((item) => Number(item.total || 0)),
-            borderColor: '#38bdf8',
-            backgroundColor: view === 'ventas' ? 'rgba(56,189,248,0.22)' : ['#38bdf8', '#facc15', '#34d399', '#f87171', '#a78bfa'],
-            borderWidth: 2,
-            tension: 0.35,
-            fill: view === 'ventas'
-          }]
-        },
-        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { labels: { color: '#e2e8f0' } } } }
-      });
-    } else {
-      chartRoot.className = 'chart-list';
-      chartRoot.innerHTML = dataset.map((item) => `<div class="chart-list-item"><strong>${view === 'ventas' ? item.fecha : item.categoria}</strong><span>${formatMoney(item.total)}</span></div>`).join('');
-    }
-    return;
-  }
-
-  if (view === 'donut') {
-    const activos = productos.filter((item) => Number(item.activo) === 1).length;
-    const inactivos = productos.filter((item) => Number(item.activo) !== 1).length;
-    const total = Math.max(productos.length, 1);
-    const porcentaje = Math.round((activos / total) * 100);
-
-    chartRoot.className = 'chart-donut-wrap';
-    chartRoot.innerHTML = `
-      <div class="donut-chart" style="--value:${porcentaje}%">
-        <span>${porcentaje}%</span>
-      </div>
-      <div class="donut-legend">
-        <div><span class="dot blue"></span> Activos: ${activos}</div>
-        <div><span class="dot gray"></span> Inactivos: ${inactivos}</div>
-      </div>
-    `;
-    return;
-  }
-
-  if (view === 'lista') {
-    const top = [...productos].sort((a, b) => Number(b.stock || 0) - Number(a.stock || 0)).slice(0, 6);
-    chartRoot.className = 'chart-list';
-    chartRoot.innerHTML = top.map((producto) => `
-      <div class="chart-list-item">
-        <div>
-          <strong>${producto.nombre || 'Producto'}</strong>
-          <small>${producto.codigo || 'Sin código'}</small>
-        </div>
-        <span>${producto.stock || 0}</span>
-      </div>
-    `).join('');
-    return;
-  }
-
-  if (view === 'dispersion') {
-    const puntos = (Array.isArray(productos) ? productos : []).slice(0, 40).map((p) => ({ x: Number(p.stock || 0), y: Number(p.precio || 0), label: p.nombre || p.codigo || '' }));
-    chartRoot.className = 'mini-chart';
-    if (!puntos.length) { chartRoot.innerHTML = '<p class="empty-state-small">Sin datos para dispersión</p>'; return; }
-    if (window.Chart) {
-      chartRoot.innerHTML = '<canvas id="kajaDashboardChart" aria-label="Dispersión stock vs precio"></canvas>';
-      state.dashboardChartInstance?.destroy();
-      const canvas = document.getElementById('kajaDashboardChart');
-      state.dashboardChartInstance = new Chart(canvas, {
-        type: 'scatter',
-        data: { datasets: [{ label: 'Stock vs Precio', data: puntos, backgroundColor: '#facc15' }] },
-        options: { responsive: true, maintainAspectRatio: false, scales: { x: { title: { display: true, text: 'Stock', color: '#e2e8f0' }, ticks: { color: '#e2e8f0' } }, y: { title: { display: true, text: 'Precio', color: '#e2e8f0' }, ticks: { color: '#e2e8f0' } } }, plugins: { legend: { labels: { color: '#e2e8f0' } }, tooltip: { callbacks: { label: (c) => `${c.raw.label}: stock ${c.raw.x}, ${formatMoney(c.raw.y)}` } } } }
-      });
-    } else {
-      chartRoot.innerHTML = puntos.map((p) => `<div class="chart-list-item"><strong>${p.label}</strong><span>stock ${p.x} · ${formatMoney(p.y)}</span></div>`).join('');
-    }
-    return;
-  }
-
-  chartRoot.className = 'mini-chart';
-  const maxStock = Math.max(...productos.map((producto) => Number(producto.stock || 0)), 1);
-  chartRoot.innerHTML = productos.slice(0, 8).map((producto) => {
-    const height = Math.max(18, (Number(producto.stock || 0) / maxStock) * 100);
-    return `
-      <div class="mini-bar-group">
-        <span>${(producto.nombre || '-').slice(0, 8)}</span>
-        <div class="mini-bar-shell">
-          <div class="mini-bar" style="height:${height}%"></div>
-        </div>
-      </div>
-    `;
-  }).join('');
-}
-
 /* VISOR ESTADISTICO: UN GRAFICO VISIBLE CON SELECTOR MANUAL Y ROTACION AUTOMATICA CON BARRA DE TIEMPO */
 let kajaStatActual = 'barras'; let kajaStatTimer = null; let kajaStatProg = 0;
 /* PALETA SUIZA: un solo acento (amarillo KAJA) + grises neutros, sin degradados ni sombras.
@@ -735,12 +586,9 @@ function mostrarStatKaja(tipo) {
   if (esCaja) { dibujarCajaKaja(datos.inv); return; }
   if (!canvas || !window.Chart) return;
   if (canvas._chart) canvas._chart.destroy();
-  const ctx = canvas.getContext('2d');
   /* PALETA SUIZA (ver KAJA_PALETA arriba): un acento y grises, sin degradados */
   const ACENTO = KAJA_PALETA.acento;
   const ACENTO_SUAVE = KAJA_PALETA.acentoSuave;
-  const NEUTRO = KAJA_PALETA.neutro;
-  const NEUTRO_HOVER = KAJA_PALETA.neutroHover;
   const gradAzul = ACENTO_SUAVE;
   const gradOro = ACENTO_SUAVE;
   const gradVerde = 'transparent';
@@ -1022,92 +870,6 @@ async function fetchProductosApi() {
   return [];
 }
 
-function openCategoryManager() {
-  const categorias = getCategoriasDisponibles();
-
-  const modalHtml = `
-    <div class="modal fade show" tabindex="-1" style="display:block; background: rgba(15,23,42,0.72);">
-      <div class="modal-dialog modal-dialog-centered modal-lg">
-        <div class="modal-content" style="background:#0f172a; color:#f8fafc; border:1px solid rgba(250,204,21,0.35); border-radius:18px;">
-          <div class="modal-header" style="border-bottom:1px solid rgba(148,163,184,0.18);">
-            <h5 class="modal-title">Categorías</h5>
-            <button type="button" class="btn-close btn-close-white" data-close-modal="true" aria-label="Cerrar"></button>
-          </div>
-          <div class="modal-body">
-            <div class="input-group mb-3">
-              <input id="newCategoryInput" type="text" class="form-control" placeholder="Nueva categoría" maxlength="40">
-              <button type="button" class="btn btn-kaja" id="addCategoryBtn">Agregar</button>
-            </div>
-            <div class="table-responsive">
-              <table class="table table-dark table-striped table-hover align-middle">
-                <thead><tr><th>Nombre</th><th>Acciones</th></tr></thead>
-                <tbody>
-                  ${categorias.map((categoria) => `
-                    <tr>
-                      <td>${categoria}</td>
-                      <td>
-                        <div class="d-flex gap-2">
-                          <button type="button" class="btn btn-sm btn-outline-light" data-category-action="edit" data-category-name="${categoria}">Editar</button>
-                          <button type="button" class="btn btn-sm btn-outline-danger" data-category-action="delete" data-category-name="${categoria}">Eliminar</button>
-                        </div>
-                      </td>
-                    </tr>
-                  `).join('')}
-                </tbody>
-              </table>
-            </div>
-          </div>
-          <div class="modal-footer" style="border-top:1px solid rgba(148,163,184,0.18);">
-            <button type="button" class="btn btn-secondary" data-close-modal="true">Cerrar</button>
-          </div>
-        </div>
-      </div>
-    </div>
-  `;
-
-  document.body.insertAdjacentHTML('beforeend', modalHtml);
-  const modal = document.querySelector('.modal.show');
-  const close = () => modal?.remove();
-
-  modal?.querySelectorAll('[data-close-modal="true"]').forEach((button) => button.addEventListener('click', close));
-
-  document.getElementById('addCategoryBtn')?.addEventListener('click', () => {
-    const input = document.getElementById('newCategoryInput');
-    const nuevo = (input?.value || '').trim();
-    if (!nuevo) return;
-    const categoriasActuales = getCategoriasDisponibles();
-    guardarCategorias([...categoriasActuales, nuevo]);
-    close();
-    openCategoryManager();
-  });
-
-  modal?.addEventListener('click', (event) => {
-    const actionTarget = event.target.closest('[data-category-action]');
-    if (!actionTarget) return;
-
-    const action = actionTarget.dataset.categoryAction;
-    const categoryName = actionTarget.dataset.categoryName;
-    const categoriasActuales = getCategoriasDisponibles();
-
-    if (action === 'delete') {
-      if (!window.confirm(`¿Deseas eliminar la categoría "${categoryName}"?`)) return;
-      guardarCategorias(categoriasActuales.filter((categoria) => categoria !== categoryName));
-      close();
-      openCategoryManager();
-      return;
-    }
-
-    if (action === 'edit') {
-      const value = window.prompt('Editar categoría:', categoryName);
-      if (!value || !value.trim()) return;
-      const nuevaLista = categoriasActuales.map((categoria) => categoria === categoryName ? value.trim() : categoria);
-      guardarCategorias(nuevaLista);
-      close();
-      openCategoryManager();
-    }
-  });
-}
-
 async function openCategoryManagerApi() {
   let categorias = [];
   try {
@@ -1140,13 +902,13 @@ async function openCategoryManagerApi() {
                       <td>
                         <div class="category-name-cell">
                           <span class="category-list-icon">${renderCategoryBadge(categoria.icono || inferCategoryIcon(categoria.nombre), categoria.nombre)}</span>
-                          <span>${categoria.nombre}</span>
+                          <span>${escapeHtml(categoria.nombre)}</span>
                         </div>
                       </td>
                       <td>${categoria.productos_count || 0}</td>
                       <td>
                         <div class="d-flex gap-2">
-                          <button type="button" class="btn btn-sm btn-outline-light" data-api-category-action="edit" data-category-id="${categoria.id}" data-category-name="${categoria.nombre}">Editar</button>
+                          <button type="button" class="btn btn-sm btn-outline-light" data-api-category-action="edit" data-category-id="${categoria.id}" data-category-name="${escapeHtml(categoria.nombre)}">Editar</button>
                           <button type="button" class="btn btn-sm btn-outline-danger" data-api-category-action="disable" data-category-id="${categoria.id}">Desactivar</button>
                         </div>
                       </td>
@@ -1188,7 +950,7 @@ async function openCategoryManagerApi() {
       await KajaApi.crearCategoria(nombre, icono);
       close();
       await openCategoryManagerApi();
-    } catch (error) { alert(error.message); }
+    } catch (error) { toastKaja(error.message || 'No se pudo completar la acción', 'err'); }
   });
 
   modal?.addEventListener('click', async (event) => {
@@ -1196,18 +958,18 @@ async function openCategoryManagerApi() {
     if (!target) return;
     try {
       if (target.dataset.apiCategoryAction === 'edit') {
-        const nombre = window.prompt('Editar categoría:', target.dataset.categoryName);
+        const nombre = await promptKaja('Editar categoría:', target.dataset.categoryName);
         if (nombre?.trim()) {
           const icono = inferCategoryIcon(nombre.trim());
           await KajaApi.actualizarCategoria(target.dataset.categoryId, nombre.trim(), icono);
         }
       } else if (target.dataset.apiCategoryAction === 'disable') {
-        if (!window.confirm('¿Deseas desactivar esta categoría?')) return;
+        if (!confirmKaja('¿Deseas desactivar esta categoría?')) return;
         await KajaApi.cambiarEstadoCategoria(target.dataset.categoryId, false);
       }
       close();
       await openCategoryManagerApi();
-    } catch (error) { alert(error.message); }
+    } catch (error) { toastKaja(error.message || 'No se pudo completar la acción', 'err'); }
   });
 }
 
@@ -1257,7 +1019,7 @@ async function openProductModal(producto = null) {
       const id = Number(categoria.id || 0) || '';
       const nombre = categoria.nombre;
       const seleccionada = (idActual && id === idActual) || (!idActual && nombre.toLowerCase() === nombreActual);
-      return `<option value="${id}" data-nombre="${nombre}" ${seleccionada ? 'selected' : ''}>${nombre}</option>`;
+      return `<option value="${id}" data-nombre="${escapeHtml(nombre)}" ${seleccionada ? 'selected' : ''}>${escapeHtml(nombre)}</option>`;
     })
   ].join('');
 
@@ -1274,11 +1036,11 @@ async function openProductModal(producto = null) {
               <div class="row g-3">
                 <div class="col-md-6">
                   <label class="form-label">Código</label>
-                  <input type="text" class="form-control" name="codigo" value="${generatedProductCode}" ${editing ? 'required' : 'readonly'}>
+                  <input type="text" class="form-control" name="codigo" value="${escapeHtml(generatedProductCode)}" ${editing ? 'required' : 'readonly'}>
                 </div>
                 <div class="col-md-6">
                   <label class="form-label">Nombre</label>
-                  <input type="text" class="form-control" name="nombre" value="${producto?.nombre || ''}" required>
+                  <input type="text" class="form-control" name="nombre" value="${escapeHtml(producto?.nombre || '')}" required>
                 </div>
                 <div class="col-md-6">
                   <label class="form-label d-flex justify-content-between align-items-center">
@@ -1299,7 +1061,7 @@ async function openProductModal(producto = null) {
                 </div>
                 <div class="col-12">
                   <label class="form-label">Descripción</label>
-                  <textarea class="form-control" name="descripcion" rows="3">${producto?.descripcion || ''}</textarea>
+                  <textarea class="form-control" name="descripcion" rows="3">${escapeHtml(producto?.descripcion || '')}</textarea>
                 </div>
                 <div class="col-md-4">
                   <label class="form-label">Precio compra</label>
@@ -1319,7 +1081,7 @@ async function openProductModal(producto = null) {
                 </div>
                 <div class="col-md-6">
                   <label class="form-label">Empresa</label>
-                  <input type="text" class="form-control" value="${getEmpresaLabel()}" readonly>
+                  <input type="text" class="form-control" value="${escapeHtml(getEmpresaLabel())}" readonly>
                 </div>
               </div>
             </div>
@@ -1461,7 +1223,7 @@ function bindInventoryActions() {
       selectorArchivo.value = '';
       if (!archivo) return;
 
-      const confirmar = window.confirm(
+      const confirmar = confirmKaja(
         `¿Cargar "${archivo.name}"?\n\nLos productos cuyo código ya exista se actualizarán; los demás se crearán.`
       );
       if (!confirmar) return;
@@ -1500,7 +1262,7 @@ function bindInventoryActions() {
   if (badge) {
     const nombre = getActiveUserLabel();
     const rol = String(localStorage.getItem('kajaSessionRole') || 'INVITADO').toUpperCase();
-    badge.innerHTML = `<i class="fa-solid fa-circle-user"></i> ${nombre} · <b>${rol}</b>`;
+    badge.innerHTML = `<i class="fa-solid fa-circle-user"></i> ${escapeHtml(nombre)} · <b>${escapeHtml(rol)}</b>`;
   }
 
   document.querySelectorAll('.btn-editar-producto').forEach((button) => {
@@ -1517,15 +1279,30 @@ function bindInventoryActions() {
       const id = Number(button.dataset.id || 0);
       if (!id) { toastKaja('ID DE PRODUCTO INVALIDO', 'err'); return; }
       const nombre = decodeURIComponent(button.dataset.nombre || '');
-      if (!window.confirm(`¿ELIMINAR "${nombre}" DE FORMA DEFINITIVA?\n\nEsta acción no se puede deshacer. Se borrará también su historial de movimientos.`)) return;
+      /* DOS ACCIONES DISTINTAS (2.2): desactivar NO es borrar.
+         - desactivar: el producto queda inactivo y conserva su historial;
+         - borrar (solo para productos ya inactivos): borrado fisico definitivo. */
+      const modo = button.dataset.modo === 'borrar' ? 'borrar' : 'desactivar';
+
+      if (modo === 'desactivar') {
+        if (!confirmKaja(`¿DESACTIVAR "${nombre}"?\n\nDejará de aparecer en el catálogo, pero conservará sus ventas e historial. Puedes volver a activarlo editándolo.`)) return;
+      } else {
+        if (!confirmKaja(`¿ELIMINAR "${nombre}" DE FORMA DEFINITIVA?\n\nEsta acción no se puede deshacer. Se borrará también su historial de movimientos.`)) return;
+      }
+
       const textoOriginal = button.textContent;
       button.disabled = true;
-      button.textContent = 'Eliminando…';
+      button.textContent = modo === 'desactivar' ? 'Desactivando…' : 'Eliminando…';
       try {
-        await KajaApi.eliminarProductoDefinitivo(id);
-        /* Se limpia la caché ANTES de repintar para que no vuelva el producto borrado. */
-        localStorage.setItem('kajaProductos', '[]');
-        toastKaja('PRODUCTO ELIMINADO DEFINITIVAMENTE', 'ok');
+        if (modo === 'desactivar') {
+          await KajaApi.desactivarProducto(id);
+          toastKaja('PRODUCTO DESACTIVADO (conserva su historial)', 'ok');
+        } else {
+          await KajaApi.eliminarProductoDefinitivo(id);
+          /* Se limpia la caché ANTES de repintar para que no vuelva el producto borrado. */
+          localStorage.setItem('kajaProductos', '[]');
+          toastKaja('PRODUCTO ELIMINADO DEFINITIVAMENTE', 'ok');
+        }
         loadSection('inventario');
       } catch (error) {
         button.disabled = false;
@@ -1644,8 +1421,9 @@ async function loadTurnosSection(semanaBase) {
   document.getElementById('turnosSemanaSiguiente')?.addEventListener('click', () => mover(1));
   document.getElementById('turnosHoy')?.addEventListener('click', () => loadTurnosSection());
 
-  await pintarRejillaTurnos(fechas, desde, hasta);
-  await pintarTurnosProgramados(desde, hasta);
+  const rangoTurnos = await cargarTurnosRango(desde, hasta);
+  await pintarRejillaTurnos(fechas, desde, hasta, rangoTurnos);
+  await pintarTurnosProgramados(desde, hasta, rangoTurnos);
 }
 
 
@@ -1703,10 +1481,10 @@ function renderTurnosProgramados() {
         ${turnos.map((t) => `
           <tr>
             <td><strong>${formatoFechaCorta(String(t.fecha).slice(0, 10))}</strong> <small>${diaSemana(String(t.fecha).slice(0, 10))}</small></td>
-            <td>${t.cajero || t.cajero_usuario || 'Sin asignar'}</td>
-            <td><span class="turno-pill turno-${String(t.nombre || '').toLowerCase()}">${t.nombre || '-'}</span></td>
-            <td class="mono">${t.hora_inicio || '--:--'} - ${t.hora_fin || '--:--'}</td>
-            <td><span class="turno-estado ${claseEstado[String(t.estado || '').toUpperCase()] || 'prog'}">${t.estado || 'PROGRAMADO'}</span></td>
+            <td>${escapeHtml(t.cajero || t.cajero_usuario || 'Sin asignar')}</td>
+            <td><span class="turno-pill turno-${escapeHtml(String(t.nombre || '').toLowerCase())}">${escapeHtml(t.nombre || '-')}</span></td>
+            <td class="mono">${escapeHtml(t.hora_inicio || '--:--')} - ${escapeHtml(t.hora_fin || '--:--')}</td>
+            <td><span class="turno-estado ${claseEstado[String(t.estado || '').toUpperCase()] || 'prog'}">${escapeHtml(t.estado || 'PROGRAMADO')}</span></td>
           </tr>
         `).join('')}
       </tbody>
@@ -1718,16 +1496,29 @@ function renderTurnosProgramados() {
   }
 }
 
-/* Trae los turnos del backend y los deja en la cache (datos canonicos). */
-async function pintarTurnosProgramados(desde, hasta) {
+/* Carga los turnos del rango UNA sola vez: la misma respuesta se reparte
+   entre la rejilla (edicion) y la lista de programados (consulta). */
+async function cargarTurnosRango(desde, hasta) {
+  try {
+    const respuesta = await KajaApi.turnos({ desde, hasta });
+    return { ok: true, datos: (respuesta && respuesta.data) || [] };
+  } catch (error) {
+    return { ok: false, datos: [], error };
+  }
+}
+
+/* Trae los turnos del backend y los deja en la cache (datos canonicos).
+   Si el rango ya viene cargado, NO vuelve a pedirlo al servidor. */
+async function pintarTurnosProgramados(desde, hasta, rango = null) {
   const lista = document.getElementById('turnosProgLista');
   if (!lista) return;
   try {
-    const respuesta = await KajaApi.turnos({ desde, hasta });
-    turnosProgCache = (respuesta && respuesta.data) || [];
+    const resultado = rango || (await cargarTurnosRango(desde, hasta));
+    if (!resultado.ok) throw resultado.error || new Error('No se pudieron cargar los turnos programados');
+    turnosProgCache = resultado.datos;
     renderTurnosProgramados();
   } catch (error) {
-    lista.innerHTML = `<p class="turnos-vacio">${error.message || 'No se pudieron cargar los turnos programados'}</p>`;
+    lista.innerHTML = `<p class="turnos-vacio">${escapeHtml(error.message || 'No se pudieron cargar los turnos programados')}</p>`;
     const resumen = document.getElementById('turnosProgResumen');
     if (resumen) resumen.textContent = 'Sin datos';
   }
@@ -1769,7 +1560,7 @@ function reflejarTurnoEnProgramados(usuario_id, fecha, turno, nombreEmpleado) {
 
 
 /* FORMULARIO DE ALTA DE EMPRESA (solo desarrollador).
-   Sustituye los antiguos window.prompt por un formulario dentro de la seccion. */
+   Sustituye los antiguos prompts nativos por un formulario dentro de la seccion. */
 async function abrirFormularioEmpresa() {
   const roles = ['ADMINISTRADOR', 'CAJERO', 'INVENTARIO', 'EDITOR', 'DESARROLLADOR'];
   const sugerencia = `admin.${String(Date.now()).toString().slice(-5)}`;
@@ -1839,24 +1630,20 @@ async function abrirFormularioEmpresa() {
   conectarFormularioEmpresa(modal, cerrar);
 }
 
-/* PINTA LA REJILLA: una fila por empleado, una columna por dia */
-async function pintarRejillaTurnos(fechas, desde, hasta) {
+/* PINTA LA REJILLA: una fila por empleado, una columna por dia.
+   Los turnos del rango llegan ya cargados (UN solo fetch por semana). */
+async function pintarRejillaTurnos(fechas, desde, hasta, rango = null) {
   const cuerpo = document.getElementById('turnosCuerpo');
   if (!cuerpo) return;
 
   let empleados = [];
-  let turnos = [];
   try {
     empleados = (await KajaApi.empleadosTurno()).data || [];
   } catch (error) {
-    cuerpo.innerHTML = `<tr><td colspan="8" class="turnos-vacio">${error.message || 'No se pudieron cargar los empleados'}</td></tr>`;
+    cuerpo.innerHTML = `<tr><td colspan="8" class="turnos-vacio">${escapeHtml(error.message || 'No se pudieron cargar los empleados')}</td></tr>`;
     return;
   }
-  try {
-    turnos = (await KajaApi.turnos({ desde, hasta })).data || [];
-  } catch (error) {
-    turnos = [];
-  }
+  const turnos = (rango || (await cargarTurnosRango(desde, hasta))).datos;
 
   if (!empleados.length) {
     cuerpo.innerHTML = '<tr><td colspan="8" class="turnos-vacio">Esta empresa aun no tiene empleados. Crea usuarios desde la seccion Usuarios.</td></tr>';
@@ -1872,15 +1659,15 @@ async function pintarRejillaTurnos(fechas, desde, hasta) {
       <td class="turnos-col-empleado">
         <span class="kaja-user-avatar">${String(empleado.nombre || empleado.usuario).trim().charAt(0).toUpperCase()}</span>
         <span class="kaja-user-data">
-          <strong>${empleado.nombre || empleado.usuario}</strong>
-          <small>${empleado.rol}</small>
+          <strong>${escapeHtml(empleado.nombre || empleado.usuario)}</strong>
+          <small>${escapeHtml(empleado.rol)}</small>
         </span>
       </td>
       ${fechas.map((fecha) => {
         const turno = indice.get(`${empleado.id}|${fecha}`);
         const valor = turno ? turno.nombre : '';
-        return `<td class="turnos-celda" draggable="true" data-usuario="${empleado.id}" data-fecha="${fecha}" data-turno-actual="${valor}">
-          ${valor ? `<span class="turno-pill turno-${valor.toLowerCase()}">${valor}</span>` : '<span class="turnos-vacio-celda">+</span>'}
+        return `<td class="turnos-celda" draggable="true" data-usuario="${empleado.id}" data-fecha="${fecha}" data-turno-actual="${escapeHtml(valor)}">
+          ${valor ? `<span class="turno-pill turno-${escapeHtml(valor.toLowerCase())}">${escapeHtml(valor)}</span>` : '<span class="turnos-vacio-celda">+</span>'}
         </td>`;
       }).join('')}
     </tr>
@@ -1993,7 +1780,7 @@ function activarArrastreTurnos(fechas, desde, hasta) {
 function aplicarTurnoEnCelda(celda, turno) {
   celda.dataset.turnoActual = turno;
   celda.innerHTML = turno
-    ? `<span class="turno-pill turno-${String(turno).toLowerCase()}">${turno}</span>`
+    ? `<span class="turno-pill turno-${escapeHtml(String(turno).toLowerCase())}">${escapeHtml(turno)}</span>`
     : '<span class="turnos-vacio-celda">+</span>';
   celda.classList.add('kaja-flash');
   setTimeout(() => celda.classList.remove('kaja-flash'), 700);
@@ -2018,9 +1805,10 @@ async function guardarCeldaTurno(desde, hasta, usuario_id, fecha, turno, nombreE
     try { await pintarTurnosProgramados(desde, hasta); } catch (_) { /* silencioso: la rejilla ya quedo al dia */ }
   } catch (error) {
     toastKaja(error.message || 'No se pudo guardar el turno', 'err');
-    /* Revertir: recargar rejilla y lista desde el servidor */
-    await pintarRejillaTurnos(fechasDe(desde, hasta), desde, hasta);
-    try { await pintarTurnosProgramados(desde, hasta); } catch (_) { /* noop */ }
+    /* Revertir: recargar rejilla y lista desde el servidor (un solo fetch) */
+    const rangoTurnos = await cargarTurnosRango(desde, hasta);
+    await pintarRejillaTurnos(fechasDe(desde, hasta), desde, hasta, rangoTurnos);
+    try { await pintarTurnosProgramados(desde, hasta, rangoTurnos); } catch (_) { /* noop */ }
   }
 }
 
@@ -2042,7 +1830,7 @@ async function loadAdminSectionApi(section) {
   if (!content) return;
 
   const renderError = (message) => {
-    content.innerHTML = `<div class="panel-box"><p class="text-danger">${message}</p></div>`;
+    content.innerHTML = `<div class="panel-box"><p class="text-danger">${escapeHtml(message)}</p></div>`;
   };
 
   try {
@@ -2057,9 +1845,9 @@ async function loadAdminSectionApi(section) {
           <table class="admin-manager-table table table-dark table-striped table-hover align-middle">
             <thead><tr><th>Nombre</th><th>NIT</th><th>Estado</th><th>Acciones</th></tr></thead>
             <tbody>${empresas.map((empresa) => `
-              <tr><td>${empresa.nombre}</td><td>${empresa.nit}</td>
+              <tr><td>${escapeHtml(empresa.nombre)}</td><td>${escapeHtml(empresa.nit)}</td>
               <td><span class="admin-badge ${Number(empresa.activo) === 1 ? 'active' : 'inactive'}">${Number(empresa.activo) === 1 ? 'Activa' : 'Inactiva'}</span></td>
-              <td><div class="admin-actions">${(esDev || String(empresa.id) === String(miEmpresaId)) ? `<button class="btn-link" data-action="editEmpresa" data-id="${empresa.id}">Editar</button><button class="btn-link danger" data-action="toggleEmpresa" data-id="${empresa.id}" data-active="${empresa.activo}">${Number(empresa.activo) === 1 ? 'Desactivar' : 'Activar'}</button><button class="btn-link danger" data-action="deleteEmpresa" data-id="${empresa.id}" data-nombre="${empresa.nombre}">Eliminar</button>` : '<span class="admin-badge">Solo lectura</span>'}</div></td></tr>
+              <td><div class="admin-actions">${(esDev || String(empresa.id) === String(miEmpresaId)) ? `<button class="btn-link" data-action="editEmpresa" data-id="${empresa.id}">Editar</button><button class="btn-link danger" data-action="toggleEmpresa" data-id="${empresa.id}" data-active="${empresa.activo}">${Number(empresa.activo) === 1 ? 'Desactivar' : 'Activar'}</button><button class="btn-link danger" data-action="deleteEmpresa" data-id="${empresa.id}" data-nombre="${escapeHtml(empresa.nombre)}">Eliminar</button>` : '<span class="admin-badge">Solo lectura</span>'}</div></td></tr>
             `).join('') || '<tr><td colspan="4">No se encontraron registros</td></tr>'}</tbody>
           </table>
         </div></section></div>`;
@@ -2081,24 +1869,24 @@ async function loadAdminSectionApi(section) {
           <table class="admin-manager-table table table-dark table-striped table-hover align-middle">
             <thead><tr><th>Nombre</th><th>Usuario</th><th>Empresa</th><th>Rol</th><th>Estado</th><th>Acciones</th></tr></thead>
             <tbody>${usuarios.map((usuario) => `
-              <tr><td>${usuario.nombre}</td><td>${usuario.usuario}</td><td>${usuario.empresa_nombre || getEmpresaLabel()}</td><td>${usuario.rol}</td>
+              <tr><td>${escapeHtml(usuario.nombre)}</td><td>${escapeHtml(usuario.usuario)}</td><td>${escapeHtml(usuario.empresa_nombre || getEmpresaLabel())}</td><td>${escapeHtml(usuario.rol)}</td>
               <td><span class="admin-badge ${Number(usuario.activo) === 1 ? 'active' : 'inactive'}">${Number(usuario.activo) === 1 ? 'Activo' : 'Inactivo'}</span></td>
               <td><div class="admin-actions"><button class="btn-link" data-action="editUser" data-id="${usuario.id}">Editar</button><button class="btn-link" data-action="passwordUser" data-id="${usuario.id}">Contraseña</button><button class="btn-link danger" data-action="toggleUser" data-id="${usuario.id}" data-active="${usuario.activo}">${Number(usuario.activo) === 1 ? 'Desactivar' : 'Activar'}</button></div></td></tr>
             `).join('') || '<tr><td colspan="6">No se encontraron registros</td></tr>'}</tbody>
           </table>
         </div></section></div>`;
 
-      document.getElementById('exportUsersBtn')?.addEventListener('click', () => KajaApi.exportarUsuarios().catch((error) => alert(error.message)));
+      document.getElementById('exportUsersBtn')?.addEventListener('click', () => KajaApi.exportarUsuarios().catch((error) => toastKaja(error.message || 'No se pudo exportar', 'err')));
 
       document.getElementById('addUsuarioBtn')?.addEventListener('click', async () => {
-        const nombre = window.prompt('Nombre completo:', 'Nuevo usuario');
-        const usuario = nombre && window.prompt('Usuario:', 'nuevo.usuario');
-        const password = usuario && window.prompt('Contraseña:', 'Kaja123');
-        const rol = password && window.prompt('Rol (ADMINISTRADOR/CAJERO/INVENTARIO):', 'CAJERO');
+        const nombre = await promptKaja('Nombre completo:', 'Nuevo usuario');
+        const usuario = nombre && await promptKaja('Usuario:', 'nuevo.usuario');
+        const password = usuario && await promptKaja('Contraseña (min. 8 caracteres):');
+        const rol = password && await promptKaja('Rol (ADMINISTRADOR/CAJERO/INVENTARIO):', 'CAJERO');
         if (!nombre || !usuario || !password || !rol) return;
-        if (String(password).length < 8) { alert('La contraseña debe tener al menos 8 caracteres'); return; }
+        if (String(password).length < 8) { alertKaja('La contraseña debe tener al menos 8 caracteres'); return; }
         try { await KajaApi.crearUsuario({ nombre, usuario, password, rol }); loadSection('usuarios'); }
-        catch (error) { alert(error.message); }
+        catch (error) { toastKaja(error.message || 'No se pudo completar la acción', 'err'); }
       });
     }
 
@@ -2109,7 +1897,7 @@ async function loadAdminSectionApi(section) {
         <div class="admin-manager-grid"><section class="admin-card-panel wide"><div class="admin-manager-table-wrap">
           <table class="admin-manager-table table table-dark table-striped table-hover align-middle">
             <thead><tr><th>Rol</th><th>Permisos</th><th>Acciones</th></tr></thead>
-            <tbody>${roles.map((rol) => `<tr><td>${rol.nombre}</td><td>${(rol.permisos || []).join(', ') || 'Sin permisos'}</td><td><div class="admin-actions"><button class="btn-link" data-action="editRole" data-id="${rol.id}">Editar</button></div></td></tr>`).join('')}</tbody>
+            <tbody>${roles.map((rol) => `<tr><td>${escapeHtml(rol.nombre)}</td><td>${escapeHtml((rol.permisos || []).join(', ') || 'Sin permisos')}</td><td><div class="admin-actions"><button class="btn-link" data-action="editRole" data-id="${rol.id}">Editar</button></div></td></tr>`).join('')}</tbody>
           </table>
         </div></section></div>`;
     }
@@ -2122,8 +1910,8 @@ async function loadAdminSectionApi(section) {
         if (section === 'empresas' && action.dataset.action === 'editEmpresa') {
           if (!puedeGestionarEmpresa(id)) return toastKaja('Solo puedes gestionar tu propia empresa', 'warn');
           const empresa = (await KajaApi.empresas()).find((item) => String(item.id) === String(id));
-          const nombre = window.prompt('Nuevo nombre de la empresa:', empresa?.nombre);
-          const nit = nombre && window.prompt('Nuevo NIT:', empresa?.nit);
+          const nombre = await promptKaja('Nuevo nombre de la empresa:', empresa?.nombre);
+          const nit = nombre && await promptKaja('Nuevo NIT:', empresa?.nit);
           if (nombre && nit) {
             await KajaApi.actualizarEmpresa(id, { nombre, nit });
             toastKaja('EMPRESA ACTUALIZADA', 'ok');
@@ -2136,30 +1924,98 @@ async function loadAdminSectionApi(section) {
         } else if (section === 'empresas' && action.dataset.action === 'deleteEmpresa') {
           if (!puedeGestionarEmpresa(id)) return toastKaja('Solo puedes gestionar tu propia empresa', 'warn');
           const nombre = action.dataset.nombre || 'esta empresa';
-          if (!window.confirm(`¿Eliminar definitivamente ${nombre}?\n\nSe borrará de la base de datos. Los usuarios quedarán sin empresa asignada.`)) return;
+          if (!confirmKaja(`¿Eliminar definitivamente ${nombre}?\n\nSe borrará de la base de datos. Los usuarios quedarán sin empresa asignada.`)) return;
           await KajaApi.eliminarEmpresa(id);
           toastKaja('EMPRESA ELIMINADA', 'ok');
         } else if (section === 'usuarios' && action.dataset.action === 'editUser') {
           const user = (await KajaApi.usuarios({ page: 1, pageSize: 100 })).data.find((item) => String(item.id) === String(id));
-          const nombre = window.prompt('Nombre completo:', user?.nombre);
-          const usuario = nombre && window.prompt('Usuario:', user?.usuario);
-          const rol = usuario && window.prompt('Rol:', user?.rol);
+          const nombre = await promptKaja('Nombre completo:', user?.nombre);
+          const usuario = nombre && await promptKaja('Usuario:', user?.usuario);
+          const rol = usuario && await promptKaja('Rol:', user?.rol);
           if (nombre && usuario && rol) await KajaApi.actualizarUsuario(id, { nombre, usuario, rol });
         } else if (section === 'usuarios' && action.dataset.action === 'passwordUser') {
-          const password = window.prompt('Nueva contraseña (mínimo 8 caracteres):');
+          const password = await promptKaja('Nueva contraseña (mínimo 8 caracteres):');
           if (password) await KajaApi.cambiarPasswordUsuario(id, password);
         } else if (section === 'usuarios' && action.dataset.action === 'toggleUser') {
           await KajaApi.cambiarEstadoUsuario(id, Number(action.dataset.active) !== 1);
         } else if (section === 'roles' && action.dataset.action === 'editRole') {
           const role = (await KajaApi.roles()).find((item) => String(item.id) === String(id));
-          const nombre = window.prompt('Nombre del rol:', role?.nombre);
-          const permisos = nombre && window.prompt('Permisos separados por coma:', (role?.permisos || []).join(', '));
-          if (nombre) await KajaApi.actualizarRol(id, { nombre, permisos: (permisos || '').split(',').map((item) => item.trim()).filter(Boolean) });
+          const nombre = await promptKaja('Nombre del rol:', role?.nombre);
+          if (!nombre) return;
+          /* null = cancelo el prompt: NO se guarda nada (antes un cancelar
+             aqui borraba todos los permisos del rol). Cadena vacia = se
+             conservan los permisos actuales. */
+          const permisos = await promptKaja('Permisos separados por coma (códigos o nombres, p. ej. VENTA_CREAR, "venta crear"):', (role?.permisos || []).join(', '));
+          if (permisos === null) return;
+          const lista = permisos.split(',').map((item) => item.trim()).filter(Boolean);
+          const aEnviar = lista.length ? lista : (role?.permisos || []);
+          await KajaApi.actualizarRol(id, { nombre, permisos: aEnviar });
         }
         loadSection(section);
       } catch (error) { toastKaja(error.message || 'No se pudo completar la acción', 'err'); }
     };
   } catch (error) { renderError(error.message || 'Error al cargar los datos'); }
+}
+
+/* ==========================================================
+   PANTALLA DE MEJORA A PRO (fase 3).
+   Se muestra dentro de #content cuando la empresa no tiene el plan.
+   El backend tambien bloquea el endpoint: esto es solo la cortina visual.
+   ========================================================== */
+function renderUpsellPro(seccion) {
+  const content = document.getElementById('content');
+  if (!content) return;
+
+  const datos = {
+    turnos: {
+      titulo: 'Turnos',
+      icono: 'fa-calendar-days',
+      texto: 'La rejilla semanal de turnos (arrastra y guarda por empleado y día) es una función del plan PRO.',
+      puntos: ['Rejilla tipo Excel: empleados × días', 'Turnos MANANA / TARDE / NOCHE / FINDE', 'Horarios automáticos por tipo de turno', 'Lista de turnos programados con estados']
+    }
+  }[seccion] || {
+    titulo: 'Esta función',
+    icono: 'fa-lock',
+    texto: 'Esta función está disponible en el plan PRO.',
+    puntos: []
+  };
+
+  content.innerHTML = `
+    <div class="top">
+      <div>
+        <h1>${datos.titulo}</h1>
+        <p>Plan ${getPlanEmpresa()} · disponible en PRO</p>
+      </div>
+      <div class="clock" id="clock"></div>
+    </div>
+
+    <section class="upsell-pro" aria-labelledby="upsellTitulo">
+      <div class="upsell-pro-icono"><i class="fa-solid ${datos.icono}"></i></div>
+      <span class="upsell-pro-chip"><i class="fa-solid fa-crown"></i> Plan PRO</span>
+      <h2 id="upsellTitulo">${datos.titulo} es una función PRO</h2>
+      <p class="upsell-pro-texto">${datos.texto}</p>
+
+      ${datos.puntos.length ? `<ul class="upsell-pro-lista">${datos.puntos.map((punto) => `<li><i class="fa-solid fa-check"></i>${punto}</li>`).join('')}</ul>` : ''}
+
+      <div class="upsell-pro-acciones">
+        <a class="btn btn-kaja" href="https://wa.me/573213775435?text=${encodeURIComponent('Hola KAJA, quiero activar el plan PRO para mi empresa')}" target="_blank" rel="noopener">
+          <i class="fa-brands fa-whatsapp"></i> Activar plan PRO
+        </a>
+        <button type="button" class="btn btn-outline-light" data-section="dashboard">
+          <i class="fa-solid fa-arrow-left"></i> Volver al dashboard
+        </button>
+      </div>
+
+      <p class="upsell-pro-nota">Tu plan actual es <strong>${getPlanEmpresa()}</strong> con un límite de <strong>${getLimiteUsuariosEmpresa()} usuario(s)</strong>.</p>
+    </section>
+  `;
+
+  content.querySelector('[data-section="dashboard"]')?.addEventListener('click', () => {
+    marcarSeccionActiva('dashboard');
+    loadSection('dashboard');
+  });
+
+  startClock();
 }
 
 function loadSection(section) {
@@ -2173,8 +2029,14 @@ function loadSection(section) {
     return;
   }
 
-  /* Turnos: rejilla semanal arrastrable (empleados x dias) */
+  /* Turnos: rejilla semanal arrastrable (empleados x dias).
+     PLAN PRO (fase 3): si la empresa no tiene PRO se muestra el aviso
+     en vez de la rejilla (el backend igual devuelve 403). */
   if (section === 'turnos') {
+    if (!esPlanPro()) {
+      renderUpsellPro('turnos');
+      return;
+    }
     loadTurnosSection();
     return;
   }
@@ -2219,9 +2081,6 @@ function loadSection(section) {
         <button type="button" class="card dash-go" data-go="ventas"><div class="card-icon icon-gold"><i class="fa-solid fa-file-invoice"></i></div><div class="card-copy"><h3>Facturas del día</h3><span id="facturasDia">0</span></div></button>
         <button type="button" class="card dash-go" data-go="ventas"><div class="card-icon icon-gold"><i class="fa-solid fa-receipt"></i></div><div class="card-copy"><h3>Ticket promedio</h3><span id="ticketPromedio">$0</span></div></button>
         <button type="button" class="card dash-go" data-go="inventario"><div class="card-icon icon-red"><i class="fa-solid fa-boxes-stacked"></i></div><div class="card-copy"><h3>Valor inventario</h3><span id="valorInventario">$0</span></div></button>
-      </div>
-      <div style="display:none;">
-        <span id="totalProductos">0</span><span id="productosActivos">0</span><span id="productosInactivos">0</span><span id="estadoSistema">Activo</span><span id="cajaActual">$0</span><span>Mañana</span><span id="cajerosActivos">0</span><span id="stockBajo">0</span>
       </div>
 
       <div class="dashboard-insights">
@@ -2292,19 +2151,13 @@ function loadSection(section) {
 
     const total = listaProductos.length;
     const activos = listaProductos.filter((item) => Number(item.activo) === 1).length;
-    const inactivos = total - activos;
     const stockTotal = listaProductos.reduce((sum, item) => sum + Number(item.stock || 0), 0);
     const valorTotal = listaProductos.reduce((sum, item) => sum + Number(item.precio || 0) * Number(item.stock || 0), 0);
     const stockAlta = listaProductos.filter((item) => Number(item.stock || 0) > 20).length;
     const stockMedia = listaProductos.filter((item) => Number(item.stock || 0) >= 8 && Number(item.stock || 0) <= 20).length;
     const stockBaja = listaProductos.filter((item) => Number(item.stock || 0) < 8).length;
     const disponibilidad = Math.round((activos / Math.max(total, 1)) * 100);
-    const ventasDelDia = getSalesRecords().reduce((sum, factura) => sum + Number(factura.total || 0), 0);
-    const ticketPromedio = getSalesRecords().length ? Math.round(ventasDelDia / getSalesRecords().length) : 0;
 
-    document.getElementById('totalProductos').textContent = total;
-    document.getElementById('productosActivos').textContent = activos;
-    document.getElementById('productosInactivos').textContent = inactivos;
     document.getElementById('stockPercent').textContent = `${disponibilidad}%`;
     document.getElementById('stockHealth').textContent = disponibilidad >= 70 ? 'Inventario saludable' : 'Requiere revisión';
     document.getElementById('stockRing').style.background = `conic-gradient(#38bdf8 0 ${disponibilidad}%, #1f2937 ${disponibilidad}% 100%)`;
@@ -2378,8 +2231,8 @@ function loadSection(section) {
         ? eventos.slice(0, 7).map((e) => `
           <div class="ranking-row">
             <div class="ranking-copy">
-              <strong><i class="fa-solid ${e.icono}"></i> ${e.titulo}</strong>
-              <small>${e.detalle}</small>
+              <strong><i class="fa-solid ${e.icono}"></i> ${escapeHtml(e.titulo)}</strong>
+              <small>${escapeHtml(e.detalle)}</small>
             </div>
             <span class="ranking-value">${e.valor}</span>
           </div>
@@ -2387,11 +2240,6 @@ function loadSection(section) {
         : "<p class='empty-state-small'>Sin actividad registrada por ahora</p>";
     };
     pintarActividad();
-    document.getElementById('facturasDia').textContent = Math.max(8, Math.round(total / 2));
-    document.getElementById('cajerosActivos').textContent = getUsuarios().filter((u) => u.rol === 'CAJERO').length;
-    document.getElementById('ventasDia').textContent = formatMoney(ventasDelDia);
-    document.getElementById('ticketPromedio').textContent = formatMoney(ticketPromedio);
-    document.getElementById('stockBajo').textContent = String(stockBaja);
     document.getElementById('valorInventario').textContent = formatMoney(valorTotal);
 
     const reportHasta = new Date().toISOString().slice(0, 10);
@@ -2404,7 +2252,6 @@ function loadSection(section) {
           KajaApi.dashboard({ desde, hasta }).catch(() => ({})),
           KajaApi.inventarioReporte().catch(() => null)
         ]);
-        state.dashboardReport = report;
 
         // Actualizar inventario fresco de la base de datos
         const prods = Array.isArray(invData) ? invData : JSON.parse(localStorage.getItem('kajaProductos') || '[]');
@@ -2414,15 +2261,11 @@ function loadSection(section) {
 
         const totProds = prods.length;
         const actProds = prods.filter((p) => Number(p.activo) === 1).length;
-        const inactProds = totProds - actProds;
         const stockTot = prods.reduce((s, p) => s + Number(p.stock || 0), 0);
         const valorTot = prods.reduce((s, p) => s + Number(p.precio || 0) * Number(p.stock || 0), 0);
         const disp = totProds ? Math.round((actProds / totProds) * 100) : 0;
 
         // KPIs de inventario y disponibilidad
-        const elTotalP = document.getElementById('totalProductos'); if (elTotalP) elTotalP.textContent = String(totProds);
-        const elActP = document.getElementById('productosActivos'); if (elActP) elActP.textContent = String(actProds);
-        const elInactP = document.getElementById('productosInactivos'); if (elInactP) elInactP.textContent = String(inactProds);
         const elValInv = document.getElementById('valorInventario'); if (elValInv) elValInv.textContent = formatMoney(valorTot);
         const elStockPct = document.getElementById('stockPercent'); if (elStockPct) elStockPct.textContent = `${disp}%`;
         const elStockHealth = document.getElementById('stockHealth'); if (elStockHealth) elStockHealth.textContent = disp >= 70 ? 'Inventario saludable' : (totProds ? 'Requiere revisión' : 'Sin productos');
@@ -2445,13 +2288,13 @@ function loadSection(section) {
           const elTop = document.getElementById('topProductosList');
           if (elTop) {
             elTop.innerHTML = report.top_productos.slice(0, 4).map((p) => `
-              <div class="state-item"><div><strong>${p.nombre}</strong><small>${Number(p.unidades || 0)} und · ${formatMoney(p.total || 0)}</small></div><span>${p.unidades || 0}</span></div>`).join('');
+              <div class="state-item"><div><strong>${escapeHtml(p.nombre)}</strong><small>${Number(p.unidades || 0)} und · ${formatMoney(p.total || 0)}</small></div><span>${p.unidades || 0}</span></div>`).join('');
           }
         } else if (prods.length) {
           const elTop = document.getElementById('topProductosList');
           if (elTop) {
             elTop.innerHTML = [...prods].sort((a, b) => Number(b.stock || 0) - Number(a.stock || 0)).slice(0, 4).map((p) => `
-              <div class="state-item"><div><strong>${p.nombre}</strong><small>${p.codigo || 'Sin código'} · ${formatMoney(p.precio || 0)}</small></div><span>${p.stock || 0} und</span></div>`).join('');
+              <div class="state-item"><div><strong>${escapeHtml(p.nombre)}</strong><small>${escapeHtml(p.codigo || 'Sin código')} · ${formatMoney(p.precio || 0)}</small></div><span>${p.stock || 0} und</span></div>`).join('');
           }
         }
 
@@ -2462,7 +2305,6 @@ function loadSection(section) {
           const elSA = document.getElementById('stockAlta'); if (elSA) elSA.style.width = `${(Number(niv.alto || 0) / tot) * 100}%`;
           const elSM = document.getElementById('stockMedia'); if (elSM) elSM.style.width = `${(Number(niv.medio || 0) / tot) * 100}%`;
           const elSB = document.getElementById('stockBaja'); if (elSB) elSB.style.width = `${(Number(niv.bajo || 0) / tot) * 100}%`;
-          const elSBN = document.getElementById('stockBajo'); if (elSBN) elSBN.textContent = String(niv.bajo || 0);
         } else if (prods.length) {
           const sAlta = prods.filter((p) => Number(p.stock || 0) > 20).length;
           const sMedia = prods.filter((p) => Number(p.stock || 0) >= 8 && Number(p.stock || 0) <= 20).length;
@@ -2470,7 +2312,6 @@ function loadSection(section) {
           const elSA = document.getElementById('stockAlta'); if (elSA) elSA.style.width = `${(sAlta / totProds) * 100}%`;
           const elSM = document.getElementById('stockMedia'); if (elSM) elSM.style.width = `${(sMedia / totProds) * 100}%`;
           const elSB = document.getElementById('stockBaja'); if (elSB) elSB.style.width = `${(sBaja / totProds) * 100}%`;
-          const elSBN = document.getElementById('stockBajo'); if (elSBN) elSBN.textContent = String(sBaja);
         }
 
         // Alertas de stock crítico
@@ -2478,12 +2319,12 @@ function loadSection(section) {
         if (elCrit) {
           if (report.alertas && report.alertas.length) {
             elCrit.innerHTML = report.alertas.slice(0, 4).map((p) => `
-              <div class="state-item warning"><div><strong>${p.nombre}</strong><small>${p.stock || 0} unidades</small></div><span>Revisar</span></div>`).join('');
+              <div class="state-item warning"><div><strong>${escapeHtml(p.nombre)}</strong><small>${p.stock || 0} unidades</small></div><span>Revisar</span></div>`).join('');
           } else {
             const critProds = prods.filter((p) => Number(p.stock || 0) <= 10).slice(0, 4);
             elCrit.innerHTML = critProds.length
               ? critProds.map((p) => `
-                <div class="state-item warning"><div><strong>${p.nombre}</strong><small>${p.stock || 0} unidades</small></div><span>Revisar</span></div>`).join('')
+                <div class="state-item warning"><div><strong>${escapeHtml(p.nombre)}</strong><small>${p.stock || 0} unidades</small></div><span>Revisar</span></div>`).join('')
               : "<p class='empty-state-small'>Sin alertas por stock</p>";
           }
         }
@@ -2503,7 +2344,7 @@ function loadSection(section) {
 
     document.getElementById('topProductosList').innerHTML = [...listaProductos].sort((a, b) => Number(b.stock || 0) - Number(a.stock || 0)).slice(0, 4).map((producto) => `
       <div class="state-item">
-        <div><strong>${producto.nombre}</strong><small>${producto.codigo || 'Sin código'}</small></div>
+        <div><strong>${escapeHtml(producto.nombre)}</strong><small>${escapeHtml(producto.codigo || 'Sin código')}</small></div>
         <span>${producto.stock || 0} und</span>
       </div>
     `).join('');
@@ -2512,7 +2353,7 @@ function loadSection(section) {
     document.getElementById('stockCritico').innerHTML = criticos.length
       ? criticos.map((producto) => `
         <div class="state-item warning">
-          <div><strong>${producto.nombre}</strong><small>${producto.stock || 0} unidades</small></div>
+          <div><strong>${escapeHtml(producto.nombre)}</strong><small>${producto.stock || 0} unidades</small></div>
           <span>Revisar</span>
         </div>
       `).join('')
@@ -2524,15 +2365,12 @@ function loadSection(section) {
       const listaResumen = document.getElementById('resumenDiaList');
       if (!listaUsuarios || !listaResumen) return;
 
-      let usuarios = getUsuarios();
+      let usuarios = [];
       try {
         const respuesta = await KajaApi.usuarios({ page: 1, pageSize: 100 });
         const deLaApi = (respuesta && respuesta.data) || [];
-        if (deLaApi.length) {
-          usuarios = deLaApi;
-          window._kajaUsuariosApi = deLaApi;
-        }
-      } catch (error) { /* sin permiso USUARIO_VER: se usa la coleccion local */ }
+        if (deLaApi.length) usuarios = deLaApi;
+      } catch (error) { /* sin permiso USUARIO_VER: sin datos locales */ }
 
       let empresas = [];
       try {
@@ -2558,14 +2396,6 @@ function loadSection(section) {
 
       const empresasActivas = empresas.filter((e) => Number(e.activo) === 1).length;
       listaResumen.innerHTML = `
-        <div class="ranking-row">
-          <div class="ranking-copy"><strong>Ventas estimadas</strong><small>Según operación del día</small></div>
-          <span class="ranking-value">$${(valorTotal * 0.24).toLocaleString('es-CO')}</span>
-        </div>
-        <div class="ranking-row">
-          <div class="ranking-copy"><strong>Productos con movimiento</strong><small>Inventario activo</small></div>
-          <span class="ranking-value">${Math.max(6, total - 2)}</span>
-        </div>
         <div class="ranking-row">
           <div class="ranking-copy"><strong>Usuarios activos</strong><small>Con acceso al sistema</small></div>
           <span class="ranking-value">${usuariosActivos.length}</span>
@@ -2607,8 +2437,8 @@ function loadSection(section) {
       picker.innerHTML = lista.length ? lista.map((producto) => `
               <div class="sale-product-item" data-product-id="${producto.id}">
                 <div>
-                  <strong>${producto.nombre}</strong>
-                  <small>${producto.codigo || 'Sin código'} · Stock ${Number(producto.stock || 0)}</small>
+                  <strong>${escapeHtml(producto.nombre)}</strong>
+                  <small>${escapeHtml(producto.codigo || 'Sin código')} · Stock ${Number(producto.stock || 0)}</small>
                 </div>
                 <span>${formatMoney(producto.precio || 0)}</span>
               </div>
@@ -2646,7 +2476,7 @@ function loadSection(section) {
       lista.innerHTML = cart.map((item) => `
         <div class="sale-item-row">
           <div>
-            <strong>${item.nombre}</strong>
+            <strong>${escapeHtml(item.nombre)}</strong>
             <small>${formatMoney(item.precio)} c/u</small>
           </div>
           <div class="sale-actions">
@@ -2702,8 +2532,8 @@ function loadSection(section) {
           <div class="report-item"><div><strong>Facturas</strong><small>${sales.length} ventas</small></div><span>${sales.length}</span></div>
           <div class="report-item"><div><strong>Valor total</strong><small>Reporte del día</small></div><span>${formatMoney(total)}</span></div>
           ${sales.slice(0, 6).map((factura) => `
-            <div class="report-item" data-invoice-number="${factura.numero_factura}">
-              <div><strong>${factura.numero_factura}</strong><small>${new Date(factura.fecha_creacion).toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' })}</small></div>
+            <div class="report-item" data-invoice-number="${escapeHtml(factura.numero_factura)}">
+              <div><strong>${escapeHtml(factura.numero_factura)}</strong><small>${new Date(factura.fecha_creacion).toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' })}</small></div>
               <div class="report-actions">
                 <button type="button" class="mini-btn mini-btn-light" data-action="select-invoice" data-invoice-id="${factura.id}">Ver</button>
                 ${factura.estado === 'EMITIDA' ? `<button type="button" class="mini-btn mini-btn-danger" data-action="annul-invoice" data-invoice-id="${factura.id}">Anular</button>` : ''}
@@ -2714,7 +2544,7 @@ function loadSection(section) {
           `).join('')}
         `;
       } catch (error) {
-        reportList.innerHTML = `<div class="empty-sale">${error.message || 'No se pudo cargar el reporte diario'}</div>`;
+        reportList.innerHTML = `<div class="empty-sale">${escapeHtml(error.message || 'No se pudo cargar el reporte diario')}</div>`;
       }
     }
 
@@ -2781,27 +2611,27 @@ function loadSection(section) {
                 <img src="../landing/assets/logo-kaja.png" alt="Logo KAJA" style="width: 54px; height: 54px; object-fit: contain; filter: ${c.logo};" />
               </div>
               <div>
-                <h4 style="margin:0;color:${c.texto};font-size:1.15rem;">${emp.nombre}</h4>
-                <small style="color:${c.tenue};display:block;">NIT: ${emp.nit} · ${emp.regimen}</small>
-                <small style="color:${c.tenue};display:block;">${emp.direccion}${emp.telefono ? ' · Tel ' + emp.telefono : ''}</small>
+                <h4 style="margin:0;color:${c.texto};font-size:1.15rem;">${escapeHtml(emp.nombre)}</h4>
+                <small style="color:${c.tenue};display:block;">NIT: ${escapeHtml(emp.nit)} · ${escapeHtml(emp.regimen)}</small>
+                <small style="color:${c.tenue};display:block;">${escapeHtml(emp.direccion)}${emp.telefono ? ' · Tel ' + escapeHtml(emp.telefono) : ''}</small>
               </div>
             </div>
             <div class="invoice-number-wrap" style="text-align:right;">
               <span class="invoice-tag" style="color:${c.resaltado};font-weight:700;">FACTURA ELECTRÓNICA</span>
-              <strong style="color:${c.acento};font-size:1.25rem;display:block;">${invoiceNumber}</strong>
-              <span class="badge" style="background:${estado === 'EMITIDA' ? c.okBg : c.noBg};color:${estado === 'EMITIDA' ? c.okTexto : c.noTexto};font-size:0.7rem;">${estado}</span>
+              <strong style="color:${c.acento};font-size:1.25rem;display:block;">${escapeHtml(invoiceNumber)}</strong>
+              <span class="badge" style="background:${estado === 'EMITIDA' ? c.okBg : c.noBg};color:${estado === 'EMITIDA' ? c.okTexto : c.noTexto};font-size:0.7rem;">${escapeHtml(estado)}</span>
             </div>
           </div>
           <div class="ticket-meta" style="display:flex;justify-content:space-between;margin-top:10px;font-size:0.75rem;color:${c.suave};">
             <span><b>Fecha:</b> ${new Date(invoiceDate).toLocaleString('es-CO')}</span>
-            <span><b>Medio de pago:</b> ${factura.metodo_pago || factura.metodo || 'EFECTIVO'}</span>
+            <span><b>Medio de pago:</b> ${escapeHtml(factura.metodo_pago || factura.metodo || 'EFECTIVO')}</span>
           </div>
           <div class="ticket-meta" style="display:flex;justify-content:space-between;margin-top:4px;font-size:0.75rem;color:${c.suave};">
             <span><b>Adquiriente:</b> Consumidor final</span>
-            <span><b>Caja:</b> ${factura.caja || 'Caja principal'}</span>
+            <span><b>Caja:</b> ${escapeHtml(factura.caja || 'Caja principal')}</span>
           </div>
           <div class="ticket-meta" style="display:flex;justify-content:space-between;margin-top:4px;font-size:0.75rem;color:${c.suave};">
-            <span><b>Atendido por:</b> ${cajero}</span>
+            <span><b>Atendido por:</b> ${escapeHtml(cajero)}</span>
             <span><b>Tipo de venta:</b> Contado</span>
           </div>
           <table class="invoice-table" style="width:100%;margin-top:12px;border-collapse:collapse;">
@@ -2819,7 +2649,7 @@ function loadSection(section) {
                 const cant = Number(item.cantidad || 1);
                 return `
                 <tr style="border-bottom:1px solid ${c.bordeSuave};color:${c.texto};font-size:0.82rem;">
-                  <td style="padding:8px 4px;">${item.nombre || item.nombre_producto || 'Producto'}</td>
+                  <td style="padding:8px 4px;">${escapeHtml(item.nombre || item.nombre_producto || 'Producto')}</td>
                   <td style="padding:8px 4px;text-align:center;">${cant}</td>
                   <td style="padding:8px 4px;text-align:right;">${formatMoney(pu)}</td>
                   <td style="padding:8px 4px;text-align:right;color:${c.acento};font-weight:600;">${formatMoney(pu * cant)}</td>
@@ -2833,9 +2663,9 @@ function loadSection(section) {
             <div class="total" style="display:flex;justify-content:space-between;color:${c.resaltado};font-size:1.15rem;font-weight:800;border-top:1px solid ${c.borde};padding-top:6px;margin-top:6px;"><span>TOTAL A PAGAR</span><strong>${formatMoney(total)}</strong></div>
           </div>
           <div class="ticket-legal" style="margin-top:12px;border-top:1px dashed ${c.borde};padding-top:8px;font-size:0.68rem;color:${c.tenue};">
-            <small style="display:block;">${emp.resolucion}</small>
-            <small style="display:block;">Autorización DIAN · Prefijo ${emp.prefijo} · Régimen: ${emp.regimen}</small>
-            <small style="display:block;word-break:break-all;">CUFE: ${cufe}</small>
+            <small style="display:block;">${escapeHtml(emp.resolucion)}</small>
+            <small style="display:block;">Autorización DIAN · Prefijo ${escapeHtml(emp.prefijo)} · Régimen: ${escapeHtml(emp.regimen)}</small>
+            <small style="display:block;word-break:break-all;">CUFE: ${escapeHtml(cufe)}</small>
             <small style="display:block;color:${c.resaltado};margin-top:4px;">Documento oficial de venta KAJA · Generado electrónicamente</small>
           </div>
         </div>
@@ -2861,7 +2691,7 @@ function loadSection(section) {
               <div class="modal-header d-flex justify-content-between align-items-center" style="border-bottom:1px solid rgba(148,163,184,0.18); padding:16px 20px;">
                 <h5 class="modal-title d-flex align-items-center gap-2" style="font-size:1.15rem; font-weight:800; color:#f8fafc; margin:0;">
                   <i class="fa-solid fa-receipt" style="color:#facc15;"></i>
-                  Venta en pantalla: ${invoiceNumber}
+                  Venta en pantalla: ${escapeHtml(invoiceNumber)}
                 </h5>
                 <button type="button" class="btn-close btn-close-white" data-close-venta-modal="true" aria-label="Cerrar"></button>
               </div>
@@ -3038,8 +2868,8 @@ function loadSection(section) {
             ${productos.slice(0, 8).map((producto) => `
               <div class="sale-product-item" data-product-id="${producto.id}">
                 <div>
-                  <strong>${producto.nombre}</strong>
-                  <small>${producto.codigo || 'Sin código'}</small>
+                  <strong>${escapeHtml(producto.nombre)}</strong>
+                  <small>${escapeHtml(producto.codigo || 'Sin código')}</small>
                 </div>
                 <span>${formatMoney(producto.precio || 0)}</span>
               </div>
@@ -3172,6 +3002,22 @@ function loadSection(section) {
       handleCartChange(button.dataset.id, button.dataset.action);
     });
 
+    /* UN SOLO FLUJO DE ANULACION (2.10): lo usan el reporte diario y la
+       tabla de facturas. Confirma, anula en el servidor y repinta ambas vistas. */
+    const anularFactura = async (invoiceId) => {
+      if (!confirmKaja('¿Anular esta factura? Quedará registrada como ANULADA y el stock vuelve al inventario.')) return false;
+      try {
+        await KajaApi.anularVenta(invoiceId);
+        renderReports();
+        renderFacturasTabla();
+        toastKaja('Factura anulada y stock devuelto', 'ok');
+        return true;
+      } catch (error) {
+        toastKaja(error.message || 'No se pudo anular la factura', 'err');
+        return false;
+      }
+    };
+
     document.getElementById('dailyReport')?.addEventListener('click', async (event) => {
       const actionButton = event.target.closest('[data-action]');
       if (!actionButton) return;
@@ -3183,15 +3029,11 @@ function loadSection(section) {
           return;
         }
         if (actionButton.dataset.action === 'annul-invoice') {
-          if (!window.confirm('¿Deseas anular esta factura?')) return;
-          await KajaApi.anularVenta(invoiceId);
-          renderReports();
-          renderFacturasTabla();
-          toastKaja('Factura anulada y stock devuelto', 'ok');
+          await anularFactura(invoiceId);
           return;
         }
         if (actionButton.dataset.action === 'delete-invoice') {
-          if (!window.confirm('¿ELIMINAR DEFINITIVAMENTE ESTA FACTURA?\n\nSe borrará del sistema y no se podrá recuperar. El stock volverá al inventario.')) return;
+          if (!confirmKaja('¿ELIMINAR DEFINITIVAMENTE ESTA FACTURA?\n\nSe borrará del sistema y no se podrá recuperar. El stock volverá al inventario.')) return;
           const r = await KajaApi.eliminarVenta(invoiceId);
           renderReports();
           renderFacturasTabla();
@@ -3239,8 +3081,8 @@ function loadSection(section) {
         let rows = (resp && resp.data) || [];
         if (buscar) rows = rows.filter((f) => String(f.numero_factura || '').toLowerCase().includes(buscar));
         if (!rows.length) { body.innerHTML = '<tr><td colspan="7" class="text-center text-muted">Sin facturas guardadas en ese rango.</td></tr>'; return; }
-        body.innerHTML = rows.map((f) => '<tr><td>' + f.numero_factura + '</td><td>' + new Date(f.fecha_creacion).toLocaleString('es-CO') + '</td><td>' + (f.caja || 'Caja principal') + '</td><td>' + (f.metodo_pago || 'EFECTIVO') + '</td><td><span class="admin-badge ' + (f.estado === 'EMITIDA' ? 'active' : 'inactive') + '">' + f.estado + '</span></td><td>' + formatMoney(f.total) + '</td><td><div class="admin-actions"><button class="btn-link" data-fac-ver="' + f.id + '">Ver</button>' + (f.estado === 'EMITIDA' ? '<button class="btn-link danger" data-fac-anular="' + f.id + '">Anular</button>' : '') + '<button class="btn-link danger" data-fac-eliminar="' + f.id + '" title="Eliminar definitivamente la factura">Eliminar</button></div></td></tr>').join('');
-      }).catch((e) => { body.innerHTML = '<tr><td colspan="7" class="text-center text-danger">' + (e.message || 'No se pudo cargar') + '</td></tr>'; });
+        body.innerHTML = rows.map((f) => '<tr><td>' + escapeHtml(f.numero_factura) + '</td><td>' + new Date(f.fecha_creacion).toLocaleString('es-CO') + '</td><td>' + escapeHtml(f.caja || 'Caja principal') + '</td><td>' + escapeHtml(f.metodo_pago || 'EFECTIVO') + '</td><td><span class="admin-badge ' + (f.estado === 'EMITIDA' ? 'active' : 'inactive') + '">' + escapeHtml(f.estado) + '</span></td><td>' + formatMoney(f.total) + '</td><td><div class="admin-actions"><button class="btn-link" data-fac-ver="' + f.id + '">Ver</button>' + (f.estado === 'EMITIDA' ? '<button class="btn-link danger" data-fac-anular="' + f.id + '">Anular</button>' : '') + '<button class="btn-link danger" data-fac-eliminar="' + f.id + '" title="Eliminar definitivamente la factura">Eliminar</button></div></td></tr>').join('');
+      }).catch((e) => { body.innerHTML = '<tr><td colspan="7" class="text-center text-danger">' + escapeHtml(e.message || 'No se pudo cargar') + '</td></tr>'; });
     }
     if (document.getElementById('facDesde')) document.getElementById('facDesde').value = new Date().toISOString().slice(0, 10);
     if (document.getElementById('facHasta')) document.getElementById('facHasta').value = new Date().toISOString().slice(0, 10);
@@ -3255,13 +3097,10 @@ function loadSection(section) {
           .catch((e) => toastKaja('No se pudo cargar la venta: ' + e.message, 'err'));
       }
       if (anular) {
-        if (!window.confirm('¿Anular esta factura? Quedará registrada como ANULADA y el stock vuelve al inventario.')) return;
-        KajaApi.anularVenta(anular.dataset.facAnular)
-          .then(() => { renderFacturasTabla(); renderReports(); toastKaja('Factura anulada y stock devuelto', 'ok'); })
-          .catch((e) => toastKaja('No se pudo anular: ' + e.message, 'err'));
+        anularFactura(anular.dataset.facAnular);
       }
       if (eliminar) {
-        if (!window.confirm('¿ELIMINAR DEFINITIVAMENTE ESTA FACTURA?\n\nSe borrará del sistema y no se podrá recuperar. El stock volverá al inventario.')) return;
+        if (!confirmKaja('¿ELIMINAR DEFINITIVAMENTE ESTA FACTURA?\n\nSe borrará del sistema y no se podrá recuperar. El stock volverá al inventario.')) return;
         KajaApi.eliminarVenta(eliminar.dataset.facEliminar)
           .then((r) => { renderFacturasTabla(); renderReports(); toastKaja(r.mensaje || 'Factura eliminada', 'ok'); })
           .catch((e) => toastKaja('No se pudo eliminar: ' + e.message, 'err'));
@@ -3292,7 +3131,7 @@ function loadSection(section) {
         <div class="toolbar-row">
           <div class="category-filter-bar">
             <button class="category-filter active" type="button" data-category="Todos">Todos</button>
-            ${categorias.map((categoria) => `<button class="category-filter" type="button" data-category="${categoria}">${categoria}</button>`).join('')}
+            ${categorias.map((categoria) => `<button class="category-filter" type="button" data-category="${escapeHtml(categoria)}">${escapeHtml(categoria)}</button>`).join('')}
             <button class="category-filter" type="button" data-category="Bajo stock">Bajo stock</button>
           </div>
           <div class="d-flex align-items-center gap-2">
@@ -3352,17 +3191,17 @@ function loadSection(section) {
       const rows = slice.map((producto) => `
         <tr>
           <td>${producto.id ?? '-'}</td>
-          <td>${producto.codigo || 'Sin codigo'}</td>
+          <td>${escapeHtml(producto.codigo || 'Sin codigo')}</td>
           <td>
             <div class="inventory-item-name">
-              <strong>${producto.nombre ?? 'Sin nombre'}</strong>
-              <small>${producto.descripcion || 'Sin descripcion'}</small>
+              <strong>${escapeHtml(producto.nombre ?? 'Sin nombre')}</strong>
+              <small>${escapeHtml(producto.descripcion || 'Sin descripcion')}</small>
             </div>
           </td>
           <td>
             <div class="d-flex align-items-center gap-2">
               <span>${renderCategoryBadge(producto.categoria_icono || inferCategoryIcon(producto.categoria), producto.categoria)}</span>
-              <span>${producto.categoria || 'General'}</span>
+              <span>${escapeHtml(producto.categoria || 'General')}</span>
             </div>
           </td>
           <td>${producto.stock ?? 0}</td>
@@ -3370,8 +3209,10 @@ function loadSection(section) {
           <td><span class="status-badge ${Number(producto.activo ?? 1) === 1 ? 'active' : 'inactive'}">${Number(producto.activo ?? 1) === 1 ? 'Activo' : 'Inactivo'}</span></td>
           <td>
             <div class="d-flex gap-2">
-              <button type="button" class="btn btn-editar-producto" data-producto='${JSON.stringify(producto).replace(/'/g, '&#39;')}'>Editar</button>
-              <button type="button" class="btn btn-eliminar-producto" data-id="${producto.id}" data-nombre="${encodeURIComponent(producto.nombre || '')}">Eliminar</button>
+              <button type="button" class="btn btn-editar-producto" data-producto='${JSON.stringify(producto).replace(/&/g, '&amp;').replace(/'/g, '&#39;')}'>Editar</button>
+              ${Number(producto.activo ?? 1) === 1
+                ? `<button type="button" class="btn btn-eliminar-producto" data-modo="desactivar" data-id="${producto.id}" data-nombre="${encodeURIComponent(producto.nombre || '')}">Desactivar</button>`
+                : `<button type="button" class="btn btn-eliminar-producto" data-modo="borrar" data-id="${producto.id}" data-nombre="${encodeURIComponent(producto.nombre || '')}">Eliminar</button>`}
             </div>
           </td>
         </tr>
@@ -3415,7 +3256,7 @@ function loadSection(section) {
         localStorage.setItem('kajaProductos', JSON.stringify(Array.isArray(productos) ? productos : []));
       } catch (error) {
         const cuerpo = document.getElementById('inventoryDynamicBody');
-        if (cuerpo) cuerpo.innerHTML = `<tr><td colspan="8" class="text-center text-danger">${error.message || 'No se pudo cargar el inventario'}</td></tr>`;
+        if (cuerpo) cuerpo.innerHTML = `<tr><td colspan="8" class="text-center text-danger">${escapeHtml(error.message || 'No se pudo cargar el inventario')}</td></tr>`;
         const badge = document.getElementById('inventoryCountBadge');
         if (badge) badge.textContent = 'Error';
         const info = document.getElementById('inventoryPageInfo');
@@ -3429,205 +3270,10 @@ function loadSection(section) {
     return;
   }
 
-  if (section === 'empresas' || section === 'usuarios' || section === 'roles') {
-    const empresas = getEmpresas();
-    const usuarios = getUsuarios();
-    const roles = getRoles();
-
-    if (section === 'empresas') {
-      content.innerHTML = `
-        <div class="subheader"><div><h1>Empresas</h1><p>Control de compañías activas</p></div><button class="btn btn-kaja btn-sm" id="addEmpresaBtn">Nueva empresa</button></div>
-        <div class="admin-manager-grid">
-          <section class="admin-card-panel wide">
-            <div class="admin-manager-table-wrap">
-              <table class="admin-manager-table table table-dark table-striped table-hover align-middle">
-                <thead><tr><th>Nombre</th><th>NIT</th><th>Estado</th><th>Acciones</th></tr></thead>
-                <tbody>
-                  ${empresas.map((empresa) => `
-                    <tr>
-                      <td>${empresa.nombre}</td>
-                      <td>${empresa.nit}</td>
-                      <td><span class="admin-badge ${empresa.estado === 'Activa' ? 'active' : 'inactive'}">${empresa.estado}</span></td>
-                      <td><div class="admin-actions"><button class="btn-link" data-action="editEmpresa" data-id="${empresa.id}">Editar</button><button class="btn-link danger" data-action="deleteEmpresa" data-id="${empresa.id}">Eliminar</button></div></td>
-                    </tr>
-                  `).join('')}
-                </tbody>
-              </table>
-            </div>
-          </section>
-        </div>
-      `;
-    } else if (section === 'usuarios') {
-      content.innerHTML = `
-        <div class="subheader"><div><h1>Usuarios</h1><p>Accesos y permisos del sistema</p></div><button class="btn btn-kaja btn-sm" id="addUsuarioBtn">Nuevo usuario</button></div>
-        <div class="admin-manager-grid">
-          <section class="admin-card-panel wide">
-            <div class="admin-manager-table-wrap">
-              <table class="admin-manager-table table table-dark table-striped table-hover align-middle">
-                <thead><tr><th>Nombre</th><th>Usuario</th><th>Empresa</th><th>Rol</th><th>Estado</th><th>Acciones</th></tr></thead>
-                <tbody>
-                  ${usuarios.map((usuario) => `
-                    <tr>
-                      <td>${usuario.nombre}</td>
-                      <td>${usuario.usuario}</td>
-                      <td>${usuario.empresa}</td>
-                      <td>${usuario.rol}</td>
-                      <td><span class="admin-badge ${usuario.estado === 'Activo' ? 'active' : 'inactive'}">${usuario.estado}</span></td>
-                      <td><div class="admin-actions"><button class="btn-link" data-action="editUser" data-id="${usuario.id}">Editar</button><button class="btn-link danger" data-action="deleteUser" data-id="${usuario.id}">Eliminar</button></div></td>
-                    </tr>
-                  `).join('')}
-                </tbody>
-              </table>
-            </div>
-          </section>
-        </div>
-      `;
-    } else {
-      content.innerHTML = `
-        <div class="subheader"><div><h1>Roles</h1><p>Permisos por perfil</p></div><button class="btn btn-kaja btn-sm" id="addRoleBtn">Nuevo rol</button></div>
-        <div class="admin-manager-grid">
-          <section class="admin-card-panel wide">
-            <div class="admin-manager-table-wrap">
-              <table class="admin-manager-table table table-dark table-striped table-hover align-middle">
-                <thead><tr><th>Rol</th><th>Permisos</th><th>Acciones</th></tr></thead>
-                <tbody>
-                  ${roles.map((rol) => `
-                    <tr>
-                      <td>${rol.nombre}</td>
-                      <td>${getArrayPermisos(rol.permisos).join(', ') || 'Sin permisos'}</td>
-                      <td><div class="admin-actions"><button class="btn-link" data-action="editRole" data-id="${rol.id}">Editar</button><button class="btn-link danger" data-action="deleteRole" data-id="${rol.id}">Eliminar</button></div></td>
-                    </tr>
-                  `).join('')}
-                </tbody>
-              </table>
-            </div>
-          </section>
-        </div>
-      `;
-    }
-
-    function handleAdminAction(action, id) {
-      if (action === 'deleteEmpresa') {
-        if (!window.confirm('¿Deseas eliminar esta empresa?')) return;
-        guardarEmpresas(getEmpresas().filter((item) => String(item.id) !== String(id)));
-        loadSection('empresas');
-      }
-      if (action === 'deleteUser') {
-        if (!window.confirm('¿Deseas eliminar este usuario?')) return;
-        guardarUsuarios(getUsuarios().filter((item) => String(item.id) !== String(id)));
-        loadSection('usuarios');
-      }
-      if (action === 'deleteRole') {
-        if (!window.confirm('¿Deseas eliminar este rol?')) return;
-        guardarRoles(getRoles().filter((item) => String(item.id) !== String(id)));
-        loadSection('roles');
-      }
-      if (action === 'editEmpresa') {
-        const empresas = getEmpresas();
-        const empresa = empresas.find((item) => String(item.id) === String(id));
-        if (!empresa) return;
-        const nombre = window.prompt('Nuevo nombre de la empresa:', empresa.nombre);
-        const nit = window.prompt('Nuevo NIT:', empresa.nit || '900000000-1');
-        if (!nombre || !nit) return;
-        empresa.nombre = nombre.trim();
-        empresa.nit = nit.trim();
-        guardarEmpresas(empresas);
-        loadSection('empresas');
-      }
-      if (action === 'editUser') {
-        const usuarios = getUsuarios();
-        const usuario = usuarios.find((item) => String(item.id) === String(id));
-        if (!usuario) return;
-        const nombre = window.prompt('Nombre completo:', usuario.nombre);
-        const userName = window.prompt('Usuario:', usuario.usuario);
-        const rol = window.prompt('Rol (ADMINISTRADOR / CAJERO / INVENTARIO):', usuario.rol || 'CAJERO');
-        if (!nombre || !userName || !rol) return;
-        usuario.nombre = nombre.trim();
-        usuario.usuario = userName.trim();
-        usuario.rol = rol.trim().toUpperCase();
-        guardarUsuarios(usuarios);
-        loadSection('usuarios');
-      }
-      if (action === 'editRole') {
-        const roles = getRoles();
-        const rol = roles.find((item) => String(item.id) === String(id));
-        if (!rol) return;
-        const nombre = window.prompt('Nombre del rol:', rol.nombre);
-        const permisos = window.prompt('Permisos separados por coma:', getArrayPermisos(rol.permisos).join(', '));
-        if (!nombre) return;
-        rol.nombre = nombre.trim().toUpperCase();
-        rol.permisos = (permisos || '').split(',').map((item) => item.trim()).filter(Boolean);
-        guardarRoles(roles);
-        loadSection('roles');
-      }
-    }
-
-    content.addEventListener('click', (event) => {
-      const link = event.target.closest('[data-action]');
-      if (!link) return;
-      handleAdminAction(link.dataset.action, link.dataset.id);
-    });
-
-    /* ALTA DE EMPRESA: va contra la API (queda en MySQL).
-       El backend solo permite crearla a un DESARROLLADOR. */
-    document.getElementById('addEmpresaBtn')?.addEventListener('click', async () => {
-      const nombre = window.prompt('Nombre de la empresa:', 'Empresa nueva');
-      if (!nombre) return;
-      const nit = window.prompt('NIT:', '900000000-1');
-      if (!nit) return;
-      const adminNombre = window.prompt('Nombre del administrador:', 'Administrador');
-      if (!adminNombre) return;
-      const adminUsuario = window.prompt('Usuario del administrador:', 'admin.empresa');
-      if (!adminUsuario) return;
-      const password = window.prompt('Contraseña (mínimo 8 caracteres):', '');
-      if (!password || password.length < 8) {
-        toastKaja('LA CONTRASEÑA DEBE TENER AL MENOS 8 CARACTERES', 'warn');
-        return;
-      }
-      try {
-        await KajaApi.crearEmpresa({
-          empresa: { nombre: nombre.trim(), nit: nit.trim() },
-          administrador: { nombre: adminNombre.trim(), usuario: adminUsuario.trim(), password }
-        });
-        toastKaja('EMPRESA Y ADMINISTRADOR CREADOS CORRECTAMENTE', 'ok');
-        loadSection('empresas');
-      } catch (error) {
-        toastKaja(error.message || 'NO SE PUDO CREAR LA EMPRESA', 'err');
-      }
-    });
-
-    document.getElementById('addUsuarioBtn')?.addEventListener('click', () => {
-      const nombre = window.prompt('Nombre completo:', 'Nuevo usuario');
-      if (!nombre) return;
-      const usuario = window.prompt('Usuario:', 'nuevo.usuario');
-      if (!usuario) return;
-      const password = window.prompt('Contraseña:', DEFAULT_PASSWORD);
-      if (!password) return;
-      const rol = window.prompt('Rol (ADMINISTRADOR/CAJERO/INVENTARIO):', 'CAJERO');
-      if (!rol) return;
-      const usuarios = getUsuarios();
-      usuarios.push({ id: Date.now(), nombre: nombre.trim(), usuario: usuario.trim(), password: password.trim(), rol: rol.trim().toUpperCase(), empresa: DEFAULT_COMPANY_NAME, estado: 'Activo', permisos: ['Ventas', 'Caja'] });
-      guardarUsuarios(usuarios);
-      loadSection('usuarios');
-    });
-
-    document.getElementById('addRoleBtn')?.addEventListener('click', () => {
-      const nombre = window.prompt('Nombre del rol:', 'AUDITOR');
-      if (!nombre) return;
-      const permisos = window.prompt('Permisos separados por coma:', 'Ver, Reportes');
-      const roles = getRoles();
-      roles.push({ id: Date.now(), nombre: nombre.trim().toUpperCase(), permisos: (permisos || '').split(',').map((item) => item.trim()).filter(Boolean) });
-      guardarRoles(roles);
-      loadSection('roles');
-    });
-
-    return;
-  }
-
   if (section === 'developer') {
     const ses = JSON.parse(localStorage.getItem('kajaSessionUser') || '{}');
     content.innerHTML = `
-      <div class="subheader"><div><h1>Desarrollador web</h1><p>Acceso total: edita empresas, usuarios, roles, productos y conexión KAJA APP</p></div><span class="admin-badge active">ROL: ${ses.rol || state.role || 'DEV'}</span></div>
+      <div class="subheader"><div><h1>Desarrollador web</h1><p>Acceso total: edita empresas, usuarios, roles, productos y conexión KAJA APP</p></div><span class="admin-badge active">ROL: ${escapeHtml(ses.rol || state.role || 'DEV')}</span></div>
       <div class="developer-privileged-grid">
         <section class="admin-card-panel"><div class="admin-card-head"><span>👤 Crear acceso desarrollador / editor</span></div>
           <div class="role-editor-form d-flex flex-column gap-2">
@@ -3646,6 +3292,20 @@ function loadSection(section) {
             <div class="form-group full-width"><button id="appTestBtn" class="btn btn-kaja btn-sm">Probar conexión</button></div>
           </div>
         </section>
+        <section class="admin-card-panel"><div class="admin-card-head"><span>💎 Plan de la empresa</span><span id="planActualBadge" class="admin-badge ${esPlanPro() ? 'active' : ''}">${getPlanEmpresa()}</span></div>
+          <div class="developer-config-grid">
+            <div class="form-group"><label>Plan</label>
+              <select id="planSelect" class="form-select">
+                <option value="FREE"${getPlanEmpresa() === 'FREE' ? ' selected' : ''}>FREE</option>
+                <option value="PRO"${getPlanEmpresa() === 'PRO' ? ' selected' : ''}>PRO</option>
+              </select>
+            </div>
+            <div class="form-group"><label>Vence (opcional)</label><input type="date" id="planVence" class="form-control" /></div>
+            <div class="form-group"><label>Límite de usuarios</label><input type="number" id="planLimite" min="1" max="999" class="form-control" value="${getLimiteUsuariosEmpresa()}" /></div>
+            <div class="form-group full-width"><button id="planGuardarBtn" class="btn btn-kaja btn-sm">Guardar plan</button></div>
+          </div>
+          <small style="opacity:.7">Solo el desarrollador puede cambiar el plan. En FREE el límite real es el del entorno (3 por defecto).</small>
+        </section>
       </div>
       <div class="developer-privileged-grid" style="margin-top:16px;">
         <section class="admin-card-panel"><div class="admin-card-head"><span>⚙ Accesos rápidos de edición total</span></div>
@@ -3663,9 +3323,55 @@ function loadSection(section) {
       const usuario = document.getElementById('devUsuario').value.trim();
       const password = document.getElementById('devPass').value;
       const rol = document.getElementById('devRol').value;
-      if (!nombre || !usuario || !password) { alert('Completa todos los campos'); return; }
-      try { await KajaApi.crearUsuario({ nombre, usuario, password, rol }); alert('ACCESO CREADO: ' + usuario + ' (' + rol + ')'); }
-      catch (e) { alert(e.message); }
+      if (!nombre || !usuario || !password) { toastKaja('Completa todos los campos', 'warn'); return; }
+      try { await KajaApi.crearUsuario({ nombre, usuario, password, rol }); toastKaja('ACCESO CREADO: ' + usuario + ' (' + rol + ')', 'ok'); }
+      catch (e) { toastKaja(e.message || 'No se pudo crear el acceso', 'err'); }
+    });
+
+    /* GUARDAR PLAN (fase 3). El backend solo acepta el cambio si el rol es
+       DESARROLLADOR: si no, devuelve 403 y se muestra el motivo. */
+    document.getElementById('planGuardarBtn')?.addEventListener('click', async () => {
+      const plan = document.getElementById('planSelect')?.value === 'PRO' ? 'PRO' : 'FREE';
+      const planVence = document.getElementById('planVence')?.value || '';
+      const limite = Math.max(1, Number(document.getElementById('planLimite')?.value || 3));
+      const ses = JSON.parse(localStorage.getItem('empresaSession') || '{}');
+      const idEmpresa = ses.id || getMiEmpresaId();
+
+      if (!idEmpresa || !ses.nombre || !ses.nit) {
+        toastKaja('No se identificó la empresa en sesión', 'err');
+        return;
+      }
+
+      try {
+        await KajaApi.actualizarEmpresa(idEmpresa, {
+          nombre: ses.nombre,
+          nit: ses.nit,
+          plan,
+          plan_vence: planVence,
+          limite_usuarios: limite
+        });
+
+        /* Se refresca la sesión local y el badge del menú sin recargar todo. */
+        localStorage.setItem('empresaSession', JSON.stringify({ ...ses, plan, plan_vence: planVence || null, limite_usuarios: limite }));
+
+        const badgePlan = document.getElementById('planActualBadge');
+        if (badgePlan) {
+          badgePlan.textContent = plan;
+          badgePlan.classList.toggle('active', plan === 'PRO');
+        }
+
+        const itemTurnos = document.querySelector('.menu-item[data-section="turnos"]');
+        const badgeMenu = itemTurnos?.querySelector('.menu-pro-badge');
+        if (plan === 'PRO') {
+          badgeMenu?.remove();
+        } else if (itemTurnos && !badgeMenu) {
+          itemTurnos.insertAdjacentHTML('beforeend', '<span class="menu-pro-badge" title="Disponible en el plan PRO">PRO</span>');
+        }
+
+        toastKaja(`Plan de la empresa actualizado a ${plan}`, 'ok');
+      } catch (error) {
+        toastKaja(error.message || 'No se pudo guardar el plan', 'err');
+      }
     });
     content.querySelectorAll('[data-goto]')?.forEach((b) => b.addEventListener('click', () => loadSection(b.dataset.goto)));
     fetch(getApiBase() + '/app/status', { headers: { Authorization: 'Bearer ' + localStorage.getItem('token') } }).then((r) => r.json()).then((j) => {
@@ -3673,8 +3379,12 @@ function loadSection(section) {
       const s = document.getElementById('appBridgeState'); if (s) s.value = JSON.stringify(j);
     }).catch(() => { const b = document.getElementById('appStatusBadge'); if (b) b.textContent = 'SIN CONEXION'; });
     document.getElementById('appTestBtn')?.addEventListener('click', async () => {
-      try { const r = await fetch(getApiBase() + '/app/status').then((x) => x.json()); alert('KAJA APP PUENTE: ' + JSON.stringify(r)); }
-      catch (e) { alert('No se pudo conectar al puente'); }
+      try {
+        /* El puente exige token desde la fase 1: sin Authorization devolvia 401. */
+        const r = await fetch(getApiBase() + '/app/status', { headers: { Authorization: 'Bearer ' + localStorage.getItem('token') } });
+        const j = await r.json().catch(() => ({}));
+        toastKaja('KAJA APP PUENTE: ' + (j.estado || j.mensaje || (r.ok ? 'OK' : 'ERROR')), r.ok ? 'ok' : 'err');
+      } catch (e) { toastKaja('No se pudo conectar al puente', 'err'); }
     });
     return;
   }
@@ -3804,8 +3514,8 @@ function renderLogin() {
               ${state.companyValidated ? `
                 <div class="kaja-company-ok">
                   <i class="fa-solid fa-building"></i>
-                  <span>${getActiveCompanyLabel()}</span>
-                  <small>NIT ${(JSON.parse(localStorage.getItem('empresaSession') || '{}').nit) || ''}</small>
+                  <span>${escapeHtml(getActiveCompanyLabel())}</span>
+                  <small>NIT ${escapeHtml((JSON.parse(localStorage.getItem('empresaSession') || '{}').nit) || '')}</small>
                 </div>
               ` : ''}
 
@@ -3813,11 +3523,11 @@ function renderLogin() {
                 <p class="kaja-picker-label">Usuarios de la empresa</p>
                 <div class="kaja-user-picker">
                   ${state.usuariosEmpresa.map((usuario) => `
-                    <button type="button" class="kaja-user-chip" data-user="${usuario.usuario}" data-rol="${usuario.rol}">
+                    <button type="button" class="kaja-user-chip" data-user="${escapeHtml(usuario.usuario)}" data-rol="${escapeHtml(usuario.rol)}">
                       <span class="kaja-user-avatar">${String(usuario.nombre || usuario.usuario).trim().charAt(0).toUpperCase()}</span>
                       <span class="kaja-user-data">
-                        <strong>${usuario.nombre || usuario.usuario}</strong>
-                        <small>${usuario.usuario} &middot; ${usuario.rol}</small>
+                        <strong>${escapeHtml(usuario.nombre || usuario.usuario)}</strong>
+                        <small>${escapeHtml(usuario.usuario)} &middot; ${escapeHtml(usuario.rol)}</small>
                       </span>
                       <i class="fa-solid fa-chevron-right"></i>
                     </button>
@@ -3831,7 +3541,7 @@ function renderLogin() {
                   <label class="form-label" for="staffUser">Usuario</label>
                   <input id="staffUser" class="form-control bg-dark text-light border-secondary" type="text" placeholder="Usuario" autocomplete="username" list="kajaUsuariosList" />
                   <datalist id="kajaUsuariosList">
-                    ${(state.usuariosEmpresa || []).map((u) => `<option value="${u.usuario}">${u.rol}</option>`).join('')}
+                    ${(state.usuariosEmpresa || []).map((u) => `<option value="${escapeHtml(u.usuario)}">${escapeHtml(u.rol)}</option>`).join('')}
                   </datalist>
                 </div>
                 <div class="mb-3">
@@ -4007,7 +3717,6 @@ renderLogin();
 
 /* ENVIA EL FORMULARIO DE EMPRESA Y MUESTRA LAS CREDENCIALES CREADAS */
 function conectarFormularioEmpresa(modal, cerrar) {
-  const roles = null;
   const mensaje = modal.querySelector('#empresaMessage');
   const boton = modal.querySelector('button[type="submit"]');
 
@@ -4070,16 +3779,16 @@ function mostrarCredencialesCreadas(respuesta, empresa, administrador, cerrar) {
           <div class="modal-header">
             <div>
               <h5 class="modal-title"><i class="fa-solid fa-circle-check"></i> Empresa creada</h5>
-              <small class="kaja-modal-sub">${empresa.nombre} &middot; NIT ${empresa.nit}</small>
+              <small class="kaja-modal-sub">${escapeHtml(empresa.nombre)} &middot; NIT ${escapeHtml(empresa.nit)}</small>
             </div>
             <button type="button" class="btn-close btn-close-white" data-close-ok="true" aria-label="Cerrar"></button>
           </div>
           <div class="modal-body">
             <p class="kaja-credential-lead">Guarda estas credenciales: son la unica forma de entrar al sistema.</p>
             <div class="kaja-credentials">
-              <div><span>NIT de la empresa</span><strong>${empresa.nit}</strong></div>
-              <div><span>Usuario</span><strong>${usuarioCreado}</strong></div>
-              <div><span>Contrasena</span><strong>${administrador.password}</strong></div>
+              <div><span>NIT de la empresa</span><strong>${escapeHtml(empresa.nit)}</strong></div>
+              <div><span>Usuario</span><strong>${escapeHtml(usuarioCreado)}</strong></div>
+              <div><span>Contrasena</span><strong>${escapeHtml(administrador.password)}</strong></div>
             </div>
           </div>
           <div class="modal-footer">

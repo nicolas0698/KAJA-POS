@@ -38,7 +38,7 @@
     },
     {
       patron: /(turno|turnos|horario|agenda)/i,
-      respuesta: 'En <strong>Turnos</strong> hay una rejilla por semana: cada fila es un empleado y cada columna un dia. Elige un turno (MANANA, TARDE, NOCHE o FINDE) en la paleta y pulsa la celda para asignarlo; se guarda solo. Tambien puedes arrastrar la etiqueta. Para quitar un turno, pulsa la celda sin ningun turno seleccionado.'
+      respuesta: '<strong>Turnos</strong> es una funcion del <strong>plan PRO</strong>: hay una rejilla por semana, cada fila es un empleado y cada columna un dia. Elige un turno (MANANA, TARDE, NOCHE o FINDE) en la paleta y pulsa la celda para asignarlo; se guarda solo. Tambien puedes arrastrar la etiqueta. Para quitar un turno, pulsa la celda sin ningun turno seleccionado. Si tu empresa esta en FREE veras el aviso de mejora.'
     },
     {
       patron: /(empresa|empresas|crear empresa|registro)/i,
@@ -157,17 +157,37 @@
     }, 180);
   }
 
-  function responder(pregunta) {
+  async function responderIA(pregunta) {
+    const endpoint = (window.KAJA_CONFIG && window.KAJA_CONFIG.aiEndpoint) || '/api/chat';
+    try {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 8000);
+      const res = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ message: pregunta }),
+        signal: controller.signal
+      });
+      clearTimeout(timer);
+      if (!res.ok) return null;
+      const data = await res.json().catch(() => null);
+      return data && (data.reply || data.respuesta || data.message) || null;
+    } catch {
+      return null;
+    }
+  }
+
+  async function responder(pregunta) {
     const encontrado = CONOCIMIENTO.find((item) => item.patron.test(pregunta));
     cuerpo.classList.add('pensando');
-    setTimeout(() => {
-      cuerpo.classList.remove('pensando');
-      mostrarRespuesta(
-        encontrado
+    const respuestaIA = await responderIA(pregunta);
+    cuerpo.classList.remove('pensando');
+    mostrarRespuesta(
+      respuestaIA
+        || (encontrado
           ? encontrado.respuesta
-          : 'No tengo esa informacion todavia. Prueba con <strong>inventario</strong>, <strong>ventas</strong>, <strong>turnos</strong> o <strong>empresas</strong>.'
-      );
-    }, 380);
+          : 'No tengo esa información todavía. Prueba con <strong>inventario</strong>, <strong>ventas</strong>, <strong>turnos</strong> o <strong>empresas</strong>.')
+    );
   }
 
   function preguntar(texto) {

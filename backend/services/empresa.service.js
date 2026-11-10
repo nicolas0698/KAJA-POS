@@ -148,8 +148,8 @@ const eliminar = async (id) => {
 
 module.exports = {
     listar: Empresa.listar,
-    obtenerPorId: Empresa.obtenerPorId,
     actualizar: Empresa.actualizar,
+    actualizarPlan: Empresa.actualizarPlan,
     cambiarEstado: Empresa.cambiarEstado,
     eliminar,
     crearConAdministrador

@@ -15,7 +15,6 @@ router.use(authMiddleware);
    el desarrollador sobre cualquiera; un administrador solo sobre la suya. */
 router.get('/', requirePermission('EMPRESA_VER'), controller.listar);
 router.post('/', soloDesarrollador, controller.crear);
-router.get('/:id', requirePermission('EMPRESA_VER'), controller.obtener);
 router.put('/:id', gestionarEmpresa, controller.actualizar);
 router.patch('/:id/estado', gestionarEmpresa, controller.cambiarEstado);
 router.delete('/:id', gestionarEmpresa, controller.eliminar);

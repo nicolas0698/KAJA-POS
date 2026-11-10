@@ -1,5 +1,5 @@
 const authService = require('../services/authService');
-const EmpresaService = require('../services/empresa.service');
+const PlanService = require('../services/plan.service');
 
 const login = async (req, res) => {
     try {
@@ -35,7 +35,19 @@ const companyLogin = async (req, res) => {
    El alta de empresas la hace un DESARROLLADOR desde POST /api/empresas,
    que guarda la empresa Y su administrador en la base de datos (services/empresa.service.js). */
 
-const me = (req, res) => res.status(200).json({ usuario: req.usuario });
+/* Devuelve el payload del token + el PLAN ACTUAL de la empresa.
+   El plan no viaja en el JWT (vive 8 h y no se podria revocar): se lee aqui. */
+const me = async (req, res) => {
+    try {
+        const plan = req.usuario?.empresa_id
+            ? await PlanService.obtenerPlan(req.usuario.empresa_id)
+            : null;
+        return res.status(200).json({ usuario: req.usuario, plan });
+    } catch (error) {
+        console.error('[auth/me] no se pudo leer el plan:', error.message || error);
+        return res.status(200).json({ usuario: req.usuario, plan: null });
+    }
+};
 
 const changePassword = async (req, res) => {
     try {
