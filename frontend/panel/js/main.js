@@ -2220,6 +2220,7 @@ function loadSection(section) {
         <button type="button" class="card dash-go" data-go="ventas"><div class="card-icon icon-gold"><i class="fa-solid fa-file-invoice"></i></div><div class="card-copy"><h3>Facturas del día</h3><span id="facturasDia">0</span></div></button>
         <button type="button" class="card dash-go" data-go="ventas"><div class="card-icon icon-gold"><i class="fa-solid fa-receipt"></i></div><div class="card-copy"><h3>Ticket promedio</h3><span id="ticketPromedio">$0</span></div></button>
         <button type="button" class="card dash-go" data-go="inventario"><div class="card-icon icon-red"><i class="fa-solid fa-boxes-stacked"></i></div><div class="card-copy"><h3>Valor inventario</h3><span id="valorInventario">$0</span></div></button>
+        <button type="button" class="card dash-go" data-go="ventas"><div class="card-icon icon-green"><i class="fa-solid fa-chart-line"></i></div><div class="card-copy"><h3>Ganancias Diarias</h3><span id="gananciasDia">$0</span></div></button>
       </div>
 
       <div class="dashboard-insights">
@@ -2421,6 +2422,8 @@ function loadSection(section) {
         const elVentasDia = document.getElementById('ventasDia'); if (elVentasDia) elVentasDia.textContent = formatMoney(kpis.ventas || 0);
         const elTicketProm = document.getElementById('ticketPromedio'); if (elTicketProm) elTicketProm.textContent = formatMoney(kpis.ticket_promedio || 0);
         const elFacturasDia = document.getElementById('facturasDia'); if (elFacturasDia) elFacturasDia.textContent = String(kpis.facturas || 0);
+
+        const elGananciasDia = document.getElementById('gananciasDia'); if (elGananciasDia) elGananciasDia.textContent = formatMoney(kpis.utilidad || 0);
 
         // Top productos
         if (report.top_productos && report.top_productos.length) {
