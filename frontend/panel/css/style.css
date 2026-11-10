@@ -3891,7 +3891,7 @@ button.menu-item.active {
 }
 .password-wrap .form-control {
   width: 100%;
-  padding-right: 44px;
+  padding-right: 40px;
   background: rgba(15, 23, 42, 0.8);
   border: 1px solid rgba(148, 163, 184, 0.2);
   color: #f8fafc;
@@ -3908,25 +3908,26 @@ button.menu-item.active {
 
 .password-toggle {
   position: absolute;
-  right: 10px;
+  right: 8px;
   top: 50%;
   transform: translateY(-50%);
   background: transparent;
   border: none;
   color: #94a3b8;
   cursor: pointer;
-  padding: 6px;
+  padding: 4px;
   line-height: 1;
   display: flex;
   align-items: center;
   justify-content: center;
   transition: color 0.2s ease;
+  font-size: 0.95rem;
 }
 .password-toggle:hover { color: #facc15; }
-.password-toggle i { font-size: 1.1rem; }
+.password-toggle i { font-size: 0.95rem; }
 
 .login-panel .login-form .form-control {
-  padding-right: 44px;
+  padding-right: 40px;
 }
 
 .login-form button[type="submit"],
