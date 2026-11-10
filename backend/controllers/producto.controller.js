@@ -133,4 +133,23 @@ const descargarPlantilla = async (req, res) => {
     }
 };
 
-module.exports = { obtenerProductos, crearProducto, actualizarProducto, eliminarProducto, importarInventario, descargarPlantilla };
+/* LEIDOR DE CÓDIGO DE BARRAS */
+const scannerCodigo = async (req, res) => {
+    try {
+        const { codigo, empresa_id } = req.body || {};
+        if (!codigo || typeof codigo !== 'string') {
+            return res.status(400).json({ mensaje: 'Código de barras requerido' });
+        }
+        const empresaId = empresa_id || req.usuario?.empresa_id;
+        if (!empresaId) {
+            return res.status(400).json({ mensaje: 'Empresa no definida' });
+        }
+        const result = await ProductoService.scannerCodigo(empresaId, codigo.trim());
+        return res.json(result);
+    } catch (error) {
+        console.error('❌ Error al procesar código de barras:', error.message || error);
+        return res.status(500).json({ mensaje: 'Error al procesar código de barras' });
+    }
+};
+
+module.exports = { obtenerProductos, crearProducto, actualizarProducto, eliminarProducto, importarInventario, descargarPlantilla, scannerCodigo };

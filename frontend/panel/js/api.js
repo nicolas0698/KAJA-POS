@@ -230,7 +230,10 @@ window.KajaApi = (() => {
     /* IMPORTACION DE INVENTARIO DESDE EXCEL.
        El archivo se lee en el navegador y se manda como base64 dentro del JSON. */
     importarInventario: (archivoBase64) => json('/productos/importar', 'POST', { archivo: archivoBase64 }),
-    plantillaInventario: () => download('/productos/plantilla', 'plantilla-inventario-kaja.xlsx')
+    plantillaInventario: () => download('/productos/plantilla', 'plantilla-inventario-kaja.xlsx'),
+    scannerCodigo: async (payload) => {
+        return await json('/productos/scanner', 'POST', payload);
+    }
   };
 })();
 

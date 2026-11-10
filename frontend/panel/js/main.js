@@ -3290,6 +3290,20 @@ function loadSection(section) {
             </div>
           </div>
         </div>
+        <!-- LEIDOR DE CÓDIGO DE BARRAS -->
+        <div class="d-flex flex-wrap align-items-center gap-3 mt-3 p-3 border rounded bg-dark border-secondary">
+          <div class="d-flex align-items-center gap-2">
+            <i class="fa-solid fa-barcode text-warning"></i>
+            <span class="fw-bold text-light">Lector de Código de Barras:</span>
+          </div>
+          <div class="input-group input-group-sm flex-fill">
+            <span class="input-group-text bg-dark text-white border-secondary">SCAN</span>
+            <input type="text" id="barcodeInput" class="form-control form-control-sm bg-dark text-light border-secondary" 
+                   placeholder="Escanear código de barras..." autocomplete="off" spellcheck="false" />
+          </div>
+          <button id="barcodeBtn" class="btn btn-kaja btn-sm">Leer</button>
+          <span id="barcodeStatus" class="badge text-bg-success">Listo</span>
+        </div>
         <div class="table-responsive">
           <table class="table table-dark table-striped table-hover table-bordered table-sm align-middle kaja-table" style="border:1px solid rgba(250,204,21,.35);">
             <thead class="table-warning">
@@ -3440,6 +3454,77 @@ const ordenarProductos = (lista, campo, direccion) => {
       if (next) next.disabled = currentPage >= pageCount;
       bindInventoryActions();
     };
+
+    /* ==========================================================
+       LEIDOR DE CÓDIGO DE BARRAS
+       Los lectores USB actúan como teclados virtuales.
+       Detectamos el fin del envío con un timeout.
+       ========================================================== */
+    let barcodeTimeout = null;
+    const barcodeDelay = 400; // ms para detectar fin de envío del lector
+
+    const processBarcode = async (codigo) => {
+      if (!codigo || codigo.length < 8 || codigo.length > 13) {
+        document.getElementById('barcodeStatus').textContent = 'Código inválido';
+        document.getElementById('barcodeStatus').className = 'badge text-bg-warning';
+        setTimeout(() => {
+          document.getElementById('barcodeStatus').textContent = 'Listo';
+          document.getElementById('barcodeStatus').className = 'badge text-bg-success';
+        }, 2000);
+        return;
+      }
+
+      document.getElementById('barcodeStatus').textContent = 'Procesando...';
+      document.getElementById('barcodeStatus').className = 'badge text-bg-warning';
+
+      try {
+        const result = await KajaApi.scannerCodigo({
+          empresa_id: req?.usuario?.empresa_id || null,
+          codigo
+        });
+
+        if (result.exito) {
+          document.getElementById('barcodeStatus').textContent = `✅ ${result.nombre}`;
+          document.getElementById('barcodeStatus').className = 'badge text-bg-success';
+          showToast(`Producto "${result.nombre}" actualizado desde escáner`, 'ok');
+          loadSection('inventario');
+        } else {
+          document.getElementById('barcodeStatus').textContent = 'No encontrado';
+          document.getElementById('barcodeStatus').className = 'badge text-bg-danger';
+          showToast(result.mensaje || 'Código no encontrado en esta empresa', 'err');
+        }
+      } catch (error) {
+        document.getElementById('barcodeStatus').textContent = 'Error';
+        document.getElementById('barcodeStatus').className = 'badge text-bg-danger';
+        showToast('Error al procesar código de barras', 'err');
+        console.error(error);
+      } finally {
+        setTimeout(() => {
+          document.getElementById('barcodeStatus').textContent = 'Listo';
+          document.getElementById('barcodeStatus').className = 'badge text-bg-success';
+        }, 3000);
+      }
+    };
+
+    document.getElementById('barcodeInput')?.addEventListener('input', (e) => {
+      const value = e.target.value.trim();
+      if (value.length > 0) {
+        clearTimeout(barcodeTimeout);
+        barcodeTimeout = setTimeout(() => {
+          processBarcode(value);
+          e.target.value = '';
+        }, barcodeDelay);
+      }
+    });
+
+    document.getElementById('barcodeBtn')?.addEventListener('click', () => {
+      const value = document.getElementById('barcodeInput').value.trim();
+      if (value.length > 0) {
+        clearTimeout(barcodeTimeout);
+        processBarcode(value);
+        document.getElementById('barcodeInput').value = '';
+      }
+    });
 
     document.querySelectorAll('.category-filter-bar .category-filter').forEach((btn) => {
       btn.addEventListener('click', () => {

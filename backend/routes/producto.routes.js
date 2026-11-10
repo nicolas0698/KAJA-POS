@@ -6,7 +6,8 @@ const {
     actualizarProducto,
     eliminarProducto,
     importarInventario,
-    descargarPlantilla
+    descargarPlantilla,
+    scannerCodigo
 } = require('../controllers/producto.controller');
 const authMiddleware = require('../middlewares/authMiddleware');
 const requirePermission = require('../middlewares/permisoMiddleware');
@@ -30,5 +31,8 @@ router.get('/', requirePermission('PRODUCTO_VER'), obtenerProductos);
 router.post('/', requirePermission('PRODUCTO_CREAR'), crearProducto);
 router.put('/:id', requirePermission('PRODUCTO_EDITAR'), actualizarProducto);
 router.delete('/:id', requirePermission('PRODUCTO_DESACTIVAR'), eliminarProducto);
+
+/* LEIDOR DE CÓDIGO DE BARRAS */
+router.post('/scanner', requirePermission('PRODUCTO_VER'), scannerCodigo);
 
 module.exports = router;

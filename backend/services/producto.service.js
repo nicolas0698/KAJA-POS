@@ -21,9 +21,48 @@ const eliminar = async (id, empresa_id, forzar = false) => {
     return ProductoModel.eliminar(id, empresa_id, forzar);
 };
 
+/* LEIDOR DE CÓDIGO DE BARRAS */
+const scannerCodigo = async (empresaId, codigo) => {
+    const conexion = require('../config/conexion');
+    // Buscar producto exacto por código y empresa
+    const [producto] = await conexion.query(
+        'SELECT id, nombre, codigo FROM productos_producto WHERE codigo = ? AND empresa_id = ? AND activo = 1',
+        [codigo, empresaId]
+    );
+    if (producto && producto.length > 0) {
+        return {
+            exito: true,
+            mensaje: 'Producto encontrado',
+            nombre: producto[0].nombre || '',
+            id: producto[0].id,
+            codigo: producto[0].codigo || codigo
+        };
+    }
+    // Verificar si el código existe en otra empresa
+    const [otroProducto] = await conexion.query(
+        'SELECT id, nombre, empresa_id FROM productos_producto WHERE codigo = ? LIMIT 1',
+        [codigo]
+    );
+    if (otroProducto.length) {
+        return {
+            exito: false,
+            mensaje: `Código existe en empresa ID ${otroProducto[0].empresa_id}`,
+            codigo: codigo
+        };
+    }
+    // Código no encontrado - ofrecer crear nuevo
+    return {
+        exito: false,
+        mensaje: 'Código no encontrado en esta empresa',
+        nuevo: true,
+        codigo: codigo
+    };
+};
+
 module.exports = {
     obtenerTodos,
     crear,
     actualizar,
-    eliminar
+    eliminar,
+    scannerCodigo
 };
