@@ -98,13 +98,19 @@ const eliminarProducto = async (req, res) => {
  * El archivo viaja en base64 dentro del JSON (campo "archivo"),
  * asi no hace falta subir librerias de multipart al proyecto.
  * Respuesta: { creados, actualizados, omitidos, errores[] }. */
-/* 5.6: Importacion Excel multer. */
+/* 5.6: Importacion Excel. Acepta archivo multipart (multer) O base64 en JSON
+   (el frontend del panel envia { archivo: base64 } dentro del cuerpo JSON). */
 const importarInventario = async (req, res) => {
     try {
-        if (!req.file) {
+        let buffer = req.file ? req.file.buffer : null;
+        if (!buffer && req.body && req.body.archivo) {
+            const base64 = String(req.body.archivo);
+            const b64 = base64.includes(',') ? base64.split(',')[1] : base64;
+            buffer = Buffer.from(b64, 'base64');
+        }
+        if (!buffer || !buffer.length) {
             return res.status(400).json({ mensaje: 'No se recibio el archivo. Adjunta un .xlsx o .xls' });
         }
-        const buffer = req.file.buffer;
         const resumen = await InventarioImportService.importarInventario(req.usuario.empresa_id, buffer);
         return res.status(200).json({
             mensaje: `Inventario cargado: ${resumen.creados} nuevo(s), ${resumen.actualizados} actualizado(s)`,
