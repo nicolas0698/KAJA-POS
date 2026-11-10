@@ -3887,8 +3887,8 @@ button.menu-item.active {
 
 .password-wrap {
   position: relative;
-  display: flex;
-  align-items: center;
+  display: block;
+  width: 100%;
 }
 .password-wrap .form-control {
   width: 100%;
