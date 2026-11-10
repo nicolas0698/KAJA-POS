@@ -3870,18 +3870,19 @@ button.menu-item.active {
 }
 
 .login-form .mb-3 {
-  margin: 0;
+  margin: 0 !important;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 16px;
 }
 
 .login-form .form-label {
-  font-size: 0.78rem;
+  font-size: 0.82rem;
   font-weight: 700;
   color: #cbd5e1;
   text-transform: uppercase;
   letter-spacing: 0.08em;
+  margin-bottom: 0 !important;
 }
 
 .password-wrap {
@@ -3891,54 +3892,73 @@ button.menu-item.active {
 }
 .password-wrap .form-control {
   width: 100%;
-  padding-right: 40px;
-  background: rgba(15, 23, 42, 0.8);
-  border: 1px solid rgba(148, 163, 184, 0.2);
-  color: #f8fafc;
-  border-radius: 10px;
-  font-size: 0.95rem;
+  padding: 14px 44px 14px 14px !important;
+  background: rgba(15, 23, 42, 0.85) !important;
+  border: 1px solid rgba(148, 163, 184, 0.22) !important;
+  color: #f8fafc !important;
+  border-radius: 12px !important;
+  font-size: 1rem !important;
   transition: all 0.2s ease;
+  box-sizing: border-box !important;
 }
 .password-wrap .form-control:focus {
-  border-color: rgba(56, 189, 248, 0.8);
-  outline: none;
-  box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.15);
-  background: rgba(15, 23, 42, 0.9);
+  border-color: rgba(56, 189, 248, 0.8) !important;
+  outline: none !important;
+  box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.15) !important;
+  background: rgba(15, 23, 42, 0.92) !important;
+}
+
+.login-form .form-control,
+.login-panel .login-form .form-select {
+  width: 100% !important;
+  padding: 12px 14px !important;
+  background: rgba(15, 23, 42, 0.85) !important;
+  border: 1px solid rgba(148, 163, 184, 0.22) !important;
+  color: #f8fafc !important;
+  border-radius: 12px !important;
+  font-size: 1rem !important;
+  transition: all 0.2s ease;
+  box-sizing: border-box !important;
+  margin: 0 !important;
+}
+.login-form .form-control:focus,
+.login-panel .login-form .form-select:focus {
+  border-color: rgba(56, 189, 248, 0.8) !important;
+  outline: none !important;
+  box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.15) !important;
+  background: rgba(15, 23, 42, 0.92) !important;
 }
 
 .password-toggle {
   position: absolute;
-  right: 8px;
+  right: 10px;
   top: 50%;
   transform: translateY(-50%);
-  background: transparent;
-  border: none;
-  color: #94a3b8;
+  background: transparent !important;
+  border: none !important;
+  color: #94a3b8 !important;
   cursor: pointer;
-  padding: 4px;
-  line-height: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  padding: 6px !important;
+  line-height: 1 !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
   transition: color 0.2s ease;
-  font-size: 0.95rem;
+  font-size: 0.9rem !important;
+  z-index: 3 !important;
 }
-.password-toggle:hover { color: #facc15; }
-.password-toggle i { font-size: 0.95rem; }
-
-.login-panel .login-form .form-control {
-  padding-right: 40px;
-}
+.password-toggle:hover { color: #facc15 !important; }
+.password-toggle i { font-size: 0.9rem !important; }
 
 .login-form button[type="submit"],
 .login-panel .btn-kaja.w-100 {
-  margin-top: 8px;
-  width: 100%;
-  padding: 14px;
-  font-size: 0.95rem;
-  font-weight: 700;
-  border-radius: 10px;
-  box-shadow: 0 14px 24px rgba(250, 204, 21, 0.25);
+  margin: 6px 0 0 !important;
+  width: 100% !important;
+  padding: 16px !important;
+  font-size: 1rem !important;
+  font-weight: 700 !important;
+  border-radius: 12px !important;
+  box-shadow: 0 16px 28px rgba(250, 204, 21, 0.28) !important;
 }
 
 .login-message {
