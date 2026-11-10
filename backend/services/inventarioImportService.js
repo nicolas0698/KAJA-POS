@@ -123,8 +123,8 @@ const mapearEncabezados = (fila) => {
     return mapa;
 };
 
-const siguienteCodigo = async (empresaId, conn) => {
-    const [filas] = await conn.query(
+const siguienteCodigo = async (empresaId, db = conexion) => {
+    const [filas] = await db.query(
         'SELECT codigo FROM productos_producto WHERE empresa_id = ? AND codigo LIKE "PRD-%"',
         [empresaId]
     );
@@ -138,13 +138,14 @@ const siguienteCodigo = async (empresaId, conn) => {
 
 /* 5.3: devuelve el id de categoría usando el mapa cacheado; si no existe,
    la crea y la devuelve. */
-const categoriaPorNombreCache = async (empresaId, nombre, conn) => {
+const categoriaPorNombreCache = async (empresaId, nombre, db = conexion) => {
+    if (!nombre) return null;
     const mapa = await obtenerCategoriasEmpresa(empresaId);
     const clave = norm(nombre);
     let resultado = mapa.get(clave);
     if (resultado) return resultado.id;
     /* No existe: la insertamos */
-    const [creada] = await conn.query(
+    const [creada] = await db.query(
         'INSERT INTO categorias (empresa_id, nombre, activo) VALUES (?, ?, 1)',
         [empresaId, nombre]
     );
@@ -322,7 +323,7 @@ const importarInventario = async (empresaId, buffer) => {
                     categoriaId = propia.length ? posibleId : null;
                 }
             }
-            if (categoriaId === null) categoriaId = await categoriaPorNombre(empresaId, textoCategoria);
+            if (categoriaId === null) categoriaId = await categoriaPorNombreCache(empresaId, textoCategoria);
 
             const precioCompra = numeroCelda(celda('precio_compra'));
             const precio = numeroCelda(celda('precio'));

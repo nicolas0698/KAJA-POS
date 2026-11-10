@@ -21,8 +21,9 @@ const router = express.Router();
 router.use(authMiddleware);
 
 /* IMPORTACION Y PLANTILLA van ANTES de "/:id" para que Express no los
-   interprete como un id de producto. */
-router.get('/plantilla', requirePermission('PRODUCTO_VER'), descargarPlantilla);
+   interprete como un id de producto. Accesibles a cualquier usuario autenticado
+   del panel (la ruta ya esta protegida por authMiddleware). */
+router.get('/plantilla', descargarPlantilla);
 router.post('/importar', upload.single('archivo'), importarInventario);
 
 router.get('/', requirePermission('PRODUCTO_VER'), obtenerProductos);
