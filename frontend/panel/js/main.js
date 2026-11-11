@@ -435,7 +435,24 @@ function marcarSeccionActiva(seccion) {
     btn.setAttribute('aria-selected', String(activa));
   });
   const titulo = document.getElementById('seccionTitulo');
-  if (titulo) titulo.textContent = TITULOS_SECCION[seccion] || 'Panel';
+  const subtitulo = document.getElementById('seccionSubtitulo');
+  const top = document.getElementById('globalTopBar');
+  const guestMode = isGuestSession();
+  const infoSeccion = {
+    dashboard: ['Dashboard', guestMode ? 'Vista limitada para invitado' : 'Control central de operación, seguridad y negocio'],
+    ventas: ['Punto de venta', 'Venta rápida con facturación y reportes por caja'],
+    inventario: ['Inventario', 'Productos registrados en la empresa'],
+    turnos: ['Turnos', 'Gestión de turnos del equipo'],
+    empresas: ['Empresas', 'Gestión de compañías'],
+    usuarios: ['Usuarios', 'Accesos y permisos del sistema'],
+    roles: ['Roles', 'Permisos por perfil'],
+    developer: ['Desarrollador web', 'Acceso total y configuración avanzada']
+  };
+  const [tit, sub] = infoSeccion[seccion] || [TITULOS_SECCION[seccion] || 'Panel', ''];
+  if (titulo) titulo.textContent = tit;
+  if (subtitulo) subtitulo.textContent = sub;
+  // Ventas e inventario usan encabezado unificado dentro del contenido
+  if (top) top.classList.toggle('is-hidden', seccion === 'ventas' || seccion === 'inventario');
 }
 
 function renderDashboard() {
@@ -486,10 +503,10 @@ function renderDashboard() {
       </aside>
 
       <main class="main">
-        <div class="top">
+        <div class="top" id="globalTopBar">
           <div>
             <h1 id="seccionTitulo">Panel</h1>
-            <p>${guestMode ? 'Vista limitada para invitado' : 'Control central de operación, seguridad y negocio'}</p>
+            <p id="seccionSubtitulo">${guestMode ? 'Vista limitada para invitado' : 'Control central de operación, seguridad y negocio'}</p>
           </div>
 
           <div class="top-actions">
@@ -3027,8 +3044,12 @@ function loadSection(section) {
     }
 
     content.innerHTML = `
-      <div class="subheader">
-        <div><h1>Punto de venta</h1><p>Venta rápida con facturación y reportes por caja</p></div>
+      <div class="subheader subheader-unified">
+        <div>
+          <div class="subheader-eyebrow">${escapeHtml(state.role || 'USUARIO')} · ${escapeHtml(getActiveUserLabel())}</div>
+          <h1>Punto de venta</h1>
+          <p>Venta rápida con facturación y reportes por caja</p>
+        </div>
         <div class="d-flex gap-2 flex-wrap"><button id="posFullscreenBtn" class="btn btn-outline-light btn-sm d-flex align-items-center gap-1" type="button"><i class="fa-solid fa-expand"></i> Pantalla completa</button><button id="newSaleBtn" class="btn btn-kaja btn-sm">+ Nueva venta</button><button id="exportSalesBtn" class="btn btn-success btn-sm d-flex align-items-center gap-1"><i class="fa-solid fa-file-excel"></i> Exportar Excel</button><button id="exportInvoicePdfBtn" class="btn btn-outline-light btn-sm d-flex align-items-center gap-1"><i class="fa-solid fa-file-pdf"></i> Imprimir / PDF</button></div>
       </div>
       <div id="posVentasWrap" class="sale-layout pos-ventas-wrap">
@@ -3326,8 +3347,12 @@ function loadSection(section) {
   if (section === 'inventario') {
     const categorias = getCategoriasDisponibles();
     content.innerHTML = `
-      <div class="subheader">
-        <div><h1>Inventario</h1></div>
+      <div class="subheader subheader-unified">
+        <div>
+          <div class="subheader-eyebrow">${escapeHtml(state.role || 'USUARIO')} · ${escapeHtml(getActiveUserLabel())}</div>
+          <h1>Inventario</h1>
+          <p>Productos registrados en la empresa</p>
+        </div>
         <div class="d-flex flex-wrap gap-2 align-items-center">
           <span id="sessionBadge" class="session-badge" title="Sesión activa"></span>
           <button id="manageCategoriesBtn" class="btn btn-outline-light btn-sm">Categorías</button>
@@ -3338,7 +3363,7 @@ function loadSection(section) {
         </div>
       </div>
       <input type="file" id="importInventoryFile" accept=".xlsx,.xls" hidden />
-      <div class="inventory-panel-box">
+      <div class="inventory-panel-box inventory-panel-box-large">
         <div class="toolbar-row">
           <div class="category-filter-bar">
             <button class="category-filter active" type="button" data-category="Todos">Todos</button>

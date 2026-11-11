@@ -285,6 +285,34 @@ p, span, small, label, td, th, li, button, input, select, textarea, .status-badg
   margin-top:8px;
 }
 
+.top.is-hidden {
+  display: none !important;
+}
+
+.subheader-unified {
+  background: linear-gradient(180deg, rgba(17,24,39,0.98), rgba(15,23,42,0.92));
+  border: 1px solid rgba(148,163,184,0.14);
+  border-radius: 18px;
+  padding: 18px 22px;
+  margin-bottom: 18px;
+  box-shadow: 0 12px 28px rgba(2,6,23,0.25);
+}
+.subheader-unified .subheader-eyebrow {
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: #94a3b8;
+  margin-bottom: 4px;
+  font-weight: 700;
+}
+.subheader-unified h1 {
+  margin: 0;
+  font-size: 1.6rem;
+}
+.subheader-unified p {
+  margin: 4px 0 0;
+}
+
 .top-actions {
   display:flex;
   align-items:center;
@@ -1663,6 +1691,14 @@ p, span, small, label, td, th, li, button, input, select, textarea, .status-badg
   border: 1px solid var(--kaja-border);
   padding: 18px;
   box-shadow: 0 0 18px rgba(56, 189, 248, 0.08), inset 0 0 0 1px rgba(250,204,21,0.04);
+}
+.inventory-panel-box-large {
+  padding: 20px;
+  min-height: calc(100vh - 180px);
+}
+.inventory-panel-box-large .table-responsive {
+  max-height: calc(100vh - 340px);
+  overflow: auto;
 }
 
 .kaja-table {
