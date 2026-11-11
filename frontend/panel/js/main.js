@@ -2575,7 +2575,7 @@ function loadSection(section) {
     const repintarListaProductosVentas = () => {
       const picker = document.getElementById('productPicker');
       if (!picker) return;
-      const lista = (productos || []).slice(0, 8);
+      const lista = (productos || []).slice(0, 48);
       picker.innerHTML = lista.length ? lista.map((producto) => `
               <div class="sale-product-item" data-product-id="${producto.id}">
                 <div>
@@ -3029,21 +3029,21 @@ function loadSection(section) {
     content.innerHTML = `
       <div class="subheader">
         <div><h1>Punto de venta</h1><p>Venta rápida con facturación y reportes por caja</p></div>
-        <div class="d-flex gap-2"><button id="newSaleBtn" class="btn btn-kaja btn-sm">+ Nueva venta</button><button id="exportSalesBtn" class="btn btn-success btn-sm d-flex align-items-center gap-1"><i class="fa-solid fa-file-excel"></i> Exportar Excel</button><button id="exportInvoicePdfBtn" class="btn btn-outline-light btn-sm d-flex align-items-center gap-1"><i class="fa-solid fa-file-pdf"></i> Imprimir / PDF</button></div>
+        <div class="d-flex gap-2 flex-wrap"><button id="posFullscreenBtn" class="btn btn-outline-light btn-sm d-flex align-items-center gap-1" type="button"><i class="fa-solid fa-expand"></i> Pantalla completa</button><button id="newSaleBtn" class="btn btn-kaja btn-sm">+ Nueva venta</button><button id="exportSalesBtn" class="btn btn-success btn-sm d-flex align-items-center gap-1"><i class="fa-solid fa-file-excel"></i> Exportar Excel</button><button id="exportInvoicePdfBtn" class="btn btn-outline-light btn-sm d-flex align-items-center gap-1"><i class="fa-solid fa-file-pdf"></i> Imprimir / PDF</button></div>
       </div>
-      <div class="sale-layout">
-        <div class="sale-panel panel-box">
-          <div class="panel-header"><h3>Buscar producto</h3><span>Escáner</span></div>
+      <div id="posVentasWrap" class="sale-layout pos-ventas-wrap">
+        <div class="sale-panel panel-box pos-products-panel">
+          <div class="panel-header"><h3>Buscar producto</h3><span>Escáner / clic</span></div>
           <div class="barcode-row">
             <input id="barcodeInput" type="text" class="form-control" placeholder="Código o nombre del producto">
             <button id="addSaleProduct" class="btn btn-kaja">Agregar</button>
           </div>
           <div id="productPicker" class="sale-product-list">
-            ${productos.slice(0, 8).map((producto) => `
+            ${productos.slice(0, 24).map((producto) => `
               <div class="sale-product-item" data-product-id="${producto.id}">
                 <div>
                   <strong>${escapeHtml(producto.nombre)}</strong>
-                  <small>${escapeHtml(producto.codigo || 'Sin código')}</small>
+                  <small>${escapeHtml(producto.codigo || 'Sin código')} · Stock ${Number(producto.stock || 0)}</small>
                 </div>
                 <span>${formatMoney(producto.precio || 0)}</span>
               </div>
@@ -3052,8 +3052,8 @@ function loadSection(section) {
         </div>
 
         <div class="sale-panel panel-box pos-caja-panel">
-          <div class="panel-header"><h3>Caja</h3><span>Resumen</span></div>
-          <div class="pos-display" aria-live="polite">
+          <div class="panel-header"><h3>Caja</h3><span>Venta en curso</span></div>
+          <div class="pos-unified-box" aria-live="polite">
             <div class="pos-display-label">TOTAL A PAGAR</div>
             <div class="pos-display-total" id="posDisplayTotal">$0</div>
             <div class="pos-display-meta">
@@ -3061,24 +3061,19 @@ function loadSection(section) {
               <span>Subtotal <strong id="posDisplaySubtotal">$0</strong></span>
               <span>IVA <strong id="posDisplayIva">$0</strong></span>
             </div>
-          </div>
-          <div class="pos-pay-grid">
-            <div>
-              <label class="form-label" for="saleMetodo">Medio de pago</label>
-              <select id="saleMetodo" class="form-control"><option value="EFECTIVO">EFECTIVO</option><option value="NEQUI">NEQUI</option><option value="DAVIPLATA">DAVIPLATA</option><option value="TRANSFERENCIA">TRANSFERENCIA</option><option value="TARJETA">TARJETA</option></select>
-            </div>
-            <div class="pos-received-wrap">
-              <label class="form-label" for="saleRecibido">Valor recibido</label>
-              <input id="saleRecibido" type="number" class="form-control pos-received-input" min="0" step="100" inputmode="numeric" placeholder="$0" />
-              <small id="saleCambio" class="pos-cambio">Cambio: $0</small>
+            <div class="pos-pay-grid pos-pay-grid-unified">
+              <div>
+                <label class="form-label" for="saleMetodo">Medio de pago</label>
+                <select id="saleMetodo" class="form-control"><option value="EFECTIVO">EFECTIVO</option><option value="NEQUI">NEQUI</option><option value="DAVIPLATA">DAVIPLATA</option><option value="TRANSFERENCIA">TRANSFERENCIA</option><option value="TARJETA">TARJETA</option></select>
+              </div>
+              <div class="pos-received-wrap">
+                <label class="form-label" for="saleRecibido">Valor recibido</label>
+                <input id="saleRecibido" type="number" class="form-control pos-received-input" min="0" step="100" inputmode="numeric" placeholder="$0" />
+                <small id="saleCambio" class="pos-cambio">Cambio: $0</small>
+              </div>
             </div>
           </div>
           <div id="saleCart" class="sale-cart"></div>
-          <div class="sale-summary">
-            <div class="summary-row"><span>Subtotal</span><strong id="saleSubtotal">$0</strong></div>
-            <div class="summary-row"><span>IVA</span><strong id="saleIva">$0</strong></div>
-            <div class="summary-row total"><span>Total</span><strong id="saleTotal">$0</strong></div>
-          </div>
           <div class="sale-actions-row">
             <button id="generateInvoiceBtn" class="btn btn-kaja btn-block">Generar factura</button>
             <button id="clearSaleBtn" class="btn btn-outline-light btn-block">Vaciar caja</button>
@@ -3134,6 +3129,25 @@ function loadSection(section) {
 
     document.getElementById('saleRecibido')?.addEventListener('input', () => renderSalesCart());
     document.getElementById('saleMetodo')?.addEventListener('change', () => renderSalesCart());
+
+    /* Pantalla completa para vender: expande el area de ventas */
+    const posWrap = document.getElementById('posVentasWrap');
+    const posFsBtn = document.getElementById('posFullscreenBtn');
+    const syncPosFullscreen = () => {
+      const activo = document.fullscreenElement === posWrap;
+      if (posFsBtn) posFsBtn.innerHTML = activo
+        ? '<i class="fa-solid fa-compress"></i> Salir pantalla completa'
+        : '<i class="fa-solid fa-expand"></i> Pantalla completa';
+    };
+    posFsBtn?.addEventListener('click', async () => {
+      try {
+        if (document.fullscreenElement === posWrap) await document.exitFullscreen();
+        else if (posWrap?.requestFullscreen) await posWrap.requestFullscreen();
+        else toastKaja('Pantalla completa no disponible en este navegador', 'warn');
+      } catch { toastKaja('No se pudo activar pantalla completa', 'err'); }
+      syncPosFullscreen();
+    });
+    document.addEventListener('fullscreenchange', syncPosFullscreen);
 
     document.getElementById('exportSalesBtn')?.addEventListener('click', triggerSalesExport);
     document.getElementById('facExportarExcel')?.addEventListener('click', triggerSalesExport);
