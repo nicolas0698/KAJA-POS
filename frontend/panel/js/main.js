@@ -2598,40 +2598,50 @@ function loadSection(section) {
       const subtotal = cart.reduce((sum, item) => sum + Number(item.precio || 0) * Number(item.cantidad || 1), 0);
       const iva = subtotal * 0.19;
       const total = subtotal + iva;
+      const itemsCount = cart.reduce((sum, item) => sum + Number(item.cantidad || 0), 0);
       const facturaActual = getLastInvoice();
+      const actualizarDisplay = () => {
+        const setText = (id, value) => { const el = document.getElementById(id); if (el) el.textContent = value; };
+        setText('saleSubtotal', formatMoney(subtotal));
+        setText('saleIva', formatMoney(iva));
+        setText('saleTotal', formatMoney(total));
+        setText('posDisplayTotal', formatMoney(total));
+        setText('posDisplaySubtotal', formatMoney(subtotal));
+        setText('posDisplayIva', formatMoney(iva));
+        setText('posDisplayItems', `${itemsCount} ${itemsCount === 1 ? 'artículo' : 'artículos'}`);
+      };
 
       if (!lista) return;
       if (!cart.length) {
         lista.innerHTML = '<div class="empty-sale">No hay productos en la caja.</div>';
-        document.getElementById('saleSubtotal').textContent = formatMoney(0);
-        document.getElementById('saleIva').textContent = formatMoney(0);
-        document.getElementById('saleTotal').textContent = formatMoney(0);
-
+        actualizarDisplay();
         if (facturaActual) {
           renderInvoicePreview(facturaActual);
         } else {
-          document.getElementById('invoicePreview').innerHTML = '<div class="empty-sale">La factura aparecerá aquí cuando generes la venta.</div>';
+          const preview = document.getElementById('invoicePreview');
+          if (preview) preview.innerHTML = '<div class="empty-sale">La factura aparecerá aquí cuando generes la venta.</div>';
         }
         return;
       }
 
-      lista.innerHTML = cart.map((item) => `
+      lista.innerHTML = cart.map((item) => {
+        const precio = Number(item.precio || 0);
+        const cantidad = Number(item.cantidad || 1);
+        return `
         <div class="sale-item-row">
-          <div>
+          <div class="sale-item-info">
             <strong>${escapeHtml(item.nombre)}</strong>
-            <small>${formatMoney(item.precio)} c/u</small>
+            <small>${cantidad} × ${formatMoney(precio)} = <b>${formatMoney(precio * cantidad)}</b></small>
           </div>
           <div class="sale-actions">
             <button type="button" class="qty-btn" data-action="decrease" data-id="${item.id}">-</button>
-            <span>${item.cantidad}</span>
+            <span class="qty-value">${cantidad}</span>
             <button type="button" class="qty-btn" data-action="increase" data-id="${item.id}">+</button>
           </div>
-        </div>
-      `).join('');
+        </div>`;
+      }).join('');
 
-      document.getElementById('saleSubtotal').textContent = formatMoney(subtotal);
-      document.getElementById('saleIva').textContent = formatMoney(iva);
-      document.getElementById('saleTotal').textContent = formatMoney(total);
+      actualizarDisplay();
     }
 
     function addProductToCart(producto) {
@@ -3019,8 +3029,17 @@ function loadSection(section) {
           </div>
         </div>
 
-        <div class="sale-panel panel-box">
+        <div class="sale-panel panel-box pos-caja-panel">
           <div class="panel-header"><h3>Caja</h3><span>Resumen</span></div>
+          <div class="pos-display" aria-live="polite">
+            <div class="pos-display-label">TOTAL A PAGAR</div>
+            <div class="pos-display-total" id="posDisplayTotal">$0</div>
+            <div class="pos-display-meta">
+              <span id="posDisplayItems">0 artículos</span>
+              <span>Subtotal <strong id="posDisplaySubtotal">$0</strong></span>
+              <span>IVA <strong id="posDisplayIva">$0</strong></span>
+            </div>
+          </div>
           <label class="form-label" for="saleMetodo">Medio de pago</label>
           <select id="saleMetodo" class="form-control" style="margin-bottom:10px;"><option value="EFECTIVO">EFECTIVO</option><option value="NEQUI">NEQUI</option><option value="DAVIPLATA">DAVIPLATA</option><option value="TRANSFERENCIA">TRANSFERENCIA</option><option value="TARJETA">TARJETA</option></select>
           <div id="saleCart" class="sale-cart"></div>

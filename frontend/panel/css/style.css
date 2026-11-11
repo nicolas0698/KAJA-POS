@@ -1060,6 +1060,75 @@ p, span, small, label, td, th, li, button, input, select, textarea, .status-badg
   color:#f8fafc;
 }
 
+/* POS: display grande visible para el comprador (estilo caja) */
+.pos-caja-panel {
+  display:flex;
+  flex-direction:column;
+}
+.pos-display {
+  background: linear-gradient(180deg, #020617 0%, #0b1220 100%);
+  border: 1px solid rgba(250,204,21,0.35);
+  border-radius: 16px;
+  padding: 18px 16px;
+  margin-bottom: 14px;
+  text-align: center;
+  box-shadow: inset 0 0 40px rgba(250,204,21,0.04), 0 10px 30px rgba(0,0,0,0.25);
+}
+.pos-display-label {
+  font-size: 0.7rem;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: #94a3b8;
+  font-weight: 700;
+  margin-bottom: 6px;
+}
+.pos-display-total {
+  font-size: clamp(2.4rem, 5vw, 3.6rem);
+  line-height: 1.05;
+  font-weight: 800;
+  color: #facc15;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 0 30px rgba(250,204,21,0.18);
+  margin-bottom: 10px;
+  word-break: break-word;
+}
+.pos-display-meta {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px 16px;
+  font-size: 0.8rem;
+  color: #94a3b8;
+}
+.pos-display-meta strong {
+  color: #e2e8f0;
+  font-weight: 700;
+}
+.sale-item-row .qty-value {
+  min-width: 28px;
+  text-align: center;
+  font-weight: 800;
+  font-size: 1.1rem;
+  color: #f8fafc;
+}
+.sale-item-info strong {
+  font-size: 1rem;
+}
+.sale-item-info small b {
+  color: #7dd3fc;
+}
+.pos-caja-panel .qty-btn {
+  width: 36px;
+  height: 36px;
+  font-size: 1.2rem;
+  border-radius: 10px;
+}
+.pos-caja-panel .sale-actions {
+  align-items: center;
+  gap: 10px;
+}
+
 .report-list {
   display:flex;
   flex-direction:column;
