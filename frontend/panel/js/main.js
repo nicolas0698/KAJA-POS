@@ -451,8 +451,8 @@ function marcarSeccionActiva(seccion) {
   const [tit, sub] = infoSeccion[seccion] || [TITULOS_SECCION[seccion] || 'Panel', ''];
   if (titulo) titulo.textContent = tit;
   if (subtitulo) subtitulo.textContent = sub;
-  // Ventas e inventario usan encabezado unificado dentro del contenido
-  if (top) top.classList.toggle('is-hidden', seccion === 'ventas' || seccion === 'inventario');
+  // Ventas, inventario, turnos, empresas, usuarios, roles y developer usan encabezado unificado dentro del contenido
+  if (top) top.classList.toggle('is-hidden', ['ventas', 'inventario', 'turnos', 'empresas', 'usuarios', 'roles', 'developer'].includes(seccion));
 }
 
 function renderDashboard() {
@@ -1370,8 +1370,9 @@ async function loadTurnosSection(semanaBase) {
   const hoyISO = new Date().toISOString().slice(0, 10);
 
   content.innerHTML = `
-    <div class="subheader">
+    <div class="subheader subheader-unified">
       <div>
+        <div class="subheader-eyebrow">${escapeHtml(state.role || 'USUARIO')} · ${escapeHtml(getActiveUserLabel())}</div>
         <h1>Turnos</h1>
         <p>Elige un turno en la paleta y despues pulsa la celda del empleado y del dia. Se guarda solo.</p>
       </div>
@@ -1857,7 +1858,7 @@ async function loadAdminSectionApi(section) {
       const miEmpresaId = getMiEmpresaId();
       const puedeGestionar = esDev;
       content.innerHTML = `
-        <div class="subheader"><div><h1>Empresas</h1><p>${esDev ? 'Control de compañías activas: puedes crear, activar, desactivar y eliminar' : 'Consulta de compañías registradas'}</p></div>${puedeGestionar ? '<button class="btn btn-kaja btn-sm" id="addEmpresaBtn">Nueva empresa</button>' : ''}</div>
+        <div class="subheader subheader-unified"><div><div class="subheader-eyebrow">${escapeHtml(state.role || 'USUARIO')} · ${escapeHtml(getActiveUserLabel())}</div><h1>Empresas</h1><p>${esDev ? 'Control de compañías activas: puedes crear, activar, desactivar y eliminar' : 'Consulta de compañías registradas'}</p></div>${puedeGestionar ? '<button class="btn btn-kaja btn-sm" id="addEmpresaBtn">Nueva empresa</button>' : ''}</div>
         <div class="admin-manager-grid"><section class="admin-card-panel wide"><div class="admin-manager-table-wrap">
           <table class="admin-manager-table table table-dark table-striped table-hover align-middle">
             <thead><tr><th>Nombre</th><th>NIT</th><th>Estado</th><th>Acciones</th></tr></thead>
@@ -1881,7 +1882,7 @@ async function loadAdminSectionApi(section) {
       const response = await KajaApi.usuarios({ page: 1, pageSize: 100 });
       const usuarios = response.data || [];
       content.innerHTML = `
-        <div class="subheader"><div><h1>Usuarios</h1><p>Accesos y permisos del sistema</p></div><div class="d-flex gap-2"><button class="btn btn-outline-light btn-sm" id="exportUsersBtn">Exportar Excel</button><button class="btn btn-kaja btn-sm" id="addUsuarioBtn">Nuevo usuario</button></div></div>
+        <div class="subheader subheader-unified"><div><div class="subheader-eyebrow">${escapeHtml(state.role || 'USUARIO')} · ${escapeHtml(getActiveUserLabel())}</div><h1>Usuarios</h1><p>Accesos y permisos del sistema</p></div><div class="d-flex gap-2"><button class="btn btn-outline-light btn-sm" id="exportUsersBtn">Exportar Excel</button><button class="btn btn-kaja btn-sm" id="addUsuarioBtn">Nuevo usuario</button></div></div>
         <div class="admin-manager-grid"><section class="admin-card-panel wide"><div class="admin-manager-table-wrap">
           <table class="admin-manager-table table table-dark table-striped table-hover align-middle">
             <thead><tr><th>Nombre</th><th>Usuario</th><th>Empresa</th><th>Rol</th><th>Estado</th><th>Acciones</th></tr></thead>
@@ -1961,7 +1962,7 @@ async function loadAdminSectionApi(section) {
       const esDev = esDesarrollador();
       const roles = (await KajaApi.roles()).filter((rol) => esDev || !['DESARROLLADOR', 'DEVELOPER'].includes(String(rol.nombre || '').toUpperCase()));
       content.innerHTML = `
-        <div class="subheader"><div><h1>Roles</h1><p>Permisos por perfil${esDev ? '' : ' (solo consulta)'}</p></div></div>
+        <div class="subheader subheader-unified"><div><div class="subheader-eyebrow">${escapeHtml(state.role || 'USUARIO')} · ${escapeHtml(getActiveUserLabel())}</div><h1>Roles</h1><p>Permisos por perfil${esDev ? '' : ' (solo consulta)'}</p></div></div>
         <div class="admin-manager-grid"><section class="admin-card-panel wide"><div class="admin-manager-table-wrap">
           <table class="admin-manager-table table table-dark table-striped table-hover align-middle">
             <thead><tr><th>Rol</th><th>Permisos</th><th>Acciones</th></tr></thead>
@@ -3689,7 +3690,7 @@ const ordenarProductos = (lista, campo, direccion) => {
     }
     const ses = JSON.parse(localStorage.getItem('kajaSessionUser') || '{}');
     content.innerHTML = `
-      <div class="subheader"><div><h1>Desarrollador web</h1><p>Acceso total: edita empresas, usuarios, roles, productos y conexión KAJA APP</p></div><span class="admin-badge active">ROL: ${escapeHtml(ses.rol || state.role || 'DEV')}</span></div>
+      <div class="subheader subheader-unified"><div><div class="subheader-eyebrow">${escapeHtml(ses.rol || state.role || 'DEV')} · ${escapeHtml(getActiveUserLabel())}</div><h1>Desarrollador web</h1><p>Acceso total: edita empresas, usuarios, roles, productos y conexión KAJA APP</p></div><span class="admin-badge active">ROL: ${escapeHtml(ses.rol || state.role || 'DEV')}</span></div>
       <div class="developer-privileged-grid">
         <section class="admin-card-panel"><div class="admin-card-head"><span>👤 Crear acceso desarrollador / editor</span></div>
           <div class="role-editor-form d-flex flex-column gap-2">
