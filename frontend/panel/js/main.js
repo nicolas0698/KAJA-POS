@@ -3052,80 +3052,82 @@ function loadSection(section) {
         </div>
         <div class="d-flex gap-2 flex-wrap"><button id="posFullscreenBtn" class="btn btn-outline-light btn-sm d-flex align-items-center gap-1" type="button"><i class="fa-solid fa-expand"></i> Pantalla completa</button><button id="newSaleBtn" class="btn btn-kaja btn-sm">+ Nueva venta</button><button id="exportSalesBtn" class="btn btn-success btn-sm d-flex align-items-center gap-1"><i class="fa-solid fa-file-excel"></i> Exportar Excel</button><button id="exportInvoicePdfBtn" class="btn btn-outline-light btn-sm d-flex align-items-center gap-1"><i class="fa-solid fa-file-pdf"></i> Imprimir / PDF</button></div>
       </div>
-      <div id="posVentasWrap" class="sale-layout pos-ventas-wrap">
-        <div class="sale-panel panel-box pos-products-panel">
-          <div class="panel-header"><h3>Buscar producto</h3><span>Escáner / clic</span></div>
-          <div class="barcode-row">
-            <input id="barcodeInput" type="text" class="form-control" placeholder="Código o nombre del producto">
-            <button id="addSaleProduct" class="btn btn-kaja">Agregar</button>
-          </div>
-          <div id="productPicker" class="sale-product-list">
-            ${productos.slice(0, 24).map((producto) => `
-              <div class="sale-product-item" data-product-id="${producto.id}">
-                <div>
-                  <strong>${escapeHtml(producto.nombre)}</strong>
-                  <small>${escapeHtml(producto.codigo || 'Sin código')} · Stock ${Number(producto.stock || 0)}</small>
+      <div id="posVentasWrap" class="pos-ventas-wrap">
+        <div class="sale-layout pos-main-grid">
+          <div class="sale-panel panel-box pos-products-panel">
+            <div class="panel-header"><h3>Buscar producto</h3><span>Escáner / clic</span></div>
+            <div class="barcode-row">
+              <input id="barcodeInput" type="text" class="form-control" placeholder="Código o nombre del producto">
+              <button id="addSaleProduct" class="btn btn-kaja">Agregar</button>
+            </div>
+            <div id="productPicker" class="sale-product-list">
+              ${productos.slice(0, 24).map((producto) => `
+                <div class="sale-product-item" data-product-id="${producto.id}">
+                  <div>
+                    <strong>${escapeHtml(producto.nombre)}</strong>
+                    <small>${escapeHtml(producto.codigo || 'Sin código')} · Stock ${Number(producto.stock || 0)}</small>
+                  </div>
+                  <span>${formatMoney(producto.precio || 0)}</span>
                 </div>
-                <span>${formatMoney(producto.precio || 0)}</span>
+              `).join('')}
+            </div>
+          </div>
+
+          <div class="sale-panel panel-box pos-caja-panel">
+            <div class="panel-header"><h3>Caja</h3><span>Venta en curso</span></div>
+            <div class="pos-unified-box" aria-live="polite">
+              <div class="pos-display-label">TOTAL A PAGAR</div>
+              <div class="pos-display-total" id="posDisplayTotal">$0</div>
+              <div class="pos-display-meta">
+                <span id="posDisplayItems">0 artículos</span>
+                <span>Subtotal <strong id="posDisplaySubtotal">$0</strong></span>
+                <span>IVA <strong id="posDisplayIva">$0</strong></span>
               </div>
-            `).join('')}
+              <div class="pos-pay-grid pos-pay-grid-unified">
+                <div>
+                  <label class="form-label" for="saleMetodo">Medio de pago</label>
+                  <select id="saleMetodo" class="form-control"><option value="EFECTIVO">EFECTIVO</option><option value="NEQUI">NEQUI</option><option value="DAVIPLATA">DAVIPLATA</option><option value="TRANSFERENCIA">TRANSFERENCIA</option><option value="TARJETA">TARJETA</option></select>
+                </div>
+                <div class="pos-received-wrap">
+                  <label class="form-label" for="saleRecibido">Valor recibido</label>
+                  <input id="saleRecibido" type="number" class="form-control pos-received-input" min="0" step="100" inputmode="numeric" placeholder="$0" />
+                  <small id="saleCambio" class="pos-cambio">Cambio: $0</small>
+                </div>
+              </div>
+            </div>
+            <div id="saleCart" class="sale-cart"></div>
+            <div class="sale-actions-row">
+              <button id="generateInvoiceBtn" class="btn btn-kaja btn-block">Generar factura</button>
+              <button id="clearSaleBtn" class="btn btn-outline-light btn-block">Vaciar caja</button>
+            </div>
           </div>
         </div>
 
-        <div class="sale-panel panel-box pos-caja-panel">
-          <div class="panel-header"><h3>Caja</h3><span>Venta en curso</span></div>
-          <div class="pos-unified-box" aria-live="polite">
-            <div class="pos-display-label">TOTAL A PAGAR</div>
-            <div class="pos-display-total" id="posDisplayTotal">$0</div>
-            <div class="pos-display-meta">
-              <span id="posDisplayItems">0 artículos</span>
-              <span>Subtotal <strong id="posDisplaySubtotal">$0</strong></span>
-              <span>IVA <strong id="posDisplayIva">$0</strong></span>
-            </div>
-            <div class="pos-pay-grid pos-pay-grid-unified">
-              <div>
-                <label class="form-label" for="saleMetodo">Medio de pago</label>
-                <select id="saleMetodo" class="form-control"><option value="EFECTIVO">EFECTIVO</option><option value="NEQUI">NEQUI</option><option value="DAVIPLATA">DAVIPLATA</option><option value="TRANSFERENCIA">TRANSFERENCIA</option><option value="TARJETA">TARJETA</option></select>
-              </div>
-              <div class="pos-received-wrap">
-                <label class="form-label" for="saleRecibido">Valor recibido</label>
-                <input id="saleRecibido" type="number" class="form-control pos-received-input" min="0" step="100" inputmode="numeric" placeholder="$0" />
-                <small id="saleCambio" class="pos-cambio">Cambio: $0</small>
-              </div>
-            </div>
+        <div class="analytics-grid pos-bottom-section">
+          <div class="panel-box ticket-panel">
+            <div class="panel-header"><h3>Factura en pantalla</h3><span>Corriente</span></div>
+            <div id="invoicePreview" class="ticket-preview"></div>
           </div>
-          <div id="saleCart" class="sale-cart"></div>
-          <div class="sale-actions-row">
-            <button id="generateInvoiceBtn" class="btn btn-kaja btn-block">Generar factura</button>
-            <button id="clearSaleBtn" class="btn btn-outline-light btn-block">Vaciar caja</button>
+          <div class="panel-box report-panel">
+            <div class="panel-header"><h3>Reporte diario</h3><span>Hoy</span></div>
+            <div id="dailyReport" class="report-list"></div>
           </div>
         </div>
-      </div>
-
-      <div class="analytics-grid">
-        <div class="panel-box ticket-panel">
-          <div class="panel-header"><h3>Factura en pantalla</h3><span>Corriente</span></div>
-          <div id="invoicePreview" class="ticket-preview"></div>
-        </div>
-        <div class="panel-box report-panel">
-          <div class="panel-header"><h3>Reporte diario</h3><span>Hoy</span></div>
-          <div id="dailyReport" class="report-list"></div>
-        </div>
-      </div>
-      <div class="panel-box" style="margin-top:12px;">
-        <div class="panel-header"><h3>Reporte de facturas</h3><span>Guardadas en servidor</span></div>
-        <div class="d-flex gap-2 flex-wrap align-items-center" style="margin-bottom:10px;">
-          <input id="facDesde" type="date" class="form-control form-control-sm" style="width:auto;" />
-          <input id="facHasta" type="date" class="form-control form-control-sm" style="width:auto;" />
-          <input id="facBuscar" type="text" class="form-control form-control-sm" placeholder="Buscar N° factura" style="width:200px;" />
-          <button id="facFiltrar" class="btn btn-kaja btn-sm" type="button"><i class="fa-solid fa-magnifying-glass"></i> Buscar</button>
-          <button id="facExportarExcel" class="btn btn-outline-success btn-sm ms-auto" type="button"><i class="fa-solid fa-file-excel"></i> Exportar reporte a Excel</button>
-        </div>
-        <div class="table-responsive">
-          <table class="table table-dark table-striped table-hover table-bordered table-sm align-middle">
-            <thead><tr><th>N°</th><th>Fecha</th><th>Caja</th><th>Pago</th><th>Estado</th><th>Total</th><th>Acciones</th></tr></thead>
-            <tbody id="facturasBody"><tr><td colspan="7" class="text-center text-muted">Cargando facturas…</td></tr></tbody>
-          </table>
+        <div class="panel-box pos-bottom-section" style="margin-top:12px;">
+          <div class="panel-header"><h3>Reporte de facturas</h3><span>Guardadas en servidor</span></div>
+          <div class="d-flex gap-2 flex-wrap align-items-center" style="margin-bottom:10px;">
+            <input id="facDesde" type="date" class="form-control form-control-sm" style="width:auto;" />
+            <input id="facHasta" type="date" class="form-control form-control-sm" style="width:auto;" />
+            <input id="facBuscar" type="text" class="form-control form-control-sm" placeholder="Buscar N° factura" style="width:200px;" />
+            <button id="facFiltrar" class="btn btn-kaja btn-sm" type="button"><i class="fa-solid fa-magnifying-glass"></i> Buscar</button>
+            <button id="facExportarExcel" class="btn btn-outline-success btn-sm ms-auto" type="button"><i class="fa-solid fa-file-excel"></i> Exportar reporte a Excel</button>
+          </div>
+          <div class="table-responsive">
+            <table class="table table-dark table-striped table-hover table-bordered table-sm align-middle">
+              <thead><tr><th>N°</th><th>Fecha</th><th>Caja</th><th>Pago</th><th>Estado</th><th>Total</th><th>Acciones</th></tr></thead>
+              <tbody id="facturasBody"><tr><td colspan="7" class="text-center text-muted">Cargando facturas…</td></tr></tbody>
+            </table>
+          </div>
         </div>
       </div>
     `;
@@ -3440,7 +3442,7 @@ function loadSection(section) {
     /* --- Paginacion del inventario (cliente) ---
        Los listeners se adjuntan DE INMEDIATO (no dependen del fetch): si la API
        falla o tarda, los botones Anterior/Siguiente siguen vivos. */
-    const pageSize = 8;
+    const pageSize = 20;
     let currentPage = 1;
     let pageCount = 1;
     let activeCategoryFilter = 'Todos';

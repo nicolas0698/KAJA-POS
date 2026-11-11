@@ -1263,15 +1263,24 @@ p, span, small, label, td, th, li, button, input, select, textarea, .status-badg
 .pos-products-panel .sale-product-list {
   flex: 1;
 }
+.pos-ventas-wrap .pos-main-grid {
+  margin-bottom: 16px;
+}
 .pos-ventas-wrap:fullscreen,
 .pos-ventas-wrap:-webkit-full-screen {
   background: #020617;
   padding: 18px;
-  gap: 18px;
-  grid-template-columns: 1.6fr 1fr;
   height: 100vh;
   box-sizing: border-box;
   overflow: auto;
+  display: block;
+}
+.pos-ventas-wrap:fullscreen .pos-main-grid,
+.pos-ventas-wrap:-webkit-full-screen .pos-main-grid {
+  display: grid;
+  grid-template-columns: 1.6fr 1fr;
+  gap: 18px;
+  margin-bottom: 18px;
 }
 .pos-ventas-wrap:fullscreen .sale-product-list,
 .pos-ventas-wrap:-webkit-full-screen .sale-product-list {
@@ -1287,6 +1296,10 @@ p, span, small, label, td, th, li, button, input, select, textarea, .status-badg
 .pos-ventas-wrap:-webkit-full-screen .sale-cart {
   max-height: 28vh;
   overflow-y: auto;
+}
+.pos-ventas-wrap:fullscreen .pos-bottom-section,
+.pos-ventas-wrap:-webkit-full-screen .pos-bottom-section {
+  margin-top: 16px;
 }
 
 .report-list {
