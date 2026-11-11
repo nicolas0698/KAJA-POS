@@ -2609,6 +2609,22 @@ function loadSection(section) {
         setText('posDisplaySubtotal', formatMoney(subtotal));
         setText('posDisplayIva', formatMoney(iva));
         setText('posDisplayItems', `${itemsCount} ${itemsCount === 1 ? 'artículo' : 'artículos'}`);
+        const recibidoInput = document.getElementById('saleRecibido');
+        const cambioEl = document.getElementById('saleCambio');
+        if (recibidoInput && cambioEl) {
+          const recibido = Number(recibidoInput.value || 0);
+          const cambio = recibido - total;
+          if (!recibido) {
+            cambioEl.textContent = `Cambio: ${formatMoney(0)}`;
+            cambioEl.className = 'pos-cambio';
+          } else if (cambio >= 0) {
+            cambioEl.textContent = `Cambio: ${formatMoney(cambio)}`;
+            cambioEl.className = 'pos-cambio ok';
+          } else {
+            cambioEl.textContent = `Falta: ${formatMoney(Math.abs(cambio))}`;
+            cambioEl.className = 'pos-cambio warn';
+          }
+        }
       };
 
       if (!lista) return;
@@ -2836,18 +2852,24 @@ function loadSection(section) {
       document.querySelector('#modalVentaEnPantalla')?.remove();
       const invoiceNumber = factura.numero || factura.numero_factura || 'Factura';
 
+      const totalPago = Number(factura.total || 0);
       const modalHtml = `
         <div class="modal fade show" id="modalVentaEnPantalla" tabindex="-1" style="display:block; background: rgba(2, 8, 23, 0.82); backdrop-filter: blur(8px); z-index: 9999;">
           <div class="modal-dialog modal-dialog-centered modal-lg">
             <div class="modal-content" style="background:#0f172a; color:#f8fafc; border:1px solid rgba(250,204,21,0.4); border-radius:20px; box-shadow: 0 25px 60px rgba(0,0,0,0.6);">
               <div class="modal-header d-flex justify-content-between align-items-center" style="border-bottom:1px solid rgba(148,163,184,0.18); padding:16px 20px;">
                 <h5 class="modal-title d-flex align-items-center gap-2" style="font-size:1.15rem; font-weight:800; color:#f8fafc; margin:0;">
-                  <i class="fa-solid fa-receipt" style="color:#facc15;"></i>
-                  Venta en pantalla: ${escapeHtml(invoiceNumber)}
+                  <i class="fa-solid fa-circle-check" style="color:#22c55e;"></i>
+                  Venta registrada: ${escapeHtml(invoiceNumber)}
                 </h5>
                 <button type="button" class="btn-close btn-close-white" data-close-venta-modal="true" aria-label="Cerrar"></button>
               </div>
               <div class="modal-body" style="padding:20px; max-height:75vh; overflow-y:auto;">
+                <div class="pos-sale-success">
+                  <div class="pos-sale-success-label">TOTAL A PAGAR</div>
+                  <div class="pos-sale-success-total">${formatMoney(totalPago)}</div>
+                  <div class="pos-sale-success-sub">Gracias por su compra</div>
+                </div>
                 ${generarFacturaHtml(factura)}
               </div>
               <div class="modal-footer d-flex justify-content-between align-items-center" style="border-top:1px solid rgba(148,163,184,0.18); padding:14px 20px;">
@@ -3040,8 +3062,17 @@ function loadSection(section) {
               <span>IVA <strong id="posDisplayIva">$0</strong></span>
             </div>
           </div>
-          <label class="form-label" for="saleMetodo">Medio de pago</label>
-          <select id="saleMetodo" class="form-control" style="margin-bottom:10px;"><option value="EFECTIVO">EFECTIVO</option><option value="NEQUI">NEQUI</option><option value="DAVIPLATA">DAVIPLATA</option><option value="TRANSFERENCIA">TRANSFERENCIA</option><option value="TARJETA">TARJETA</option></select>
+          <div class="pos-pay-grid">
+            <div>
+              <label class="form-label" for="saleMetodo">Medio de pago</label>
+              <select id="saleMetodo" class="form-control"><option value="EFECTIVO">EFECTIVO</option><option value="NEQUI">NEQUI</option><option value="DAVIPLATA">DAVIPLATA</option><option value="TRANSFERENCIA">TRANSFERENCIA</option><option value="TARJETA">TARJETA</option></select>
+            </div>
+            <div class="pos-received-wrap">
+              <label class="form-label" for="saleRecibido">Valor recibido</label>
+              <input id="saleRecibido" type="number" class="form-control pos-received-input" min="0" step="100" inputmode="numeric" placeholder="$0" />
+              <small id="saleCambio" class="pos-cambio">Cambio: $0</small>
+            </div>
+          </div>
           <div id="saleCart" class="sale-cart"></div>
           <div class="sale-summary">
             <div class="summary-row"><span>Subtotal</span><strong id="saleSubtotal">$0</strong></div>
@@ -3087,6 +3118,8 @@ function loadSection(section) {
       sessionStorage.removeItem(cartKey);
       saveLastInvoice(null);
       renderSalesCart();
+      const recibido = document.getElementById('saleRecibido');
+      if (recibido) recibido.value = '';
       document.getElementById('barcodeInput')?.focus();
     });
 
@@ -3098,6 +3131,9 @@ function loadSection(section) {
       if (hasta) params.hasta = hasta;
       exportarVentasExcel(params);
     };
+
+    document.getElementById('saleRecibido')?.addEventListener('input', () => renderSalesCart());
+    document.getElementById('saleMetodo')?.addEventListener('change', () => renderSalesCart());
 
     document.getElementById('exportSalesBtn')?.addEventListener('click', triggerSalesExport);
     document.getElementById('facExportarExcel')?.addEventListener('click', triggerSalesExport);

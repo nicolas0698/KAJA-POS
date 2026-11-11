@@ -1128,6 +1128,85 @@ p, span, small, label, td, th, li, button, input, select, textarea, .status-badg
   align-items: center;
   gap: 10px;
 }
+.pos-pay-grid {
+  display: grid;
+  grid-template-columns: 1fr 1.2fr;
+  gap: 12px;
+  align-items: end;
+  margin-bottom: 10px;
+}
+.pos-received-wrap .form-label {
+  margin-bottom: 6px;
+}
+.pos-received-input {
+  font-size: 1.8rem !important;
+  font-weight: 800 !important;
+  line-height: 1.1 !important;
+  padding: 14px 16px !important;
+  height: auto !important;
+  color: #f8fafc !important;
+  background: rgba(2,6,23,0.7) !important;
+  border: 2px solid rgba(250,204,21,0.45) !important;
+  border-radius: 14px !important;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.pos-received-input:focus {
+  font-size: 2.1rem !important;
+  border-color: #facc15 !important;
+  box-shadow: 0 0 0 4px rgba(250,204,21,0.18), 0 0 24px rgba(250,204,21,0.12) !important;
+  transform: scale(1.02);
+}
+.pos-received-input::placeholder {
+  color: rgba(148,163,184,0.6);
+  font-weight: 700;
+}
+.pos-cambio {
+  display: block;
+  margin-top: 6px;
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: #94a3b8;
+  text-align: center;
+}
+.pos-cambio.ok { color: #4ade80; }
+.pos-cambio.warn { color: #f87171; }
+.pos-sale-success {
+  background: linear-gradient(180deg, #022c22 0%, #064e3b 100%);
+  border: 2px solid rgba(34,197,94,0.45);
+  border-radius: 18px;
+  padding: 22px 18px;
+  text-align: center;
+  margin-bottom: 16px;
+  box-shadow: inset 0 0 40px rgba(34,197,94,0.08), 0 12px 30px rgba(0,0,0,0.25);
+}
+.pos-sale-success-label {
+  font-size: 0.75rem;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: #86efac;
+  font-weight: 700;
+  margin-bottom: 6px;
+}
+.pos-sale-success-total {
+  font-size: clamp(2.8rem, 7vw, 4.4rem);
+  line-height: 1;
+  font-weight: 900;
+  color: #ffffff;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 0 30px rgba(34,197,94,0.25);
+  margin-bottom: 6px;
+  word-break: break-word;
+}
+.pos-sale-success-sub {
+  font-size: 1rem;
+  color: #bbf7d0;
+  font-weight: 600;
+}
+@media (max-width: 700px) {
+  .pos-pay-grid { grid-template-columns: 1fr; }
+}
 
 .report-list {
   display:flex;
