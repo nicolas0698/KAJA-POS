@@ -2,21 +2,24 @@
   "name": "kaja",
   "version": "2.0.0",
   "private": true,
-  "description": "KAJA - monorepo. `backend`/`frontend` son la app legacy (MySQL) y `apps/*` la migración a React + Vite + Tailwind + PostgreSQL.",
-  "main": "backend/server.js",
+  "description": "KAJA - Sistema de gestion empresarial. backend/ = API Express + PostgreSQL, frontend/ = React + Vite + Tailwind.",
   "packageManager": "pnpm@11.18.0",
   "engines": {
     "node": ">=22"
   },
   "scripts": {
-    "start": "node backend/server.js",
-    "dev:web": "pnpm -C apps/web dev",
-    "build:web": "pnpm -C apps/web build",
-    "preview:web": "pnpm -C apps/web preview",
-    "dev:api": "pnpm -C apps/api dev",
-    "start:api": "pnpm -C apps/api start",
-    "migrate": "pnpm -C apps/api migrate",
-    "check:api": "pnpm -C apps/api check"
+    "dev": "concurrently -n api,web -c blue,yellow \"pnpm -C backend dev\" \"pnpm -C frontend dev\"",
+    "dev:api": "pnpm -C backend dev",
+    "dev:web": "pnpm -C frontend dev",
+    "build": "pnpm -C frontend build",
+    "build:web": "pnpm -C frontend build",
+    "preview:web": "pnpm -C frontend preview",
+    "start:api": "pnpm -C backend start",
+    "migrate": "pnpm -C backend migrate",
+    "check:api": "pnpm -C backend check"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.0"
   },
   "author": "Nicolás Villalba",
   "license": "ISC"

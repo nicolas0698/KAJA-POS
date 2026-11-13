@@ -1,0 +1,1209 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { api } from '../../lib/api';
+import type { Producto, Venta } from '../../lib/types';
+import {
+  formatDateTime,
+  formatMoney,
+  formatNumber,
+  todayISO,
+  toNumber
+} from '../../lib/format';
+import {
+  exportInvoiceCsv,
+  exportSalesCsvFallback,
+  invoiceNumber,
+  printInvoice
+} from '../../lib/invoice';
+import { useProducts } from '../hooks/useInventario';
+import { useAuth } from '../store/auth';
+import { Badge, Button, Modal, Select, Spinner, useToast } from '../components/ui';
+import { InvoiceTicket } from '../components/InvoiceTicket';
+
+/* =========================================================================
+   PUNTO DE VENTA — paridad con la sección `ventas` del panel legacy
+   (legacy panel/js/main.js:2574-3348).
+
+   Conserva:
+   - Búsqueda/escáner de productos y grid de acceso rápido.
+   - Carrito con control de stock, persistido en sessionStorage.
+   - Subtotal, IVA 19 % y total con la misma fórmula del legacy.
+   - Medios de pago y cálculo de cambio.
+   - Factura electrónica con datos DIAN, CUFE e impresión / PDF.
+   - Reporte diario y tabla de facturas con filtros, orden y paginación.
+   - Ver, anular y eliminar con devolución de stock.
+   - Exportación de ventas y de una factura individual.
+   ========================================================================= */
+
+const CART_KEY = 'kajaVentaActual';
+const INVOICE_KEY = 'kajaFacturaActual';
+const PAGE_FACTURAS = 10;
+
+const METODOS_PAGO = ['EFECTIVO', 'NEQUI', 'DAVIPLATA', 'TRANSFERENCIA', 'TARJETA'] as const;
+
+interface CartItem {
+  id: number;
+  nombre: string;
+  precio: number;
+  cantidad: number;
+  codigo: string;
+  stock: number;
+}
+
+function normalizar(texto: string | null | undefined): string {
+  return String(texto || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .trim()
+    .toLowerCase();
+}
+
+function leerCarrito(): CartItem[] {
+  try {
+    const raw = JSON.parse(sessionStorage.getItem(CART_KEY) || '[]');
+    if (!Array.isArray(raw)) return [];
+    return raw
+      .map((item) => ({
+        id: Number(item?.id || 0),
+        nombre: String(item?.nombre || ''),
+        precio: Number(item?.precio || 0),
+        cantidad: Number(item?.cantidad || 0),
+        codigo: String(item?.codigo || ''),
+        stock: Number(item?.stock ?? 999999)
+      }))
+      .filter((item) => item.id > 0 && item.cantidad > 0);
+  } catch {
+    return [];
+  }
+}
+
+function leerFactura(): Partial<Venta> | null {
+  try {
+    const raw = JSON.parse(sessionStorage.getItem(INVOICE_KEY) || 'null');
+    return raw && typeof raw === 'object' ? (raw as Partial<Venta>) : null;
+  } catch {
+    return null;
+  }
+}
+
+function leerProductosInvitado(): Producto[] {
+  try {
+    const raw = JSON.parse(localStorage.getItem('kajaProductos') || '[]');
+    return Array.isArray(raw) ? (raw as Producto[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+export function SalesPage() {
+  const { empresa, role, user, isGuest, isPrivileged, can } = useAuth();
+  const toast = useToast();
+  const queryClient = useQueryClient();
+
+  const puedeCrear = !isGuest && (isPrivileged || can('VENTA_CREAR'));
+  const puedeVer = !isGuest && (isPrivileged || can('VENTA_VER'));
+  const puedeAnular = !isGuest && (isPrivileged || can('VENTA_ANULAR'));
+
+  const usuarioLabel = isGuest
+    ? 'Invitado'
+    : user?.nombre || user?.username || user?.usuario || 'Usuario';
+  const rolLabel = isGuest ? 'INVITADO' : String(role || 'USUARIO');
+
+  const hoy = useMemo(todayISO, []);
+  const productosQuery = useProducts(!isGuest);
+
+  const productos = useMemo(() => {
+    if (isGuest) return leerProductosInvitado();
+    return productosQuery.data || [];
+  }, [isGuest, productosQuery.data]);
+
+  const productosDisponibles = useMemo(
+    () => productos.filter((producto) => Number(producto.activo ?? 1) === 1),
+    [productos]
+  );
+
+  const [busqueda, setBusqueda] = useState('');
+  const [cart, setCart] = useState<CartItem[]>(leerCarrito);
+  const [metodoPago, setMetodoPago] = useState<string>('EFECTIVO');
+  const [recibido, setRecibido] = useState('');
+  const [ultimaFactura, setUltimaFactura] = useState<Partial<Venta> | null>(leerFactura);
+  const [facturaModal, setFacturaModal] = useState(false);
+  const [creando, setCreando] = useState(false);
+  const [exportando, setExportando] = useState(false);
+  const [fullscreen, setFullscreen] = useState(false);
+
+  const [desde, setDesde] = useState(hoy);
+  const [hasta, setHasta] = useState(hoy);
+  const [rango, setRango] = useState({ desde: hoy, hasta: hoy });
+  const [buscarFactura, setBuscarFactura] = useState('');
+  const [sortFactura, setSortFactura] = useState<'fecha' | 'total'>('fecha');
+  const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc');
+  const [pageFacturas, setPageFacturas] = useState(1);
+
+  const posRef = useRef<HTMLDivElement>(null);
+  const buscadorRef = useRef<HTMLInputElement>(null);
+
+  const cajeroLabel = usuarioLabel;
+
+  /* -----------------------------------------------------------------------
+     PERSISTENCIA
+     ----------------------------------------------------------------------- */
+  useEffect(() => {
+    sessionStorage.setItem(CART_KEY, JSON.stringify(cart));
+  }, [cart]);
+
+  const guardarFactura = useCallback((factura: Partial<Venta> | null) => {
+    setUltimaFactura(factura);
+    if (factura) sessionStorage.setItem(INVOICE_KEY, JSON.stringify(factura));
+    else sessionStorage.removeItem(INVOICE_KEY);
+  }, []);
+
+  useEffect(() => {
+    const onFullscreenChange = () => {
+      setFullscreen(document.fullscreenElement === posRef.current);
+    };
+    document.addEventListener('fullscreenchange', onFullscreenChange);
+    return () => document.removeEventListener('fullscreenchange', onFullscreenChange);
+  }, []);
+
+  /* -----------------------------------------------------------------------
+     CONSULTAS
+     ----------------------------------------------------------------------- */
+  const ventasHoyQuery = useQuery({
+    queryKey: ['sales', 'daily', hoy],
+    queryFn: () => api.ventas.listar({ desde: hoy, hasta: hoy, page: 1, pageSize: 100 }),
+    enabled: puedeVer,
+    staleTime: 10_000,
+    retry: 1
+  });
+
+  const facturasQuery = useQuery({
+    queryKey: ['sales', 'list', rango.desde, rango.hasta],
+    queryFn: () =>
+      api.ventas.listar({
+        desde: rango.desde,
+        hasta: rango.hasta,
+        page: 1,
+        pageSize: 100
+      }),
+    enabled: puedeVer,
+    staleTime: 10_000,
+    retry: 1
+  });
+
+  const refrescarVentas = useCallback(() => {
+    queryClient.invalidateQueries({ queryKey: ['sales'] });
+    queryClient.invalidateQueries({ queryKey: ['products'] });
+    queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+  }, [queryClient]);
+
+  /* -----------------------------------------------------------------------
+     PRODUCTOS Y CARRITO
+     ----------------------------------------------------------------------- */
+  const productosVisibles = useMemo(() => {
+    const q = normalizar(busqueda);
+    const lista = q
+      ? productosDisponibles.filter(
+          (producto) =>
+            normalizar(producto.codigo).includes(q) || normalizar(producto.nombre).includes(q)
+        )
+      : productosDisponibles;
+    return lista.slice(0, 48);
+  }, [productosDisponibles, busqueda]);
+
+  const agregarAlCarrito = useCallback(
+    (producto: Producto) => {
+      if (!puedeCrear) {
+        toast.warn('Tu rol no tiene permiso para registrar ventas');
+        return;
+      }
+      const id = Number(producto.id);
+      const stock = toNumber(producto.stock);
+      const existente = cart.find((item) => item.id === id);
+      const enCarrito = existente ? existente.cantidad : 0;
+
+      if (enCarrito + 1 > stock) {
+        toast.error(`Stock insuficiente: ${producto.nombre} (disponible ${stock})`);
+        return;
+      }
+
+      setCart((prev) => {
+        const encontrado = prev.find((item) => item.id === id);
+        if (encontrado) {
+          return prev.map((item) =>
+            item.id === id ? { ...item, cantidad: item.cantidad + 1 } : item
+          );
+        }
+        return [
+          ...prev,
+          {
+            id,
+            nombre: producto.nombre,
+            precio: toNumber(producto.precio),
+            cantidad: 1,
+            codigo: producto.codigo || '',
+            stock
+          }
+        ];
+      });
+    },
+    [cart, puedeCrear, toast]
+  );
+
+  const agregarPorBusqueda = () => {
+    const q = normalizar(busqueda);
+    if (!q) {
+      toast.warn('Escribe un código o nombre para buscar');
+      return;
+    }
+
+    const exacto = productosDisponibles.find((producto) => normalizar(producto.codigo) === q);
+    const encontrado =
+      exacto || productosDisponibles.find((producto) => normalizar(producto.nombre).includes(q));
+
+    if (!encontrado) {
+      toast.error(`Producto no encontrado: ${busqueda.trim()}`);
+      return;
+    }
+
+    agregarAlCarrito(encontrado);
+    setBusqueda('');
+    buscadorRef.current?.focus();
+  };
+
+  const cambiarCantidad = (id: number, delta: number) => {
+    const item = cart.find((entry) => entry.id === id);
+    if (!item) return;
+
+    const nueva = item.cantidad + delta;
+    if (delta > 0 && nueva > item.stock) {
+      toast.error(`Stock insuficiente: ${item.nombre} (disponible ${item.stock})`);
+      return;
+    }
+
+    setCart((prev) =>
+      prev
+        .map((entry) => (entry.id === id ? { ...entry, cantidad: nueva } : entry))
+        .filter((entry) => entry.cantidad > 0)
+    );
+  };
+
+  const subtotal = useMemo(
+    () => cart.reduce((suma, item) => suma + item.precio * item.cantidad, 0),
+    [cart]
+  );
+  const iva = subtotal * 0.19;
+  const total = subtotal + iva;
+  const itemsCount = cart.reduce((suma, item) => suma + item.cantidad, 0);
+  const recibidoNumero = Number(recibido || 0);
+
+  const cambio = useMemo(() => {
+    if (!recibidoNumero) return { texto: `Cambio: ${formatMoney(0)}`, tono: 'neutro' as const };
+    const diferencia = recibidoNumero - total;
+    if (diferencia >= 0) {
+      return { texto: `Cambio: ${formatMoney(diferencia)}`, tono: 'ok' as const };
+    }
+    return { texto: `Falta: ${formatMoney(Math.abs(diferencia))}`, tono: 'falta' as const };
+  }, [recibidoNumero, total]);
+
+  const nuevaVenta = () => {
+    setCart([]);
+    setRecibido('');
+    guardarFactura(null);
+    buscadorRef.current?.focus();
+  };
+
+  const vaciarCaja = () => {
+    setCart([]);
+    setRecibido('');
+  };
+
+  /* -----------------------------------------------------------------------
+     VENTA
+     ----------------------------------------------------------------------- */
+  const generarVenta = async () => {
+    if (!puedeCrear) {
+      toast.warn('Tu rol no tiene permiso para registrar ventas');
+      return;
+    }
+    if (!cart.length) {
+      toast.warn('Primero agrega productos a la caja');
+      return;
+    }
+
+    setCreando(true);
+    try {
+      const respuesta = await api.ventas.crear(
+        cart.map((item) => ({ producto_id: item.id, cantidad: item.cantidad })),
+        metodoPago,
+        'Caja principal'
+      );
+
+      const factura: Partial<Venta> = {
+        ...respuesta.data,
+        fecha_creacion: respuesta.data.fecha_creacion || new Date().toISOString(),
+        usuario_nombre: respuesta.data.usuario_nombre || cajeroLabel
+      };
+
+      setCart([]);
+      setRecibido('');
+      guardarFactura(factura);
+      setFacturaModal(true);
+      refrescarVentas();
+      toast.ok(`Venta ${factura.numero_factura} registrada con éxito`);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'No se pudo registrar la venta');
+    } finally {
+      setCreando(false);
+    }
+  };
+
+  const verFactura = async (id: number) => {
+    try {
+      const factura = await api.ventas.obtener(id);
+      guardarFactura(factura);
+      setFacturaModal(true);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'No se pudo cargar la venta');
+    }
+  };
+
+  const anularFactura = async (id: number) => {
+    if (!puedeAnular) {
+      toast.warn('Tu rol no tiene permiso para anular ventas');
+      return;
+    }
+    if (
+      !window.confirm(
+        '¿Anular esta factura? Quedará registrada como ANULADA y el stock vuelve al inventario.'
+      )
+    ) {
+      return;
+    }
+
+    try {
+      const respuesta = await api.ventas.anular(id);
+      refrescarVentas();
+      if (ultimaFactura?.id === id) guardarFactura(respuesta.data);
+      toast.ok('Factura anulada y stock devuelto');
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'No se pudo anular la factura');
+    }
+  };
+
+  const eliminarFactura = async (id: number) => {
+    if (!puedeAnular) {
+      toast.warn('Tu rol no tiene permiso para eliminar ventas');
+      return;
+    }
+    if (
+      !window.confirm(
+        '¿ELIMINAR DEFINITIVAMENTE ESTA FACTURA?\n\nSe borrará del sistema y no se podrá recuperar. El stock volverá al inventario.'
+      )
+    ) {
+      return;
+    }
+
+    try {
+      const respuesta = await api.ventas.eliminar(id);
+      refrescarVentas();
+      if (ultimaFactura?.id === id) {
+        guardarFactura(null);
+        setFacturaModal(false);
+      }
+      toast.ok(respuesta.mensaje || 'Factura eliminada');
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'No se pudo eliminar la factura');
+    }
+  };
+
+  /* -----------------------------------------------------------------------
+     EXPORTACIÓN E IMPRESIÓN
+     ----------------------------------------------------------------------- */
+  const exportarVentas = async () => {
+    setExportando(true);
+    try {
+      await api.exportaciones.ventas({ desde: rango.desde, hasta: rango.hasta });
+      toast.ok('Ventas exportadas exitosamente a Excel');
+    } catch {
+      try {
+        const respaldo = await api.ventas.listar({
+          desde: rango.desde,
+          hasta: rango.hasta,
+          page: 1,
+          pageSize: 500
+        });
+        if (exportSalesCsvFallback(respaldo.data || [])) {
+          toast.ok('Archivo de ventas exportado correctamente');
+        } else {
+          toast.warn('No hay ventas para exportar en el rango seleccionado');
+        }
+      } catch (error) {
+        toast.error(error instanceof Error ? error.message : 'Error al exportar ventas');
+      }
+    } finally {
+      setExportando(false);
+    }
+  };
+
+  const imprimirFactura = (factura: Partial<Venta>) => {
+    if (!printInvoice(factura, empresa, cajeroLabel)) {
+      toast.warn(
+        'El navegador bloqueó la ventana de impresión. Habilita las ventanas emergentes.'
+      );
+    }
+  };
+
+  const exportarFacturaIndividual = (factura: Partial<Venta>) => {
+    exportInvoiceCsv(factura);
+    toast.ok('Factura exportada a Excel');
+  };
+
+  const toggleFullscreen = async () => {
+    try {
+      if (document.fullscreenElement === posRef.current) {
+        await document.exitFullscreen();
+      } else if (posRef.current?.requestFullscreen) {
+        await posRef.current.requestFullscreen();
+      } else {
+        toast.warn('Pantalla completa no disponible en este navegador');
+      }
+    } catch {
+      toast.error('No se pudo activar pantalla completa');
+    }
+  };
+
+  /* -----------------------------------------------------------------------
+     REPORTES
+     ----------------------------------------------------------------------- */
+  const ventasHoy = ventasHoyQuery.data?.data || [];
+  const totalHoy = ventasHoy.reduce((suma, venta) => suma + toNumber(venta.total), 0);
+
+  const facturas = useMemo(() => {
+    let rows = facturasQuery.data?.data || [];
+    const q = normalizar(buscarFactura);
+    if (q) rows = rows.filter((venta) => normalizar(venta.numero_factura).includes(q));
+
+    const copia = [...rows];
+    copia.sort((a, b) => {
+      if (sortFactura === 'total') {
+        const diferencia = toNumber(a.total) - toNumber(b.total);
+        return sortDir === 'asc' ? diferencia : -diferencia;
+      }
+      const fa = new Date(a.fecha_creacion || 0).getTime();
+      const fb = new Date(b.fecha_creacion || 0).getTime();
+      return sortDir === 'asc' ? fa - fb : fb - fa;
+    });
+    return copia;
+  }, [facturasQuery.data, buscarFactura, sortFactura, sortDir]);
+
+  const pageCount = Math.max(1, Math.ceil(facturas.length / PAGE_FACTURAS));
+  const currentPage = Math.min(pageFacturas, pageCount);
+  const facturasVisibles = facturas.slice(
+    (currentPage - 1) * PAGE_FACTURAS,
+    currentPage * PAGE_FACTURAS
+  );
+
+  useEffect(() => {
+    if (pageFacturas > pageCount) setPageFacturas(pageCount);
+  }, [pageFacturas, pageCount]);
+
+  const aplicarFiltro = () => {
+    if (desde && hasta && desde > hasta) {
+      toast.warn('La fecha inicial no puede ser mayor que la final');
+      return;
+    }
+    setRango({ desde, hasta });
+    setPageFacturas(1);
+  };
+
+  const cambiarOrden = (campo: 'fecha' | 'total') => {
+    if (sortFactura === campo) {
+      setSortDir((actual) => (actual === 'asc' ? 'desc' : 'asc'));
+    } else {
+      setSortFactura(campo);
+      setSortDir('desc');
+    }
+  };
+
+  const empresaLabel = empresa?.nombre || 'Empresa activa';
+
+  return (
+    <div className="space-y-5">
+      {/* CABECERA */}
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <div className="text-[11px] font-bold uppercase tracking-[0.16em] text-slate-400">
+            {rolLabel} · {usuarioLabel}
+          </div>
+          <h1 className="mt-1 text-2xl font-semibold text-white">Punto de venta</h1>
+          <p className="text-sm text-slate-400">
+            Venta rápida con facturación y reportes por caja · {empresaLabel}
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <Button variant="secondary" size="sm" onClick={() => void toggleFullscreen()}>
+            <i
+              className={fullscreen ? 'fa-solid fa-compress' : 'fa-solid fa-expand'}
+              aria-hidden="true"
+            />
+            {fullscreen ? 'Salir pantalla completa' : 'Pantalla completa'}
+          </Button>
+          <Button variant="gold" size="sm" onClick={nuevaVenta}>
+            + Nueva venta
+          </Button>
+          <Button
+            variant="secondary"
+            size="sm"
+            loading={exportando}
+            disabled={!puedeVer}
+            onClick={() => void exportarVentas()}
+          >
+            <i className="fa-solid fa-file-excel text-emerald-300" aria-hidden="true" /> Exportar
+            Excel
+          </Button>
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => {
+              if (ultimaFactura) imprimirFactura(ultimaFactura);
+              else toast.warn('Primero selecciona o genera una factura para imprimir/exportar en PDF');
+            }}
+          >
+            <i className="fa-solid fa-file-pdf text-red-300" aria-hidden="true" /> Imprimir / PDF
+          </Button>
+        </div>
+      </div>
+
+      {isGuest ? (
+        <div className="rounded-kaja border border-kaja-yellow/40 bg-kaja-yellow/10 px-4 py-3 text-sm text-amber-100">
+          <i className="fa-solid fa-eye mr-2" aria-hidden="true" />
+          Estás en modo invitado. La caja está en solo lectura y no se pueden registrar ventas.
+        </div>
+      ) : null}
+
+      {!puedeVer ? (
+        <div className="rounded-kaja border border-red-400/40 bg-red-950/40 px-4 py-3 text-sm text-red-200">
+          <i className="fa-solid fa-lock mr-2" aria-hidden="true" />
+          Tu rol no tiene permiso <b>VENTA_VER</b> para consultar las facturas.
+        </div>
+      ) : null}
+
+      {/* ÁREA PRINCIPAL DEL POS */}
+      <div
+        ref={posRef}
+        className={
+          fullscreen
+            ? 'grid min-h-screen gap-4 overflow-auto bg-kaja-bg p-4 lg:grid-cols-[1.15fr_0.85fr]'
+            : 'grid gap-4 lg:grid-cols-[1.15fr_0.85fr]'
+        }
+      >
+        {/* BUSCADOR Y GRID DE PRODUCTOS */}
+        <section className="kaja-panel flex min-h-[420px] flex-col p-4">
+          <div className="mb-3 flex items-center justify-between gap-2">
+            <h2 className="text-base font-bold text-white">Buscar producto</h2>
+            <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+              Escáner / clic
+            </span>
+          </div>
+
+          <div className="flex flex-wrap gap-2">
+            <input
+              ref={buscadorRef}
+              type="text"
+              value={busqueda}
+              onChange={(event) => setBusqueda(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter') {
+                  event.preventDefault();
+                  agregarPorBusqueda();
+                }
+              }}
+              placeholder="Código o nombre del producto"
+              aria-label="Código o nombre del producto"
+              autoComplete="off"
+              spellCheck={false}
+              disabled={!puedeCrear}
+              className="h-11 min-w-[200px] flex-1 rounded-kaja border border-slate-600/70 bg-slate-950/60 px-3 text-sm text-white placeholder:text-slate-500 focus:border-kaja-blue focus:outline-none focus:ring-2 focus:ring-kaja-blue/25 disabled:opacity-60"
+            />
+            <Button onClick={agregarPorBusqueda} disabled={!puedeCrear}>
+              Agregar
+            </Button>
+          </div>
+
+          <div className="mt-3 flex-1 overflow-y-auto pr-1" style={{ maxHeight: '54vh' }}>
+            {productosQuery.isLoading && !isGuest ? (
+              <div className="flex items-center justify-center gap-2 py-10 text-sm text-slate-400">
+                <Spinner className="h-4 w-4 text-kaja-blue" /> Cargando inventario...
+              </div>
+            ) : productosQuery.isError && !isGuest ? (
+              <div className="rounded-kaja border border-red-400/40 bg-red-950/30 px-3 py-6 text-center text-sm text-red-200">
+                {productosQuery.error instanceof Error
+                  ? productosQuery.error.message
+                  : 'No se pudo cargar el inventario'}
+              </div>
+            ) : productosVisibles.length === 0 ? (
+              <div className="rounded-kaja border border-dashed border-slate-700/80 px-4 py-8 text-center text-sm text-slate-400">
+                {busqueda.trim()
+                  ? 'No hay productos que coincidan con la búsqueda.'
+                  : 'No hay productos activos en el inventario. Recarga o agrega productos.'}
+              </div>
+            ) : (
+              <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+                {productosVisibles.map((producto) => {
+                  const stock = toNumber(producto.stock);
+                  const sinStock = stock <= 0;
+                  return (
+                    <button
+                      key={producto.id}
+                      type="button"
+                      onClick={() => agregarAlCarrito(producto)}
+                      disabled={!puedeCrear || sinStock}
+                      className="group flex min-h-[74px] flex-col justify-between rounded-kaja border border-slate-700/70 bg-slate-950/60 p-3 text-left transition hover:-translate-y-px hover:border-kaja-blue/60 hover:bg-slate-900/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-kaja-yellow/70 disabled:cursor-not-allowed disabled:opacity-55"
+                    >
+                      <span className="line-clamp-2 text-[13px] font-semibold text-slate-100">
+                        {producto.nombre}
+                      </span>
+                      <span className="mt-1 flex flex-wrap items-center justify-between gap-1 text-[11px] text-slate-400">
+                        <span>
+                          {producto.codigo || 'Sin código'} · Stock {formatNumber(stock)}
+                        </span>
+                        <span className="font-bold text-kaja-yellow">
+                          {formatMoney(producto.precio)}
+                        </span>
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          <p className="mt-2 text-[11px] text-slate-500">
+            {formatNumber(productosDisponibles.length)} productos activos · clic o Enter para
+            agregar a la caja.
+          </p>
+        </section>
+
+        {/* CAJA */}
+        <section className="kaja-panel flex min-h-[420px] flex-col p-4">
+          <div className="mb-3 flex items-center justify-between gap-2">
+            <h2 className="text-base font-bold text-white">Caja</h2>
+            <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+              Venta en curso
+            </span>
+          </div>
+
+          <div className="rounded-kaja-lg border border-kaja-yellow/35 bg-gradient-to-br from-slate-950/90 to-slate-900/70 p-3 text-center shadow-[inset_0_0_28px_rgba(56,189,248,0.07)]">
+            <div className="text-[10px] font-bold uppercase tracking-[0.16em] text-slate-400">
+              Total a pagar
+            </div>
+            <div className="mt-0.5 text-3xl font-extrabold text-white">{formatMoney(total)}</div>
+            <div className="mt-1 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-[11px] text-slate-400">
+              <span>
+                {itemsCount} {itemsCount === 1 ? 'artículo' : 'artículos'}
+              </span>
+              <span>
+                Subtotal <strong className="text-slate-200">{formatMoney(subtotal)}</strong>
+              </span>
+              <span>
+                IVA <strong className="text-slate-200">{formatMoney(iva)}</strong>
+              </span>
+            </div>
+          </div>
+
+          <div className="mt-3 grid gap-3 sm:grid-cols-2">
+            <Select
+              label="Medio de pago"
+              value={metodoPago}
+              onChange={(event) => setMetodoPago(event.target.value)}
+              disabled={!puedeCrear}
+            >
+              {METODOS_PAGO.map((metodo) => (
+                <option key={metodo} value={metodo}>
+                  {metodo}
+                </option>
+              ))}
+            </Select>
+
+            <label className="block">
+              <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-400">
+                Valor recibido
+              </span>
+              <input
+                type="number"
+                min={0}
+                step={100}
+                inputMode="numeric"
+                value={recibido}
+                onChange={(event) => setRecibido(event.target.value)}
+                placeholder="$0"
+                disabled={!puedeCrear}
+                className="h-11 w-full rounded-kaja border border-slate-600/70 bg-slate-950/60 px-3 text-sm text-white placeholder:text-slate-500 focus:border-kaja-blue focus:outline-none focus:ring-2 focus:ring-kaja-blue/25 disabled:opacity-60"
+              />
+              <small
+                className={`mt-1 block text-[11px] font-bold ${
+                  cambio.tono === 'ok'
+                    ? 'text-emerald-300'
+                    : cambio.tono === 'falta'
+                      ? 'text-amber-300'
+                      : 'text-slate-500'
+                }`}
+              >
+                {cambio.texto}
+              </small>
+            </label>
+          </div>
+
+          <div className="mt-3 flex-1 overflow-y-auto" style={{ maxHeight: '30vh' }}>
+            {cart.length === 0 ? (
+              <div className="rounded-kaja border border-dashed border-slate-700/80 px-4 py-8 text-center text-sm text-slate-500">
+                No hay productos en la caja.
+              </div>
+            ) : (
+              <ul className="space-y-2">
+                {cart.map((item) => (
+                  <li
+                    key={item.id}
+                    className="flex items-center justify-between gap-2 rounded-kaja border border-slate-700/70 bg-slate-950/50 px-3 py-2"
+                  >
+                    <div className="min-w-0">
+                      <strong className="block truncate text-[13px] text-slate-100">
+                        {item.nombre}
+                      </strong>
+                      <small className="text-[11px] text-slate-400">
+                        {item.cantidad} × {formatMoney(item.precio)} ={' '}
+                        <b className="text-slate-200">{formatMoney(item.precio * item.cantidad)}</b>
+                      </small>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => cambiarCantidad(item.id, -1)}
+                        disabled={!puedeCrear}
+                        aria-label={`Quitar una unidad de ${item.nombre}`}
+                        className="grid h-8 w-8 place-items-center rounded-full border border-slate-600/70 bg-slate-900 text-sm font-bold text-slate-100 hover:border-kaja-blue/60 disabled:opacity-50"
+                      >
+                        -
+                      </button>
+                      <span className="min-w-[24px] text-center text-sm font-bold text-white">
+                        {item.cantidad}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => cambiarCantidad(item.id, 1)}
+                        disabled={!puedeCrear}
+                        aria-label={`Agregar una unidad de ${item.nombre}`}
+                        className="grid h-8 w-8 place-items-center rounded-full border border-slate-600/70 bg-slate-900 text-sm font-bold text-slate-100 hover:border-kaja-blue/60 disabled:opacity-50"
+                      >
+                        +
+                      </button>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+
+          <div className="mt-3 grid gap-2">
+            <Button fullWidth loading={creando} disabled={!puedeCrear} onClick={() => void generarVenta()}>
+              Generar factura
+            </Button>
+            <Button
+              fullWidth
+              variant="secondary"
+              disabled={!puedeCrear}
+              onClick={vaciarCaja}
+            >
+              Vaciar caja
+            </Button>
+          </div>
+        </section>
+      </div>
+
+      {/* FACTURA EN PANTALLA + REPORTE DIARIO */}
+      <div className="grid gap-4 lg:grid-cols-[1.15fr_0.85fr]">
+        <section className="kaja-panel p-4">
+          <div className="mb-3 flex items-center justify-between gap-2">
+            <h2 className="text-base font-bold text-white">Factura en pantalla</h2>
+            <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+              Corriente
+            </span>
+          </div>
+          {ultimaFactura ? (
+            <InvoiceTicket factura={ultimaFactura} empresa={empresa} cajero={cajeroLabel} />
+          ) : (
+            <div className="rounded-kaja border border-dashed border-slate-700/80 px-4 py-10 text-center text-sm text-slate-500">
+              La factura aparecerá aquí cuando generes la venta.
+            </div>
+          )}
+        </section>
+
+        <section className="kaja-panel p-4">
+          <div className="mb-3 flex items-center justify-between gap-2">
+            <h2 className="text-base font-bold text-white">Reporte diario</h2>
+            <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+              Hoy
+            </span>
+          </div>
+
+          {!puedeVer ? (
+            <p className="text-sm text-slate-500">Sin permiso para consultar ventas.</p>
+          ) : ventasHoyQuery.isLoading ? (
+            <div className="flex items-center gap-2 py-6 text-sm text-slate-400">
+              <Spinner className="h-4 w-4 text-kaja-blue" /> Cargando reporte...
+            </div>
+          ) : ventasHoyQuery.isError ? (
+            <p className="py-4 text-sm text-red-300">
+              {ventasHoyQuery.error instanceof Error
+                ? ventasHoyQuery.error.message
+                : 'No se pudo cargar el reporte diario'}
+            </p>
+          ) : ventasHoy.length === 0 ? (
+            <p className="py-6 text-center text-sm text-slate-500">Aún no hay ventas del día.</p>
+          ) : (
+            <div className="space-y-2">
+              <div className="grid grid-cols-2 gap-2">
+                <div className="rounded-kaja border border-slate-700/70 bg-slate-950/50 px-3 py-2">
+                  <span className="block text-[10px] font-bold uppercase tracking-wide text-slate-500">
+                    Facturas
+                  </span>
+                  <strong className="text-lg text-white">{formatNumber(ventasHoy.length)}</strong>
+                </div>
+                <div className="rounded-kaja border border-slate-700/70 bg-slate-950/50 px-3 py-2">
+                  <span className="block text-[10px] font-bold uppercase tracking-wide text-slate-500">
+                    Valor total
+                  </span>
+                  <strong className="text-lg text-kaja-yellow">{formatMoney(totalHoy)}</strong>
+                </div>
+              </div>
+
+              <ul className="max-h-[280px] space-y-2 overflow-y-auto pr-1">
+                {ventasHoy.slice(0, 8).map((factura) => (
+                  <li
+                    key={factura.id}
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-kaja border border-slate-800/80 bg-slate-950/40 px-3 py-2"
+                  >
+                    <div className="min-w-0">
+                      <strong className="block truncate text-[12.5px] text-slate-100">
+                        {factura.numero_factura}
+                      </strong>
+                      <small className="text-[11px] text-slate-500">
+                        {formatDateTime(factura.fecha_creacion)}
+                      </small>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => void verFactura(factura.id)}
+                        className="rounded border border-slate-500/50 bg-slate-800/80 px-2 py-1 text-[10px] font-bold text-slate-100 hover:border-kaja-blue/60"
+                      >
+                        Ver
+                      </button>
+                      {factura.estado === 'EMITIDA' && puedeAnular ? (
+                        <button
+                          type="button"
+                          onClick={() => void anularFactura(factura.id)}
+                          className="rounded border border-amber-400/50 bg-amber-950/50 px-2 py-1 text-[10px] font-bold text-amber-200 hover:border-amber-300"
+                        >
+                          Anular
+                        </button>
+                      ) : null}
+                      {puedeAnular ? (
+                        <button
+                          type="button"
+                          onClick={() => void eliminarFactura(factura.id)}
+                          title="Eliminar definitivamente"
+                          className="rounded border border-red-400/50 bg-red-950/50 px-2 py-1 text-[10px] font-bold text-red-200 hover:border-red-300"
+                        >
+                          Eliminar
+                        </button>
+                      ) : null}
+                    </div>
+                    <span className="font-bold text-kaja-yellow">{formatMoney(factura.total)}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </section>
+      </div>
+
+      {/* TABLA DE FACTURAS */}
+      <section className="kaja-panel p-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="text-base font-bold text-white">Reporte de facturas</h2>
+            <p className="text-[11px] text-slate-500">Guardadas en el servidor</p>
+          </div>
+          <Badge tone="slate">{formatNumber(facturas.length)} factura(s)</Badge>
+        </div>
+
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <input
+            type="date"
+            value={desde}
+            onChange={(event) => setDesde(event.target.value)}
+            aria-label="Fecha inicial"
+            className="h-9 rounded-kaja border border-slate-600/70 bg-slate-950/60 px-2 text-sm text-white focus:border-kaja-blue focus:outline-none"
+          />
+          <input
+            type="date"
+            value={hasta}
+            onChange={(event) => setHasta(event.target.value)}
+            aria-label="Fecha final"
+            className="h-9 rounded-kaja border border-slate-600/70 bg-slate-950/60 px-2 text-sm text-white focus:border-kaja-blue focus:outline-none"
+          />
+          <input
+            type="text"
+            value={buscarFactura}
+            onChange={(event) => {
+              setBuscarFactura(event.target.value);
+              setPageFacturas(1);
+            }}
+            placeholder="Buscar N° factura"
+            aria-label="Buscar número de factura"
+            className="h-9 min-w-[180px] rounded-kaja border border-slate-600/70 bg-slate-950/60 px-3 text-sm text-white placeholder:text-slate-500 focus:border-kaja-blue focus:outline-none"
+          />
+          <Button
+            size="sm"
+            disabled={!puedeVer}
+            onClick={aplicarFiltro}
+          >
+            <i className="fa-solid fa-magnifying-glass" aria-hidden="true" /> Buscar
+          </Button>
+          <Button
+            variant="secondary"
+            size="sm"
+            className="sm:ml-auto"
+            loading={exportando}
+            disabled={!puedeVer}
+            onClick={() => void exportarVentas()}
+          >
+            <i className="fa-solid fa-file-excel text-emerald-300" aria-hidden="true" /> Exportar
+            reporte a Excel
+          </Button>
+        </div>
+
+        <div className="mt-3 overflow-x-auto rounded-kaja border border-kaja-yellow/20">
+          <table className="w-full min-w-[860px] border-collapse text-sm">
+            <thead className="bg-slate-900">
+              <tr className="text-[11px] uppercase tracking-wide text-slate-200">
+                <th className="border border-kaja-yellow/20 px-3 py-2 text-left font-bold">N°</th>
+                <th className="border border-kaja-yellow/20 px-3 py-2 text-left font-bold">
+                  <button
+                    type="button"
+                    onClick={() => cambiarOrden('fecha')}
+                    className="inline-flex items-center gap-1 hover:text-kaja-blue"
+                  >
+                    Fecha
+                    {sortFactura === 'fecha' ? (
+                      <i
+                        className={
+                          sortDir === 'asc' ? 'fa-solid fa-arrow-up' : 'fa-solid fa-arrow-down'
+                        }
+                        aria-hidden="true"
+                      />
+                    ) : null}
+                  </button>
+                </th>
+                <th className="border border-kaja-yellow/20 px-3 py-2 text-left font-bold">Caja</th>
+                <th className="border border-kaja-yellow/20 px-3 py-2 text-left font-bold">Pago</th>
+                <th className="border border-kaja-yellow/20 px-3 py-2 text-left font-bold">
+                  Estado
+                </th>
+                <th className="border border-kaja-yellow/20 px-3 py-2 text-right font-bold">
+                  <button
+                    type="button"
+                    onClick={() => cambiarOrden('total')}
+                    className="inline-flex items-center gap-1 hover:text-kaja-blue"
+                  >
+                    Total
+                    {sortFactura === 'total' ? (
+                      <i
+                        className={
+                          sortDir === 'asc' ? 'fa-solid fa-arrow-up' : 'fa-solid fa-arrow-down'
+                        }
+                        aria-hidden="true"
+                      />
+                    ) : null}
+                  </button>
+                </th>
+                <th className="border border-kaja-yellow/20 px-3 py-2 text-left font-bold">
+                  Acciones
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {!puedeVer ? (
+                <tr>
+                  <td colSpan={7} className="px-4 py-8 text-center text-slate-400">
+                    Sin permiso <b>VENTA_VER</b> para consultar facturas.
+                  </td>
+                </tr>
+              ) : facturasQuery.isLoading ? (
+                <tr>
+                  <td colSpan={7} className="px-4 py-8 text-center text-slate-400">
+                    <Spinner className="mr-2 h-4 w-4 align-middle text-kaja-blue" /> Cargando
+                    facturas...
+                  </td>
+                </tr>
+              ) : facturasQuery.isError ? (
+                <tr>
+                  <td colSpan={7} className="px-4 py-8 text-center text-red-300">
+                    {facturasQuery.error instanceof Error
+                      ? facturasQuery.error.message
+                      : 'No se pudieron cargar las facturas'}
+                  </td>
+                </tr>
+              ) : facturasVisibles.length === 0 ? (
+                <tr>
+                  <td colSpan={7} className="px-4 py-8 text-center text-slate-400">
+                    Sin facturas guardadas en ese rango.
+                  </td>
+                </tr>
+              ) : (
+                facturasVisibles.map((factura) => {
+                  const emitida = factura.estado === 'EMITIDA';
+                  return (
+                    <tr
+                      key={factura.id}
+                      className="border-t border-slate-800/80 odd:bg-slate-950/40 hover:bg-slate-900/60"
+                    >
+                      <td className="px-3 py-2 font-mono text-xs text-slate-200">
+                        {factura.numero_factura}
+                      </td>
+                      <td className="px-3 py-2 text-slate-300">
+                        {formatDateTime(factura.fecha_creacion)}
+                      </td>
+                      <td className="px-3 py-2 text-slate-300">
+                        {factura.caja || 'Caja principal'}
+                      </td>
+                      <td className="px-3 py-2 text-slate-300">
+                        {factura.metodo_pago || 'EFECTIVO'}
+                      </td>
+                      <td className="px-3 py-2">
+                        <Badge tone={emitida ? 'green' : 'red'}>{factura.estado}</Badge>
+                      </td>
+                      <td className="px-3 py-2 text-right font-bold text-kaja-yellow">
+                        {formatMoney(factura.total)}
+                      </td>
+                      <td className="px-3 py-2">
+                        <div className="flex flex-wrap gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => void verFactura(factura.id)}
+                            className="rounded border border-slate-500/50 bg-slate-800/80 px-2 py-1 text-[10px] font-bold text-slate-100 hover:border-kaja-blue/60"
+                          >
+                            Ver
+                          </button>
+                          {emitida && puedeAnular ? (
+                            <button
+                              type="button"
+                              onClick={() => void anularFactura(factura.id)}
+                              className="rounded border border-amber-400/50 bg-amber-950/50 px-2 py-1 text-[10px] font-bold text-amber-200 hover:border-amber-300"
+                            >
+                              Anular
+                            </button>
+                          ) : null}
+                          {puedeAnular ? (
+                            <button
+                              type="button"
+                              onClick={() => void eliminarFactura(factura.id)}
+                              title="Eliminar definitivamente la factura"
+                              className="rounded border border-red-400/50 bg-red-950/50 px-2 py-1 text-[10px] font-bold text-red-200 hover:border-red-300"
+                            >
+                              Eliminar
+                            </button>
+                          ) : null}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
+
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+          <span className="text-xs text-slate-400">
+            {formatNumber(facturas.length)} factura(s) · {pageCount} página(s)
+          </span>
+          <div className="flex items-center gap-2">
+            <Button
+              variant="secondary"
+              size="sm"
+              disabled={currentPage <= 1}
+              onClick={() => setPageFacturas((actual) => Math.max(1, actual - 1))}
+            >
+              Anterior
+            </Button>
+            <span className="min-w-[110px] text-center text-xs font-semibold text-slate-300">
+              Página {currentPage} de {pageCount}
+            </span>
+            <Button
+              variant="secondary"
+              size="sm"
+              disabled={currentPage >= pageCount}
+              onClick={() => setPageFacturas((actual) => Math.min(pageCount, actual + 1))}
+            >
+              Siguiente
+            </Button>
+          </div>
+        </div>
+      </section>
+
+      {/* MODAL DE FACTURA */}
+      <Modal
+        open={facturaModal && Boolean(ultimaFactura)}
+        title={
+          ultimaFactura
+            ? `Venta registrada: ${invoiceNumber(ultimaFactura)}`
+            : 'Factura'
+        }
+        onClose={() => setFacturaModal(false)}
+        size="lg"
+        footer={
+          ultimaFactura ? (
+            <>
+              <Button variant="secondary" onClick={() => imprimirFactura(ultimaFactura)}>
+                <i className="fa-solid fa-print text-kaja-yellow" aria-hidden="true" /> Imprimir /
+                PDF
+              </Button>
+              <Button
+                variant="secondary"
+                onClick={() => exportarFacturaIndividual(ultimaFactura)}
+              >
+                <i className="fa-solid fa-file-excel text-emerald-300" aria-hidden="true" />{' '}
+                Exportar esta venta
+              </Button>
+              <Button variant="ghost" onClick={() => setFacturaModal(false)}>
+                Cerrar
+              </Button>
+            </>
+          ) : null
+        }
+      >
+        {ultimaFactura ? (
+          <div className="space-y-3">
+            <div className="rounded-kaja border border-emerald-400/40 bg-emerald-950/30 px-4 py-3 text-center">
+              <div className="flex items-center justify-center gap-2 text-sm font-bold text-emerald-200">
+                <i className="fa-solid fa-circle-check" aria-hidden="true" /> Venta registrada
+              </div>
+              <div className="mt-1 text-[10px] font-bold uppercase tracking-[0.16em] text-slate-400">
+                Total a pagar
+              </div>
+              <div className="text-3xl font-extrabold text-white">
+                {formatMoney(ultimaFactura.total)}
+              </div>
+              <div className="text-[11px] text-slate-400">Gracias por su compra</div>
+            </div>
+            <InvoiceTicket factura={ultimaFactura} empresa={empresa} cajero={cajeroLabel} />
+          </div>
+        ) : null}
+      </Modal>
+    </div>
+  );
+}

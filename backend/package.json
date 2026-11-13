@@ -1,0 +1,35 @@
+{
+  "name": "@kaja/api",
+  "private": true,
+  "version": "2.0.0",
+  "description": "API KAJA sobre PostgreSQL. Adaptador compatible con mysql2 para portar las consultas del backend legacy sin reescribirlas todas de golpe.",
+  "main": "src/server.js",
+  "scripts": {
+    "dev": "node --watch src/server.js",
+    "start": "node src/server.js",
+    "migrate": "node src/db/migrate.js up",
+    "migrate:status": "node src/db/migrate.js status",
+    "seed:dev": "node scripts/seed-dev.js",
+    "check": "node src/check.js"
+  },
+  "dependencies": {
+    "bcryptjs": "^2.4.3",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.7",
+    "exceljs": "^4.4.0",
+    "express": "^5.1.0",
+    "express-rate-limit": "^8.7.3",
+    "helmet": "^8.0.0",
+    "jsonwebtoken": "^9.0.2",
+    "multer": "^2.0.2",
+    "pg": "^8.13.1"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.5.16",
+    "mysql2": "^3.11.4",
+    "pg-mem": "^3.0.14"
+  }
+}

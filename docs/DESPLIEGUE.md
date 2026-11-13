@@ -2,7 +2,7 @@
 
 ## Variables de entorno
 
-### API (`apps/api/.env`)
+### API (`backend/.env`)
 
 | Variable | Descripción | Local | Supabase | Vercel |
 |---|---|---|---|---|
@@ -15,7 +15,7 @@
 | `PORT` | Puerto | `3001` | N/A | N/A |
 | `HOST` | Interfaz | `0.0.0.0` | N/A | N/A |
 
-### Web (`apps/web/.env`)
+### Web (`frontend/.env`)
 
 | Variable | Descripción | Valor |
 |---|---|---|
@@ -29,7 +29,7 @@
 # Instalar PostgreSQL 15+ y crear base de datos "kaja"
 
 # 2. API
-cd apps/api
+cd backend
 cp .env.example .env
 # Editar .env con tus valores
 pnpm install
@@ -38,7 +38,7 @@ pnpm seed:dev
 pnpm dev
 
 # 3. Web
-cd apps/web
+cd frontend
 pnpm install
 pnpm dev
 ```
@@ -52,14 +52,14 @@ pnpm dev
 4. Agregar `?pgbouncer=true` al final.
 
 ### Vercel (API)
-1. Crear proyecto en Vercel apuntando a `apps/api`.
+1. Crear proyecto en Vercel apuntando a `backend`.
 2. Configurar variables de entorno (DATABASE_URL, JWT_SECRET, etc.).
 3. Deploy automático con cada push.
 
 ### Vercel (Frontend)
-1. Crear proyecto en Vercel apuntando a `apps/web`.
+1. Crear proyecto en Vercel apuntando a `frontend`.
 2. Build command: `pnpm build`
-3. Output directory: `apps/web/dist`
+3. Output directory: `frontend/dist`
 4. Configurar `VITE_API_URL` apuntando al API de Vercel.
 
 ## Despliegue con Docker
@@ -72,11 +72,11 @@ docker-compose up -d
 
 1. Instalar Node.js 22+ y PostgreSQL 15+.
 2. Clonar el repositorio.
-3. Configurar `.env` en `apps/api/`.
-4. Ejecutar migraciones: `pnpm -C apps/api migrate`.
-5. Iniciar API: `pnpm -C apps/api start`.
-6. Build frontend: `pnpm -C apps/web build`.
-7. Servir `apps/web/dist/` con Nginx o Apache.
+3. Configurar `.env` en `backend/`.
+4. Ejecutar migraciones: `pnpm -C backend migrate`.
+5. Iniciar API: `pnpm -C backend start`.
+6. Build frontend: `pnpm -C frontend build`.
+7. Servir `frontend/dist/` con Nginx o Apache.
 8. Configurar reverse proxy para `/api` → `http://localhost:3001`.
 
 ## Limpieza post-migración

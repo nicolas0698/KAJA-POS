@@ -1,7 +1,7 @@
 {
   "version": 2,
   "buildCommand": "pnpm build",
-  "outputDirectory": "apps/web/dist",
+  "outputDirectory": "frontend/dist",
   "installCommand": "pnpm install",
   "rewrites": [
     { "source": "/api/:path*", "destination": "https://kaja-api.vercel.app/api/:path*" },
