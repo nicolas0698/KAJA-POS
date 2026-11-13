@@ -139,3 +139,44 @@
     width: 100%;
   }
 }
+
+/* =========================================================================
+   LANDING
+   ========================================================================= */
+
+/* Titulo KAJA del hero: gradiente vivo que se desplaza + brillo suave.
+   (Las animaciones del landing son de las excepciones CSS autorizadas.) */
+@keyframes kajaGradiente {
+  0% {
+    background-position: 0% 50%;
+    filter: drop-shadow(0 4px 14px rgba(56, 189, 248, 0.35));
+  }
+  50% {
+    background-position: 100% 50%;
+    filter: drop-shadow(0 4px 22px rgba(250, 204, 21, 0.5));
+  }
+  100% {
+    background-position: 0% 50%;
+    filter: drop-shadow(0 4px 14px rgba(56, 189, 248, 0.35));
+  }
+}
+
+@utility kaja-titulo-animado {
+  display: inline-block;
+  font-family: var(--font-display);
+  font-weight: 700;
+  line-height: 1;
+  background-image: linear-gradient(
+    90deg,
+    var(--color-kaja-blue) 0%,
+    #818cf8 30%,
+    var(--color-kaja-yellow) 60%,
+    var(--color-kaja-yellow-strong) 80%,
+    var(--color-kaja-blue) 100%
+  );
+  background-size: 220% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: kajaGradiente 6s ease-in-out infinite;
+}

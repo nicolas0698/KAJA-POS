@@ -152,13 +152,12 @@ export function LandingPage() {
       {/* NAV */}
       <header className="sticky top-0 z-40 border-b border-slate-800/60 bg-kaja-bg/80 backdrop-blur-xl">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3">
-          <a href="#inicio" className="flex items-center gap-2">
+          <a href="#inicio" className="flex items-center">
             <img
               src="/landing/assets/logo-kaja.png"
               alt="Logo KAJA"
-              className="h-9 w-auto"
+              className="h-14 w-auto drop-shadow-[0_2px_10px_rgba(56,189,248,0.35)]"
             />
-            <strong className="font-display text-xl text-white">KAJA</strong>
           </a>
 
           <nav className="hidden items-center gap-6 text-sm font-semibold text-slate-300 md:flex">
@@ -169,12 +168,25 @@ export function LandingPage() {
             ))}
           </nav>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1">
+            {/* Contacto directo arriba a la derecha */}
             <a
-              href="/panel/"
-              className="hidden h-10 items-center rounded-kaja bg-kaja-yellow px-4 text-sm font-bold text-kaja-bg transition hover:bg-kaja-yellow-strong sm:inline-flex"
+              href={BOTON_WSP}
+              target="_blank"
+              rel="noreferrer"
+              aria-label="WhatsApp 321 377 5435"
+              title="WhatsApp 321 377 5435"
+              className="grid h-11 w-11 place-items-center rounded-full text-2xl text-[#25d366] transition hover:bg-white/5 hover:scale-110"
             >
-              Abrir panel
+              <i className="fa-brands fa-whatsapp" aria-hidden="true" />
+            </a>
+            <a
+              href="mailto:jnvillalba98@gmail.com"
+              aria-label="Correo jnvillalba98@gmail.com"
+              title="jnvillalba98@gmail.com"
+              className="grid h-11 w-11 place-items-center rounded-full text-2xl text-kaja-blue transition hover:bg-white/5 hover:scale-110"
+            >
+              <i className="fa-regular fa-envelope" aria-hidden="true" />
             </a>
             <button
               type="button"
@@ -199,9 +211,6 @@ export function LandingPage() {
                 {link.label}
               </a>
             ))}
-            <a href="/panel/" className="mt-2 inline-flex font-bold text-kaja-yellow">
-              Abrir panel
-            </a>
           </nav>
         ) : null}
       </header>
@@ -212,12 +221,8 @@ export function LandingPage() {
           <span className="inline-flex items-center gap-2 rounded-full border border-kaja-blue/40 bg-kaja-blue/10 px-3 py-1 text-xs font-bold uppercase tracking-wide text-kaja-blue">
             <i className="fa-solid fa-bolt" aria-hidden="true" /> Sistema de gestion empresarial
           </span>
-          <h1 className="mt-4">
-            <img
-              src="/landing/assets/logo-kaja.png"
-              alt="KAJA - Sistema de gestion empresarial"
-              className="h-16 w-auto sm:h-20"
-            />
+          <h1 className="mt-2 font-display text-7xl font-bold sm:text-8xl lg:text-9xl">
+            <span className="kaja-titulo-animado">KAJA</span>
           </h1>
           <p className="mt-3 font-display text-2xl font-semibold text-kaja-yellow sm:text-3xl">
             Gestiona tu negocio con orden
