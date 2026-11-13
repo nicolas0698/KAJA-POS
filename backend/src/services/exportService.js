@@ -65,7 +65,8 @@ const ventas = async (empresaId, query = {}) => {
 };
 
 const inventario = async (empresaId) => {
-    const rows = await Reporte.inventario(empresaId);
+    /* Reporte.inventario devuelve { rows, total } (reporte paginado). */
+    const { rows } = await Reporte.inventario(empresaId);
     return createWorkbook('Inventario', [
         { header: 'ID', key: 'id' },
         { header: 'Código', key: 'codigo' },

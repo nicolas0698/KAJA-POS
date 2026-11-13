@@ -60,6 +60,26 @@ const getById = async (id, empresaId) => {
     return { ...sales[0], detalles: details };
 };
 
+/* Ajusta el stock sumando `delta` (negativo = venta, positivo = devolucion).
+   Lee el stock actual bajo FOR UPDATE y asigna el valor nuevo calculado en
+   JS: pg-mem evalua mal `stock = stock - ?` (lo niega) y asi el mismo codigo
+   es correcto en pg-mem y en PostgreSQL real. */
+const ajustarStock = async (connection, productoId, empresaId, delta) => {
+    const pid = Math.trunc(Number(productoId));
+    const eid = Math.trunc(Number(empresaId));
+    const [rows] = await connection.query(
+        'SELECT stock FROM productos_producto WHERE id = ? AND empresa_id = ? FOR UPDATE',
+        [pid, eid]
+    );
+    const actual = Math.trunc(Number(rows?.[0]?.stock ?? 0));
+    const nuevo = actual + Math.trunc(Number(delta));
+    await connection.query(
+        'UPDATE productos_producto SET stock = ? WHERE id = ? AND empresa_id = ?',
+        [nuevo, pid, eid]
+    );
+    return nuevo;
+};
+
 const crear = async ({ empresaId, usuarioId, caja = 'Caja principal', items, metodo_pago = 'EFECTIVO' }) => {
     const normalizedItems = normalizeItems(items);
     const metodo = normalizarMetodo(metodo_pago);
@@ -67,13 +87,19 @@ const crear = async ({ empresaId, usuarioId, caja = 'Caja principal', items, met
 
     try {
         await connection.beginTransaction();
-        const ids = [...new Set(normalizedItems.map((item) => item.id))];
+        /* Los ids se pasan con IN (?, ?, ...) en lugar de ANY($1): los
+           adaptadores ligeros de desarrollo (pg-mem) serializan los
+           parametros de array como texto y el cast a integer falla. Una
+           venta nunca tiene miles de items, asi que el IN dinamico es
+           seguro en pg-mem y en PostgreSQL real. */
+        const ids = [...new Set(normalizedItems.map((item) => Math.trunc(Number(item.id))))].filter(Number.isFinite);
+        if (!ids.length) throw new Error('Los productos de la venta no son válidos');
         const [products] = await connection.query(
             `SELECT id, empresa_id, codigo, nombre, precio, stock, activo
              FROM productos_producto
-             WHERE empresa_id = ? AND id = ANY(?)
+             WHERE empresa_id = ? AND id IN (${ids.map(() => '?').join(', ')})
              FOR UPDATE`,
-            [empresaId, ids]
+            [Math.trunc(Number(empresaId)), ...ids]
         );
         const byId = new Map(products.map((product) => [Number(product.id), product]));
         const details = normalizedItems.map((item) => {
@@ -106,10 +132,7 @@ const crear = async ({ empresaId, usuarioId, caja = 'Caja principal', items, met
                  VALUES (?, ?, ?, ?, ?, ?, ?)`,
                 [saleResult.insertId, detail.product.id, detail.product.codigo, detail.product.nombre, detail.cantidad, detail.precioUnitario, detail.subtotal]
             );
-            await connection.query(
-                'UPDATE productos_producto SET stock = stock - ? WHERE id = ? AND empresa_id = ?',
-                [detail.cantidad, detail.product.id, empresaId]
-            );
+            await ajustarStock(connection, detail.product.id, empresaId, -detail.cantidad);
             await connection.query(
                 `INSERT INTO movimientos_inventario (empresa_id, producto_id, usuario_id, tipo, cantidad, referencia)
                  VALUES (?, ?, ?, 'VENTA', ?, ?)`,
@@ -137,6 +160,9 @@ const listar = async (empresaId, query = {}) => {
     const page = Math.max(Number(query.page) || 1, 1);
     const pageSize = Math.min(Math.max(Number(query.pageSize) || 25, 1), 100);
     const where = filters.join(' AND ');
+    /* LIMIT/OFFSET interpolados como enteros calculados (motores ligeros
+       de desarrollo no parsean LIMIT ? con placeholders). */
+    const paginacion = `LIMIT ${Math.trunc(pageSize)} OFFSET ${Math.trunc((page - 1) * pageSize)}`;
     const [countRows] = await conexion.query(`SELECT COUNT(*) AS total FROM ventas v WHERE ${where}`, params);
     let rows = [];
     try {
@@ -145,8 +171,8 @@ const listar = async (empresaId, query = {}) => {
                     u.usuario AS usuario_nombre
              FROM ventas v LEFT JOIN usuarios u ON u.id = v.usuario_id
              WHERE ${where}
-             ORDER BY v.fecha_creacion DESC, v.id DESC LIMIT ? OFFSET ?`,
-            [...params, pageSize, (page - 1) * pageSize]
+             ORDER BY v.fecha_creacion DESC, v.id DESC ${paginacion}`,
+            params
         );
     } catch (e) {
         [rows] = await conexion.query(
@@ -154,8 +180,8 @@ const listar = async (empresaId, query = {}) => {
                     u.usuario AS usuario_nombre
              FROM ventas v LEFT JOIN usuarios u ON u.id = v.usuario_id
              WHERE ${where}
-             ORDER BY v.fecha_creacion DESC, v.id DESC LIMIT ? OFFSET ?`,
-            [...params, pageSize, (page - 1) * pageSize]
+             ORDER BY v.fecha_creacion DESC, v.id DESC ${paginacion}`,
+            params
         );
         rows = rows.map((r) => ({ ...r, metodo_pago: 'EFECTIVO' }));
     }
@@ -172,7 +198,7 @@ const anular = async (id, empresaId, usuarioId) => {
         if (sale.estado === 'ANULADA') throw new Error('La venta ya está anulada');
         const [details] = await connection.query('SELECT * FROM venta_detalles WHERE venta_id = ?', [id]);
         for (const detail of details) {
-            await connection.query('UPDATE productos_producto SET stock = stock + ? WHERE id = ? AND empresa_id = ?', [detail.cantidad, detail.producto_id, empresaId]);
+            await ajustarStock(connection, detail.producto_id, empresaId, Number(detail.cantidad));
             await connection.query(
                 `INSERT INTO movimientos_inventario (empresa_id, producto_id, usuario_id, tipo, cantidad, referencia)
                  VALUES (?, ?, ?, 'ANULACION_VENTA', ?, ?)`,
@@ -207,10 +233,7 @@ const eliminar = async (id, empresaId, usuarioId) => {
         if (sale.estado !== 'ANULADA') {
             for (const detail of details) {
                 if (!detail.producto_id) continue;
-                await connection.query(
-                    'UPDATE productos_producto SET stock = stock + ? WHERE id = ? AND empresa_id = ?',
-                    [detail.cantidad, detail.producto_id, empresaId]
-                );
+                await ajustarStock(connection, detail.producto_id, empresaId, Number(detail.cantidad));
             }
         }
 

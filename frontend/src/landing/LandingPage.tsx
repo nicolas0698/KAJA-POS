@@ -7,16 +7,28 @@ const NAV = [
   { label: 'Ventajas', href: '#ventajas' }
 ];
 
+const BOTON_WSP = 'https://wa.me/573213775435?text=' + encodeURIComponent('Hola, me interesa KAJA');
+
+/* Burbuja de WhatsApp flotante (encima del chatbot, que vive abajo a la derecha). */
+function BotonWhatsApp() {
+  return (
+    <a
+      href={BOTON_WSP}
+      target="_blank"
+      rel="noreferrer"
+      aria-label="Contactar por WhatsApp"
+      className="fixed bottom-20 right-4 z-40 grid h-14 w-14 place-items-center rounded-full bg-[#25d366] text-2xl text-white shadow-lg shadow-emerald-900/40 transition hover:scale-110 hover:bg-[#20bd5a] sm:right-6"
+    >
+      <i className="fa-brands fa-whatsapp" aria-hidden="true" />
+    </a>
+  );
+}
+
 const MODULES = [
   {
     icon: 'fa-boxes-stacked',
     title: 'Inventario',
-    text: 'Consulta rapida del stock, categorias personalizadas y gestion de existencias.'
-  },
-  {
-    icon: 'fa-tags',
-    title: 'Productos',
-    text: 'Administra precios, categorias, estados y disponibilidad operativa.'
+    text: 'Productos, precios, categorias personalizadas y control del stock en un solo lugar.'
   },
   {
     icon: 'fa-file-invoice-dollar',
@@ -136,6 +148,7 @@ export function LandingPage() {
 
   return (
     <div className="min-h-screen">
+      <BotonWhatsApp />
       {/* NAV */}
       <header className="sticky top-0 z-40 border-b border-slate-800/60 bg-kaja-bg/80 backdrop-blur-xl">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3">
@@ -199,9 +212,16 @@ export function LandingPage() {
           <span className="inline-flex items-center gap-2 rounded-full border border-kaja-blue/40 bg-kaja-blue/10 px-3 py-1 text-xs font-bold uppercase tracking-wide text-kaja-blue">
             <i className="fa-solid fa-bolt" aria-hidden="true" /> Sistema de gestion empresarial
           </span>
-          <h1 className="mt-4 font-display text-5xl font-bold leading-none text-white sm:text-6xl">
-            KAJA
+          <h1 className="mt-4">
+            <img
+              src="/landing/assets/logo-kaja.png"
+              alt="KAJA - Sistema de gestion empresarial"
+              className="h-16 w-auto sm:h-20"
+            />
           </h1>
+          <p className="mt-3 font-display text-2xl font-semibold text-kaja-yellow sm:text-3xl">
+            Gestiona tu negocio con orden
+          </p>
           <p className="mt-4 max-w-xl text-base text-slate-300 sm:text-lg">
             Centraliza inventario, facturacion, usuarios, empresas y reportes en una plataforma clara
             para operar tu negocio con orden.
@@ -221,21 +241,6 @@ export function LandingPage() {
               Ver modulos
             </a>
           </div>
-
-          <dl className="mt-8 grid max-w-md grid-cols-3 gap-3 text-center">
-            <div className="rounded-kaja border border-slate-800/80 bg-slate-950/40 px-2 py-3">
-              <dt className="text-[10px] font-bold uppercase tracking-wide text-slate-500">Modulos</dt>
-              <dd className="text-xl font-bold text-white">7</dd>
-            </div>
-            <div className="rounded-kaja border border-slate-800/80 bg-slate-950/40 px-2 py-3">
-              <dt className="text-[10px] font-bold uppercase tracking-wide text-slate-500">Roles</dt>
-              <dd className="text-xl font-bold text-white">6</dd>
-            </div>
-            <div className="rounded-kaja border border-slate-800/80 bg-slate-950/40 px-2 py-3">
-              <dt className="text-[10px] font-bold uppercase tracking-wide text-slate-500">Permisos</dt>
-              <dd className="text-xl font-bold text-white">21</dd>
-            </div>
-          </dl>
         </div>
 
         {/* Mockup del panel */}
@@ -377,20 +382,14 @@ export function LandingPage() {
         <div className="kaja-panel bg-gradient-to-r from-kaja-blue/12 to-kaja-yellow/10 p-8 text-center">
           <h2 className="font-display text-3xl font-semibold text-white">Empieza a operar con KAJA</h2>
           <p className="mx-auto mt-2 max-w-xl text-sm text-slate-300">
-            Accede al panel o contactanos para conocer como KAJA se adapta a tu empresa.
+            Contactanos para conocer como KAJA se adapta a tu empresa.
           </p>
           <div className="mt-5 flex flex-wrap justify-center gap-3">
             <a
-              href="/panel/"
-              className="inline-flex h-11 items-center gap-2 rounded-kaja bg-kaja-yellow px-5 font-bold text-kaja-bg hover:bg-kaja-yellow-strong"
-            >
-              Abrir panel
-            </a>
-            <a
-              href="https://wa.me/573213775435"
+              href={BOTON_WSP}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex h-11 items-center gap-2 rounded-kaja border border-slate-600/70 px-5 font-semibold text-slate-200 hover:border-kaja-blue/60"
+              className="inline-flex h-11 items-center gap-2 rounded-kaja bg-[#25d366] px-5 font-bold text-white transition hover:bg-[#20bd5a]"
             >
               <i className="fa-brands fa-whatsapp" aria-hidden="true" /> 321 377 5435
             </a>
@@ -407,7 +406,15 @@ export function LandingPage() {
       <footer className="border-t border-slate-800/60 px-4 py-6">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 text-xs text-slate-500">
           <span>KAJA &middot; Sistema de gestion empresarial</span>
-          <span>React + Vite + Tailwind + PostgreSQL</span>
+          <span>
+            <a href={BOTON_WSP} target="_blank" rel="noreferrer" className="transition hover:text-kaja-yellow">
+              WhatsApp 321 377 5435
+            </a>
+            {' '}&middot;{' '}
+            <a href="mailto:jnvillalba98@gmail.com" className="transition hover:text-kaja-yellow">
+              jnvillalba98@gmail.com
+            </a>
+          </span>
         </div>
       </footer>
     </div>

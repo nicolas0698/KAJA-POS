@@ -9,6 +9,7 @@
 const env = require('../config/env');
 
 let pool, query, getConnection, convertPlaceholders, prepararSql;
+let readyPromise = null;
 
 if (process.env.USE_PG_MEM === 'true') {
   console.log('[pg-mem] Usando base de datos en memoria (no persistente).');
@@ -88,7 +89,10 @@ if (process.env.USE_PG_MEM === 'true') {
   const path = require('path');
   const migrationsDir = path.join(__dirname, '../../db/migrations');
   const files = fs.readdirSync(migrationsDir).filter(f => f.endsWith('.sql')).sort();
-  (async () => {
+  /* `ready` resuelve cuando las migraciones y el seed de desarrollo
+     terminaron. El server puede servir de una (los seeds son rapidos) y
+     los scripts como seed-dev o check esperan esta promesa. */
+  readyPromise = (async () => {
     for (const file of files) {
       let sql = fs.readFileSync(path.join(migrationsDir, file), 'utf8');
       // Remove function/trigger definitions that pg-mem doesn't support
@@ -103,15 +107,9 @@ if (process.env.USE_PG_MEM === 'true') {
         console.error('[pg-mem] Error en migración', file, ':', e.message.substring(0, 200));
       }
     }
-    // Seed dev user
-    const bcrypt = require('bcryptjs');
-    const hash = await bcrypt.hash('DevPassword123', 10);
-    try {
-      await pool.query(`INSERT INTO usuarios (usuario, password, nombre, empresa_id, rol, rol_id, activo) VALUES ('developer', '${hash}', 'Desarrollador KAJA', NULL, 'DESARROLLADOR', (SELECT id FROM roles WHERE nombre='DESARROLLADOR' LIMIT 1), 1) ON CONFLICT (usuario) DO NOTHING`);
-      console.log('[pg-mem] Usuario dev creado: developer / DevPassword123');
-    } catch (e) {
-      console.error('[pg-mem] Error creando dev user:', e.message.substring(0, 200));
-    }
+    // Seed de desarrollo: empresa casa KAJA + usuario desarrollador.
+    const { runSeedDev } = require('../services/seedDev');
+    await runSeedDev(pool);
   })();
 
   pool.getConnection = getConnection;
@@ -195,4 +193,4 @@ if (process.env.USE_PG_MEM === 'true') {
   pool.getConnection = getConnection;
 }
 
-module.exports = { pool, query, getConnection, convertPlaceholders, prepararSql };
+module.exports = { pool, query, getConnection, convertPlaceholders, prepararSql, ready: readyPromise };

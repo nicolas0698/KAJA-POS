@@ -9,7 +9,7 @@ const Categoria = {
                    LEFT JOIN productos_producto p ON p.categoria_id = c.id
                    WHERE c.empresa_id = ?`;
         if (activo !== '') { sql += ' AND c.activo = ?'; params.push(Number(activo) ? 1 : 0); }
-        sql += ' GROUP BY c.id ORDER BY c.nombre';
+        sql += ' GROUP BY c.id, c.empresa_id, c.nombre, c.icono, c.activo, c.fecha_creacion ORDER BY c.nombre';
         const [rows] = await conexion.query(sql, params);
         return rows;
     },

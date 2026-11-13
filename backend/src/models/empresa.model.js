@@ -3,9 +3,11 @@ const conexion = require('../config/conexion');
 const Empresa = {
     /* Si se pasa empresaId, solo devuelve ESA empresa (aislamiento entre
        clientes): cualquier rol distinto del desarrollador unicamente ve la
-       suya. Sin parametro, el desarrollador lista todas. */
+       suya. Sin parametro, el desarrollador lista todas, EXCEPTO la casa
+       matriz (es_casa = 1): es la empresa interna de la plataforma, no un
+       cliente, asi que no aparece en la seccion Empresas del panel. */
     async listar(empresaId = null) {
-        const where = empresaId ? 'WHERE id = ?' : '';
+        const where = empresaId ? 'WHERE id = ?' : 'WHERE es_casa = 0';
         const [rows] = await conexion.query(
             `SELECT id, nombre, nit, activo, plan, plan_vence, limite_usuarios, fecha_creacion
              FROM empresas
@@ -35,9 +37,11 @@ const Empresa = {
         return result.affectedRows > 0;
     },
 
+    /* La casa matriz (es_casa = 1) no se puede desactivar: es la empresa
+       interna de la plataforma y el desarrollador opera sobre ella. */
     async cambiarEstado(id, activo) {
         const [result] = await conexion.query(
-            'UPDATE empresas SET activo = ? WHERE id = ?',
+            'UPDATE empresas SET activo = ? WHERE id = ? AND es_casa = 0',
             [activo ? 1 : 0, id]
         );
         return result.affectedRows > 0;
@@ -72,10 +76,11 @@ const Empresa = {
     },
 
     /* Permite pasar una conexion concreta (transaccion) para que el borrado
-       en cascada y el DELETE final usen la MISMA sesion. */
+       en cascada y el DELETE final usen la MISMA sesion.
+       La casa matriz (es_casa = 1) no se puede eliminar nunca. */
     async eliminar(id, db = conexion) {
         const [result] = await db.query(
-            'DELETE FROM empresas WHERE id = ?',
+            'DELETE FROM empresas WHERE id = ? AND es_casa = 0',
             [id]
         );
         return result.affectedRows > 0;

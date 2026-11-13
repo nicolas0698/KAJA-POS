@@ -94,6 +94,16 @@ const eliminar = async (id) => {
     try {
         await connection.beginTransaction();
 
+        /* La casa matriz es la empresa interna de la plataforma: no se
+           elimina nunca (los clientes normales pasan sin problema). */
+        const [casa] = await connection.query(
+            'SELECT id FROM empresas WHERE id = ? AND es_casa = 1 LIMIT 1',
+            [id]
+        );
+        if (casa.length) {
+            throw new Error('La empresa matriz KAJA no se puede eliminar');
+        }
+
         for (const sql of DEPENDIENTES) {
             await connection.query(sql, [id]);
         }

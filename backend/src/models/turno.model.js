@@ -13,6 +13,8 @@ const listar = async (empresaId, query = {}) => {
     const pageSize = Math.min(Number(query.pageSize || 50), 200);
     const offset = (page - 1) * pageSize;
 
+    /* LIMIT/OFFSET interpolados como enteros calculados (motores ligeros
+       de desarrollo no parsean LIMIT ? con placeholders). */
     const [rows] = await conexion.query(
         `SELECT t.id, t.nombre, t.fecha, t.hora_inicio, t.hora_fin, t.estado, t.notas,
                 t.usuario_id, t.fecha_creacion,
@@ -21,8 +23,8 @@ const listar = async (empresaId, query = {}) => {
          LEFT JOIN usuarios u ON u.id = t.usuario_id
          WHERE ${filters.join(' AND ')}
          ORDER BY t.fecha DESC, t.hora_inicio ASC
-         LIMIT ? OFFSET ?`,
-        [...params, pageSize, offset]
+         LIMIT ${Math.trunc(pageSize)} OFFSET ${Math.trunc(offset)}`,
+        params
     );
     return rows;
 };

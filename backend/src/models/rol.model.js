@@ -1,17 +1,28 @@
 const conexion = require('../config/conexion');
 
 const Rol = {
+    /* Dos consultas simples + agrupado en JS: evita string_agg, que los
+       motores ligeros de desarrollo (pg-mem) no implementan, y es igual de
+       portable en PostgreSQL real. La tabla de roles es pequena. */
     async listar() {
-        const [rows] = await conexion.query(
-            `SELECT r.id, r.nombre, r.descripcion, r.activo,
-                    COALESCE(string_agg(p.codigo, ',' ORDER BY p.codigo), '') AS permisos
-             FROM roles r
-             LEFT JOIN rol_permisos rp ON rp.rol_id = r.id
-             LEFT JOIN permisos p ON p.id = rp.permiso_id
-             GROUP BY r.id
-             ORDER BY r.id`
+        const [roles] = await conexion.query(
+            'SELECT id, nombre, descripcion, activo FROM roles ORDER BY id'
         );
-        return rows.map((row) => ({ ...row, permisos: row.permisos ? row.permisos.split(',') : [] }));
+        const [asignados] = await conexion.query(
+            `SELECT rp.rol_id, p.codigo
+             FROM rol_permisos rp
+             JOIN permisos p ON p.id = rp.permiso_id
+             ORDER BY p.codigo`
+        );
+        const porRol = new Map();
+        for (const a of asignados || []) {
+            if (!porRol.has(a.rol_id)) porRol.set(a.rol_id, []);
+            porRol.get(a.rol_id).push(a.codigo);
+        }
+        return (roles || []).map((rol) => ({
+            ...rol,
+            permisos: porRol.get(rol.id) || []
+        }));
     },
 
     async actualizar(id, { nombre, descripcion, permisos }) {

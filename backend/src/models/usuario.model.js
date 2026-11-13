@@ -29,9 +29,11 @@ const Usuario = {
         const [countRows] = await conexion.query(`SELECT COUNT(*) AS total FROM usuarios u WHERE ${where}`, params);
         const offset = (Math.max(Number(page) || 1, 1) - 1) * Math.min(Math.max(Number(pageSize) || 25, 1), 100);
         const limit = Math.min(Math.max(Number(pageSize) || 25, 1), 100);
+        /* LIMIT/OFFSET interpolados como enteros calculados (motores ligeros
+           de desarrollo no parsean LIMIT ? con placeholders). */
         const [rows] = await conexion.query(
-            `${BASE_SELECT} WHERE ${where} ORDER BY u.${sortColumn} ${direction} LIMIT ? OFFSET ?`,
-            [...params, limit, offset]
+            `${BASE_SELECT} WHERE ${where} ORDER BY u.${sortColumn} ${direction} LIMIT ${Math.trunc(limit)} OFFSET ${Math.trunc(offset)}`,
+            params
         );
         return { rows, total: Number(countRows[0]?.total || 0), page: Math.floor(offset / limit) + 1, pageSize: limit };
     },

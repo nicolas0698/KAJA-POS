@@ -1,51 +1,32 @@
-/* Crea (o actualiza) el usuario desarrollador de la plataforma.
-   Idempotente: se puede ejecutar varias veces.
+/* Crea (o actualiza) el usuario desarrollador de la plataforma y su empresa
+   casa matriz "KAJA". La logica vive en src/services/seedDev.js para que el
+   arranque con pg-mem reutilice exactamente el mismo seed.
 
-   Uso:
-     pnpm -C backend seed:dev
+   - Con PostgreSQL real: ejecuta el seed directo.
+   - Con pg-mem (USE_PG_MEM=true): el pool ya aplico migraciones y seed al
+     inicializarse (es la promesa `ready`); aqui solo se espera para que el
+     script termine con exito visible. No re-seedea para evitar carreras.
+
+   Idempotente: se puede ejecutar varias veces.
+   Uso: pnpm -C backend seed:dev
    Requiere DEV_USER y DEV_PASSWORD en .env.
 */
-const bcrypt = require('bcryptjs');
-const env = require('../src/config/env');
-const { pool } = require('../src/db/pool');
+const { pool, ready } = require('../src/db/pool');
+const { runSeedDev } = require('../src/services/seedDev');
 
-async function main() {
-  const usuario = env.devUser.trim();
-  const password = env.devPassword;
+const usarPgMem = process.env.USE_PG_MEM === 'true';
 
-  if (!usuario || !password) {
-    throw new Error('Define DEV_USER y DEV_PASSWORD en backend/.env');
-  }
-  if (password.length < 8) {
-    throw new Error('DEV_PASSWORD debe tener al menos 8 caracteres');
-  }
-
-  const rolResult = await pool.query('SELECT id FROM roles WHERE nombre = $1', ['DESARROLLADOR']);
-  const rolId = rolResult.rows[0]?.id ?? null;
-  const hash = await bcrypt.hash(password, 10);
-
-  const result = await pool.query(
-    `INSERT INTO usuarios (usuario, password, nombre, empresa_id, rol, rol_id, activo)
-     VALUES ($1, $2, $3, NULL, 'DESARROLLADOR', $4, 1)
-     ON CONFLICT (usuario) DO UPDATE
-       SET password = EXCLUDED.password,
-           nombre = EXCLUDED.nombre,
-           rol = 'DESARROLLADOR',
-           rol_id = EXCLUDED.rol_id,
-           activo = 1
-     RETURNING id, usuario, rol`,
-    [usuario, hash, 'Desarrollador KAJA', rolId]
-  );
-
-  const row = result.rows[0];
-  console.log(`[seed:dev] Usuario listo: ${row.usuario} (id ${row.id}, rol ${row.rol})`);
-}
-
-main()
-  .catch((error) => {
+(async () => {
+  try {
+    if (usarPgMem && ready) {
+      await ready;
+    } else {
+      await runSeedDev(pool);
+    }
+  } catch (error) {
     console.error('[seed:dev] Error:', error.message);
     process.exitCode = 1;
-  })
-  .finally(async () => {
+  } finally {
     await pool.end().catch(() => {});
-  });
+  }
+})();

@@ -77,7 +77,12 @@ const Producto = {
         const safePage = Math.max(Number(page) || 1, 1);
         const safePageSize = Math.min(Math.max(Number(pageSize) || 25, 1), 100);
         const [countRows] = await conexion.query(`SELECT COUNT(*) AS total FROM productos_producto p WHERE ${where}`, params);
-        const [rows] = await conexion.query(`${baseSelect} LIMIT ? OFFSET ?`, [...params, safePageSize, (safePage - 1) * safePageSize]);
+        /* LIMIT/OFFSET interpolados como enteros calculados (motores ligeros
+           de desarrollo no parsean LIMIT ? con placeholders). */
+        const [rows] = await conexion.query(
+            `${baseSelect} LIMIT ${Math.trunc(safePageSize)} OFFSET ${Math.trunc((safePage - 1) * safePageSize)}`,
+            params
+        );
         return { rows, total: Number(countRows[0]?.total || 0), page: safePage, pageSize: safePageSize };
     },
 

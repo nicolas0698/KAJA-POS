@@ -1,9 +1,13 @@
 /* Verificacion rapida de la conexion y del esquema.
    `pnpm -C backend check` debe terminar con codigo 0. */
-const { pool } = require('./db/pool');
+const { pool, ready } = require('./db/pool');
 const env = require('./config/env');
 
 async function main() {
+  /* Con pg-mem las migraciones y el seed corren al inicializar el pool:
+     esperarlos evita consultar tablas que aun no existen. */
+  if (ready) await ready.catch(() => {});
+
   let version = { rows: [{ version: 'PostgreSQL (version no disponible)' }] };
   try {
     version = await pool.query('SELECT version() AS version');

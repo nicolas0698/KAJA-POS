@@ -132,6 +132,9 @@ const eliminar = async (req, res) => {
         /* Si MySQL sigue bloqueando el borrado se informa el motivo real en
            lugar del generico "No se pudo eliminar". */
         if (error.notFound) return res.status(404).json({ mensaje: 'Empresa no encontrada' });
+        if (/empresa matriz/i.test(error.message || '')) {
+            return res.status(403).json({ mensaje: error.message });
+        }
         console.error('[empresas] No se pudo eliminar la empresa', req.params.id, error.code || error.message);
         return res.status(500).json({
             mensaje: 'No se pudo eliminar la empresa',
