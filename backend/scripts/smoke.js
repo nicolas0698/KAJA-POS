@@ -150,7 +150,7 @@ async function probarCategorias() {
   marca(r.status === 201 || r.status === 200, 'POST /categorias (crear)', JSON.stringify(r.data));
 
   if (catId) {
-    r = await request('PUT', `/api/categorias/${catId}`, { body: { nombre: 'SMOKE-EDITADA', icono: 'fa-tags' } });
+    r = await request('PUT', `/api/categorias/${catId}`, { body: { nombre: `SMOKE-EDITADA-${Date.now()}`, icono: 'fa-tags' } });
     marca(r.status === 200, 'PUT /categorias/:id', JSON.stringify(r.data));
     r = await request('PATCH', `/api/categorias/${catId}/estado`, { body: { activo: false } });
     marca(r.status === 200, 'PATCH /categorias/:id/estado (desactivar)', JSON.stringify(r.data));
