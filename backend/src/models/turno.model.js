@@ -65,7 +65,6 @@ const eliminar = async (id, empresaId) => {
    Recibe celdas { usuario_id, fecha, turno } y sincroniza lo que haya cambiado:
    si el turno viene vacio se elimina; si ya existe se actualiza. */
 const asignar = async (empresaId, { desde, hasta, celdas }) => {
-    console.log('[MODELO ASIGNAR] empresaId:', empresaId, 'desde:', desde, 'hasta:', hasta, 'celdas count:', celdas.length, 'first celda:', JSON.stringify(celdas[0]));
     const inicio = String(desde || '').trim();
     const fin = String(hasta || '').trim();
     if (!inicio || !fin) throw new Error('Se necesita el rango de fechas');
@@ -135,7 +134,6 @@ const asignar = async (empresaId, { desde, hasta, celdas }) => {
             `SELECT id FROM usuarios WHERE empresa_id = ? AND id IN (${placeholders})`,
             [empresaId, ...usuarioIds]
         );
-        console.log('[DEBUG LOTE1] usuarioIds:', usuarioIds, '-> found:', usuarios.length, 'valid ids:', [...new Set(usuarios.map(u => Number(u.id)))]);
         const usuariosValidos = new Set(usuarios.map((u) => Number(u.id)));
 
         /* LOTE 2: de una sola vez, los turnos que ya existen en el rango. */
@@ -146,7 +144,6 @@ const asignar = async (empresaId, { desde, hasta, celdas }) => {
              WHERE empresa_id = ? AND fecha >= ? AND fecha <= ? AND usuario_id IN (${placeholders2})`,
             [empresaId, inicio, fin, ...usuarioIds]
         );
-        console.log('[DEBUG LOTE2] existentes count:', existentes.length, 'usuarioIds:', usuarioIds);
         /* Mapa por usuario+fecha. Si hubiera filas duplicadas se conserva la
            primera, igual que el antiguo LIMIT 1 por celda.
            IMPORTANTE: normalizamos la fecha a YYYY-MM-DD para que el mapa
@@ -157,35 +154,27 @@ const asignar = async (empresaId, { desde, hasta, celdas }) => {
             const clave = `${Number(fila.usuario_id)}|${fKey}`;
             if (!porCelda.has(clave)) porCelda.set(clave, fila);
         }
-        console.log('[DEBUG porCelda] size:', porCelda.size, 'claves:', [...porCelda.keys()]);
 
         await conn.beginTransaction();
 
         for (const { usuarioId, fecha, turno } of validas) {
-            console.log('[DEBUG loop start] validas entry:', { usuarioId, fecha, turno });
 
             /* El usuario debe existir y pertenecer a la empresa */
             if (!usuariosValidos.has(usuarioId)) {
-                console.log('[DEBUG omitido] usuario no valido:', usuarioId);
                 resumen.omitidos++;
                 continue;
             }
 
             const clave = `${usuarioId}|${fecha}`;
             const existente = porCelda.get(clave);
-            console.log('[DEBUG existente found]', !!existente, 'clave:', clave, 'porCelda keys count:', porCelda.size, 'existente.fecha:', existente?.fecha);
 
             /* Celda vacia = quitar el turno de ese dia */
             if (!turno) {
-                console.log('[DEBUG celda vacia] existente:', !!existente);
                 if (existente) {
-                    console.log('[DEBUG DELETE] borrando id=', existente.id);
                     await conn.query('DELETE FROM turnos WHERE id = ? AND empresa_id = ?', [existente.id, empresaId]);
                     porCelda.delete(clave);
                     resumen.eliminados++;
-                    console.log('[DEBUG después DELETE] eliminados:', resumen.eliminados);
                 } else {
-                    console.log('[DEBUG DELETE] no hay existente para clave:', clave);
                 }
                 continue;
             }
