@@ -94,13 +94,15 @@ export function LoginPage() {
           <div className="absolute bottom-0 right-0 h-96 w-96 rounded-full bg-kaja-yellow/20 blur-3xl" />
         </div>
         <div className="relative z-10 flex items-center gap-3">
-          <img src="/landing/assets/logo-kaja.png" alt="Logo KAJA" className="h-14 w-auto object-contain" />
-          <div>
-            <strong className="block font-display text-2xl leading-none text-white">KAJA</strong>
-            <small className="text-xs text-slate-400">Sistema de gestion empresarial</small>
-          </div>
+          <img src="/landing/assets/logo-kaja.png" alt="Logo KAJA" className="h-20 w-auto object-contain" />
         </div>
         <div className="relative z-10">
+          <a
+            href="/landing/"
+            className="mb-6 inline-flex items-center gap-2 text-xs font-semibold text-slate-400 transition hover:text-kaja-yellow"
+          >
+            <i className="fa-solid fa-arrow-left" aria-hidden="true" /> Volver al sitio
+          </a>
           <h2 className="font-display text-4xl font-semibold leading-tight text-white">
             Gestiona tu negocio con <span className="text-kaja-yellow">orden</span>
           </h2>
@@ -123,12 +125,22 @@ export function LoginPage() {
       <main className="flex items-center justify-center px-4 py-10 sm:px-8">
         <div className="w-full max-w-md">
           {/* Logo mobile */}
-          <div className="mb-8 flex items-center gap-3 lg:hidden">
-            <img src="/landing/assets/logo-kaja.png" alt="Logo KAJA" className="h-12 w-auto object-contain" />
-            <div>
-              <strong className="block font-display text-xl leading-none text-white">KAJA</strong>
-              <small className="text-xs text-slate-400">Sistema de gestion empresarial</small>
-            </div>
+          <div className="mb-8 flex items-center justify-between gap-4 lg:hidden">
+            <img src="/landing/assets/logo-kaja.png" alt="Logo KAJA" className="h-16 w-auto object-contain" />
+            <a
+              href="/landing/"
+              className="inline-flex items-center gap-2 text-xs font-semibold text-slate-400 transition hover:text-kaja-yellow"
+            >
+              <i className="fa-solid fa-arrow-left" aria-hidden="true" /> Volver al sitio
+            </a>
+          </div>
+          <div className="mb-6 hidden items-center justify-end lg:flex">
+            <a
+              href="/landing/"
+              className="inline-flex items-center gap-2 text-xs font-semibold text-slate-400 transition hover:text-kaja-yellow"
+            >
+              <i className="fa-solid fa-arrow-left" aria-hidden="true" /> Volver al sitio
+            </a>
           </div>
 
           <div className="mb-6">

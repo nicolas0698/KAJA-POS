@@ -87,9 +87,13 @@ const actualizar = async (req, res) => {
         const rol = String(req.usuario?.rol || '').toUpperCase();
         const esDev = ['DESARROLLADOR', 'DEVELOPER'].includes(rol);
 
-        /* PLAN (fase 3): solo el desarrollador puede cambiarlo. Un
-           administrador que mande "plan: PRO" en el body simplemente lo ignora. */
-        if (esDev && (plan !== undefined || plan_vence !== undefined || limite_usuarios !== undefined)) {
+        /* PLAN (fase 3): SOLO el desarrollador puede cambiarlo. Si un no-dev
+           manda "plan" en el body se rechaza explicitamente (no se ignora
+           silenciosamente). */
+        if (plan !== undefined || plan_vence !== undefined || limite_usuarios !== undefined) {
+            if (!esDev) {
+                return res.status(403).json({ mensaje: 'Solo el desarrollador puede cambiar el plan o los limites de una empresa' });
+            }
             if (plan !== undefined && !['FREE', 'PRO'].includes(String(plan).toUpperCase())) {
                 return res.status(400).json({ mensaje: 'El plan debe ser FREE o PRO' });
             }
@@ -103,6 +107,15 @@ const actualizar = async (req, res) => {
                 accion: 'PLAN_ACTUALIZADO',
                 detalle: `Plan=${plan ?? 'sin cambio'}, vence=${plan_vence ?? 'sin cambio'}, limite=${limite_usuarios ?? 'sin cambio'}`
             });
+            // Notificacion a la empresa
+            try {
+                const Notificacion = require('../models/notificacion.model');
+                await Notificacion.crear(req.params.id, {
+                    tipo: 'PLAN',
+                    titulo: 'Plan actualizado',
+                    mensaje: plan ? `Tu plan cambio a ${String(plan).toUpperCase()}.` : 'Los limites de tu plan fueron actualizados.'
+                });
+            } catch (e) { /* no bloquear */ }
         }
 
         const ok = await EmpresaService.actualizar(req.params.id, { nombre, nit });
