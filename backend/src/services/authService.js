@@ -85,38 +85,13 @@ const obtenerPermisos = async (rolId, rolNombre) => {
     );
 
     const permisos = rows.map((row) => row.codigo);
+    /* La BD es la fuente de verdad. Solo se usan defaults si el rol
+       no tiene NINGUN permiso asignado (rol nuevo sin seed). */
+    if (permisos.length > 0) return permisos;
+
     const defaultPermisos = DEFAULT_ROLE_PERMISSIONS[roleName] || [];
-    if (!defaultPermisos.length) return permisos;
+    return defaultPermisos;
 
-    const merged = new Set(permisos);
-    defaultPermisos.forEach((permiso) => merged.add(permiso));
-
-    const roleId = Number(rolId) || (roleName ? Number((await conexion.query('SELECT id FROM roles WHERE nombre = ? LIMIT 1', [roleName]))[0]?.[0]?.id) : null);
-
-    /* 5.4: el INSERT de permisos por defecto solo se ejecuta la PRIMERA vez
-       que se detecta un hueco para ese rol (antes: en CADA login). La
-       seleccion de arriba sigue corriendo siempre para respetar los cambios
-       hechos desde la consola de roles. */
-    if (roleId && !rolesSembrados.has(roleId) && defaultPermisos.some((permiso) => !permisos.includes(permiso))) {
-        try {
-            for (const permiso of defaultPermisos) {
-                if (!permisos.includes(permiso)) {
-                    await conexion.query(
-                        `INSERT INTO rol_permisos (rol_id, permiso_id)
-                         SELECT CAST(? AS INTEGER), p.id
-                         FROM permisos p
-                         WHERE p.codigo = ?
-                         ON CONFLICT DO NOTHING`,
-                        [roleId, permiso]
-                    );
-                }
-            }
-        } finally {
-            rolesSembrados.add(roleId);
-        }
-    }
-
-    return Array.from(merged);
 };
 
 const login = async (usuario, password) => {

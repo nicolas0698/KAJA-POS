@@ -1,10 +1,12 @@
-/* VERIFICA PERMISOS POR ROL. ADMINISTRADOR Y EDITOR TIENEN ACCESO GENERAL */
+/* VERIFICA PERMISOS POR ROL. */
 const requirePermission = (...permissionsRequired) => {
     return (req, res, next) => {
         const permissions = Array.isArray(req.usuario?.permisos) ? req.usuario.permisos : [];
         const rol = String(req.usuario?.rol || '').toUpperCase();
-        const esPrivilegiado = rol === 'ADMINISTRADOR' || rol === 'EDITOR' || rol === 'DESARROLLADOR' || rol === 'DEVELOPER';
-        const permitido = esPrivilegiado || permissionsRequired.some((permiso) => permissions.includes(permiso));
+        /* Solo el desarrollador (plataforma) tiene acceso total por rol. */
+        const esDesarrollador = rol === 'DESARROLLADOR' || rol === 'DEVELOPER';
+
+        const permitido = esDesarrollador || permissionsRequired.some((permiso) => permissions.includes(permiso));
 
         if (!permitido) {
             return res.status(403).json({ mensaje: 'No tienes permisos para realizar esta accion' });
