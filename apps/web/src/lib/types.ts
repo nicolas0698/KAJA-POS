@@ -1,0 +1,231 @@
+/* Tipos del contrato de API (ver PLAN-MIGRACION §4).
+   Los valores monetarios llegan como number o string segun el motor;
+   se normalizan con Number() en los formateadores. */
+
+export type Rol =
+  | 'ADMINISTRADOR'
+  | 'CAJERO'
+  | 'INVENTARIO'
+  | 'EDITOR'
+  | 'DESARROLLADOR'
+  | 'DEVELOPER'
+  | 'INVITADO'
+  | string;
+
+export interface EmpresaUsuario {
+  id: number;
+  usuario: string;
+  nombre: string;
+  rol: Rol;
+}
+
+export interface Empresa {
+  id: number;
+  nombre: string;
+  nit: string;
+  activo?: number;
+  plan?: 'FREE' | 'PRO';
+  plan_vence?: string | null;
+  limite_usuarios?: number;
+  direccion?: string | null;
+  telefono?: string | null;
+  regimen?: string | null;
+  resolucion?: string | null;
+  prefijo?: string | null;
+  usuarios?: EmpresaUsuario[];
+}
+
+export interface SessionUser {
+  id: number;
+  usuario: string;
+  username?: string;
+  nombre?: string;
+  email?: string | null;
+  telefono?: string | null;
+  rol: Rol;
+  permisos?: string[];
+  empresa?: Empresa | null;
+}
+
+export interface LoginResponse {
+  mensaje: string;
+  token: string;
+  usuario: SessionUser;
+}
+
+export interface CompanyLoginResponse {
+  mensaje: string;
+  empresa: Empresa;
+}
+
+export interface MeResponse {
+  usuario: SessionUser;
+  plan?: { plan: 'FREE' | 'PRO'; plan_vence: string | null; limite_usuarios: number } | null;
+}
+
+export interface Categoria {
+  id: number;
+  empresa_id?: number;
+  nombre: string;
+  icono?: string | null;
+  activo: number;
+  productos?: number | string;
+  productos_count?: number | string;
+}
+
+export interface Producto {
+  id: number;
+  empresa_id?: number;
+  codigo: string;
+  nombre: string;
+  descripcion?: string | null;
+  categoria?: string | null;
+  categoria_id?: number | null;
+  categoria_icono?: string | null;
+  precio_compra: number | string;
+  precio: number | string;
+  precio_venta?: number | string;
+  utilidad?: number | string;
+  margen_utilidad?: number | string;
+  stock: number;
+  activo: number;
+  fecha_creacion?: string;
+  updated_at?: string;
+}
+
+export interface ProductoInput {
+  codigo?: string;
+  nombre: string;
+  descripcion?: string | null;
+  categoria?: string | null;
+  categoria_id?: number | null;
+  precio_compra: number;
+  precio: number;
+  stock: number;
+  activo?: number;
+}
+
+export interface Paged<T> {
+  data: T[];
+  meta: {
+    total: number;
+    page: number;
+    pageSize: number;
+    empresa_id?: number;
+  };
+}
+
+export interface VentaDetalle {
+  id: number;
+  venta_id: number;
+  producto_id: number | null;
+  codigo: string;
+  nombre_producto: string;
+  cantidad: number;
+  precio_unitario: number | string;
+  subtotal: number | string;
+}
+
+export interface Venta {
+  id: number;
+  empresa_id: number;
+  usuario_id: number | null;
+  numero_factura: string;
+  caja: string;
+  metodo_pago: string;
+  subtotal: number | string;
+  iva: number | string;
+  total: number | string;
+  estado: 'EMITIDA' | 'ANULADA';
+  fecha_creacion: string;
+  fecha_anulacion?: string | null;
+  usuario?: string | null;
+  usuario_nombre?: string | null;
+  detalles?: VentaDetalle[];
+}
+
+export interface VentaItemInput {
+  producto_id: number;
+  cantidad: number;
+}
+
+export interface Turno {
+  id: number;
+  empresa_id: number;
+  nombre: string;
+  fecha: string;
+  hora_inicio: string;
+  hora_fin: string;
+  usuario_id: number | null;
+  estado: 'PROGRAMADO' | 'EN_CURSO' | 'CERRADO';
+  notas?: string | null;
+  fecha_creacion?: string;
+  empleado?: string | null;
+  cajero?: string | null;
+  cajero_usuario?: string | null;
+}
+
+export interface EmpleadoTurno {
+  id: number;
+  usuario: string;
+  nombre: string;
+  rol: Rol;
+}
+
+export interface ResumenTurnos {
+  mensaje: string;
+  creados: number;
+  actualizados: number;
+  eliminados: number;
+  omitidos: number;
+}
+
+export interface Usuario {
+  id: number;
+  usuario: string;
+  nombre: string | null;
+  email: string | null;
+  telefono: string | null;
+  empresa_id: number | null;
+  empresa_nombre?: string | null;
+  rol: Rol;
+  rol_id?: number | null;
+  activo: number;
+  fecha_creacion?: string;
+  updated_at?: string;
+}
+
+export interface RolSistema {
+  id: number;
+  nombre: string;
+  descripcion: string | null;
+  activo: number;
+  /** MySQL legacy puede devolver GROUP_CONCAT (texto); React lo normaliza. */
+  permisos: string[] | string;
+}
+
+export interface DashboardData {
+  kpis: {
+    facturas: number | string;
+    ventas: number | string;
+    ticket_promedio: number | string;
+    utilidad: number | string;
+    costo_total: number | string;
+  };
+  ventas_por_dia: Array<{ fecha: string; facturas: number | string; total: number | string }>;
+  top_productos: Array<{
+    producto_id: number;
+    nombre: string;
+    unidades: number | string;
+    total: number | string;
+    utilidad: number | string;
+  }>;
+  stock_por_nivel: {
+    alto: number | string | null;
+    medio: number | string | null;
+    bajo: number | string | null;
+    total: number | string | null;
+  };
+  alertas: Array<{ id: number; codigo: string; nombre: string; stock: number }>;
+  ventas_por_categoria: Array<{ categoria: string; total: number | string }>;
+}

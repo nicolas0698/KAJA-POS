@@ -19,7 +19,7 @@ yarn.lock
 # Logs y PID del servidor local
 # ==========================================================
 *.log
-srv.pid
+*.pid
 
 # ==========================================================
 # Artefactos de compilacion (Java/Maven, por si vuelven)

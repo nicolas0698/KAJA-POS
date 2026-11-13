@@ -1,0 +1,13 @@
+.git
+.gitignore
+node_modules
+**/node_modules
+**/dist
+backend/*
+!backend/package.json
+frontend
+*.md
+!apps/api/db/migrations/*.sql
+.env
+.env.*
+docs

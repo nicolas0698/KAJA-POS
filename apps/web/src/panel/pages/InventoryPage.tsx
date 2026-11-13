@@ -1,0 +1,1247 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { api, ApiError } from '../../lib/api';
+import type { Categoria, Producto } from '../../lib/types';
+import { formatMoney, formatNumber, toNumber } from '../../lib/format';
+import { inferCategoryIcon, isFaClass } from '../../lib/categories';
+import { useProducts, useCategories } from '../hooks/useInventario';
+import { useAuth } from '../store/auth';
+import {
+  Badge,
+  Button,
+  Card,
+  EmptyState,
+  Input,
+  Modal,
+  Spinner,
+  Textarea,
+  useToast
+} from '../components/ui';
+
+/* =========================================================================
+   INVENTARIO — paridad con la sección `inventario` del panel legacy
+   (frontend/panel/js/main.js:3350-3684 y 993-1331).
+
+   Conserva:
+   - Filtro por categoría y atajo "Bajo stock" (stock <= 5).
+   - Búsqueda por nombre, código, descripción o categoría.
+   - Filtros por columna estilo Excel.
+   - Orden por producto, código, stock o precio.
+   - Paginación en cliente de 20 por página.
+   - Lector de código de barras con autoenvío a los 400 ms.
+   - CRUD de productos con código automático PRD-00001.
+   - Gestión de categorías (crear, editar, desactivar).
+   - Importación Excel en base64, plantilla y exportación.
+   ========================================================================= */
+
+type SortCampo = 'id' | 'codigo' | 'nombre' | 'stock' | 'precio';
+type SortDireccion = 'asc' | 'desc';
+type ColumnaFiltro = 'codigo' | 'nombre' | 'categoria' | 'stock' | 'precio' | 'estado';
+
+const PAGE_SIZE = 20;
+
+function normalizar(texto: string | null | undefined): string {
+  return String(texto || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .trim()
+    .toLowerCase();
+}
+
+function leerOrdenGuardado(): { campo: SortCampo; direccion: SortDireccion } {
+  const raw = localStorage.getItem('kajaInventarioOrden') || '';
+  const [campo, direccion] = raw.split('|');
+  const campos: SortCampo[] = ['id', 'codigo', 'nombre', 'stock', 'precio'];
+  return {
+    campo: campos.includes(campo as SortCampo) ? (campo as SortCampo) : 'id',
+    direccion: direccion === 'desc' ? 'desc' : 'asc'
+  };
+}
+
+function leerComoBase64(archivo: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const lector = new FileReader();
+    lector.onerror = () => reject(new Error('No se pudo leer el archivo'));
+    lector.onload = () => {
+      const resultado = String(lector.result || '');
+      resolve(resultado.includes(',') ? resultado.split(',')[1] : resultado);
+    };
+    lector.readAsDataURL(archivo);
+  });
+}
+
+function codigoSiguiente(productos: Producto[]): string {
+  let maximo = 0;
+  productos.forEach((producto) => {
+    const id = Number(producto.id || 0);
+    if (id > maximo) maximo = id;
+    const match = String(producto.codigo || '').match(/PRD-(\d+)/i);
+    if (match) {
+      const numero = Number.parseInt(match[1], 10);
+      if (numero > maximo) maximo = numero;
+    }
+  });
+  return `PRD-${String(maximo + 1).padStart(5, '0')}`;
+}
+
+interface FormProducto {
+  codigo: string;
+  nombre: string;
+  categoriaSel: string;
+  categoriaManual: string;
+  descripcion: string;
+  precio_compra: string;
+  precio: string;
+  stock: string;
+  activo: boolean;
+}
+
+function formVacio(productos: Producto[]): FormProducto {
+  return {
+    codigo: codigoSiguiente(productos),
+    nombre: '',
+    categoriaSel: '',
+    categoriaManual: '',
+    descripcion: '',
+    precio_compra: '0',
+    precio: '0',
+    stock: '0',
+    activo: true
+  };
+}
+
+function formDesdeProducto(producto: Producto): FormProducto {
+  return {
+    codigo: producto.codigo || '',
+    nombre: producto.nombre || '',
+    categoriaSel: producto.categoria_id ? String(producto.categoria_id) : '',
+    categoriaManual: '',
+    descripcion: producto.descripcion || '',
+    precio_compra: String(Number(producto.precio_compra || 0)),
+    precio: String(Number(producto.precio || 0)),
+    stock: String(Number(producto.stock || 0)),
+    activo: Number(producto.activo ?? 1) === 1
+  };
+}
+
+export function InventoryPage() {
+  const { empresa, role, user, isGuest, isPrivileged, isPro, can } = useAuth();
+  const toast = useToast();
+  const queryClient = useQueryClient();
+
+  const puedeCrear = !isGuest && (isPrivileged || can('PRODUCTO_CREAR'));
+  const puedeEditar = !isGuest && (isPrivileged || can('PRODUCTO_EDITAR'));
+  const puedeDesactivar = !isGuest && (isPrivileged || can('PRODUCTO_DESACTIVAR'));
+
+  const usuarioLabel = isGuest
+    ? 'Invitado'
+    : user?.nombre || user?.username || user?.usuario || 'Usuario';
+  const rolLabel = isGuest ? 'INVITADO' : String(role || 'USUARIO');
+
+  const productosQuery = useProducts(!isGuest);
+  const categoriasQuery = useCategories(!isGuest);
+
+  const productos = useMemo(() => productosQuery.data || [], [productosQuery.data]);
+  const categorias = useMemo(() => categoriasQuery.data || [], [categoriasQuery.data]);
+
+  /* Caché compatible con el panel legacy durante la convivencia. */
+  useEffect(() => {
+    if (!isGuest && productosQuery.data) {
+      localStorage.setItem('kajaProductos', JSON.stringify(productosQuery.data));
+    }
+  }, [productosQuery.data, isGuest]);
+
+  const [activeCategory, setActiveCategory] = useState('Todos');
+  const [search, setSearch] = useState('');
+  const [filtros, setFiltros] = useState<Partial<Record<ColumnaFiltro, string>>>({});
+  const ordenInicial = useMemo(leerOrdenGuardado, []);
+  const [sortCampo, setSortCampo] = useState<SortCampo>(ordenInicial.campo);
+  const [sortDireccion, setSortDireccion] = useState<SortDireccion>(ordenInicial.direccion);
+  const [page, setPage] = useState(1);
+
+  const [productoEditando, setProductoEditando] = useState<Producto | null>(null);
+  const [productoModalOpen, setProductoModalOpen] = useState(false);
+  const [form, setForm] = useState<FormProducto>(() => formVacio([]));
+  const [guardando, setGuardando] = useState(false);
+
+  const [categoriasModalOpen, setCategoriasModalOpen] = useState(false);
+  const [nuevaCategoria, setNuevaCategoria] = useState('');
+  const [categoriaEditandoId, setCategoriaEditandoId] = useState<number | null>(null);
+  const [categoriaEditandoNombre, setCategoriaEditandoNombre] = useState('');
+  const [creandoCategoria, setCreandoCategoria] = useState(false);
+
+  const [barcode, setBarcode] = useState('');
+  const [barcodeStatus, setBarcodeStatus] = useState<{ texto: string; tono: 'ok' | 'error' | 'warn' }>({
+    texto: 'Listo',
+    tono: 'ok'
+  });
+  const [limiteAviso, setLimiteAviso] = useState<string | null>(null);
+  const barcodeTimer = useRef<number | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [importando, setImportando] = useState(false);
+
+  const refrescar = useCallback(() => {
+    queryClient.invalidateQueries({ queryKey: ['products'] });
+    queryClient.invalidateQueries({ queryKey: ['categories'] });
+    /* El dashboard y los reportes dependen del inventario: se recalculan
+       después de cada alta, edición, importación o escaneo. */
+    queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+    queryClient.invalidateQueries({ queryKey: ['sales'] });
+  }, [queryClient]);
+
+  const cambiarSort = (campo: SortCampo) => {
+    const siguiente: SortDireccion =
+      sortCampo === campo && sortDireccion === 'asc' ? 'desc' : 'asc';
+    setSortCampo(campo);
+    setSortDireccion(siguiente);
+    localStorage.setItem('kajaInventarioOrden', `${campo}|${siguiente}`);
+  };
+
+  const setFiltro = (columna: ColumnaFiltro, valor: string) => {
+    setFiltros((prev) => ({ ...prev, [columna]: valor }));
+    setPage(1);
+  };
+
+  const filtrados = useMemo(() => {
+    let items = [...productos];
+
+    if (activeCategory === 'Bajo stock') {
+      items = items.filter((producto) => toNumber(producto.stock) <= 5);
+    } else if (activeCategory && activeCategory !== 'Todos') {
+      items = items.filter(
+        (producto) => normalizar(producto.categoria || 'General') === normalizar(activeCategory)
+      );
+    }
+
+    const q = normalizar(search);
+    if (q) {
+      items = items.filter(
+        (producto) =>
+          normalizar(producto.nombre).includes(q) ||
+          normalizar(producto.codigo).includes(q) ||
+          normalizar(producto.descripcion).includes(q) ||
+          normalizar(producto.categoria).includes(q)
+      );
+    }
+
+    Object.entries(filtros).forEach(([columna, valor]) => {
+      if (!valor) return;
+      const v = normalizar(valor);
+      items = items.filter((producto) => {
+        if (columna === 'estado') {
+          const estado = Number(producto.activo ?? 1) === 1 ? 'Activo' : 'Inactivo';
+          return normalizar(estado).includes(v);
+        }
+        const campo = columna as keyof Producto;
+        return normalizar(String(producto[campo] ?? '')).includes(v);
+      });
+    });
+
+    const copia = [...items];
+    copia.sort((a, b) => {
+      const va = a[sortCampo] ?? a.codigo ?? a.nombre ?? a.categoria ?? '';
+      const vb = b[sortCampo] ?? b.codigo ?? b.nombre ?? b.categoria ?? '';
+      const numA = Number(va);
+      const numB = Number(vb);
+      const esNumero = !Number.isNaN(numA) && !Number.isNaN(numB);
+      if (esNumero) {
+        return sortDireccion === 'asc' ? numA - numB : numB - numA;
+      }
+      return sortDireccion === 'asc'
+        ? String(va).localeCompare(String(vb), 'es')
+        : String(vb).localeCompare(String(va), 'es');
+    });
+    return copia;
+  }, [productos, activeCategory, search, filtros, sortCampo, sortDireccion]);
+
+  const pageCount = Math.max(1, Math.ceil(filtrados.length / PAGE_SIZE));
+  const currentPage = Math.min(page, pageCount);
+  const visibles = filtrados.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
+
+  useEffect(() => {
+    if (page > pageCount) setPage(pageCount);
+  }, [page, pageCount]);
+
+  /* -----------------------------------------------------------------------
+     LECTOR DE CÓDIGO DE BARRAS
+     Los lectores USB actúan como teclado: se espera 400 ms sin teclas para
+     considerar terminado el envío, igual que el legacy.
+     ----------------------------------------------------------------------- */
+  const procesarCodigo = useCallback(
+    async (codigo: string) => {
+      const limpio = codigo.trim();
+      if (limpio.length < 8 || limpio.length > 13) {
+        setBarcodeStatus({ texto: 'Código inválido', tono: 'warn' });
+        window.setTimeout(() => setBarcodeStatus({ texto: 'Listo', tono: 'ok' }), 2000);
+        return;
+      }
+
+      setBarcodeStatus({ texto: 'Procesando...', tono: 'warn' });
+      try {
+        const resultado = await api.productos.scanner(limpio);
+        const ok = Boolean((resultado as { exito?: boolean }).exito);
+        if (ok) {
+          const nombre = String((resultado as { nombre?: string }).nombre || '');
+          setBarcodeStatus({ texto: `OK: ${nombre}`, tono: 'ok' });
+          toast.ok(`Producto "${nombre}" actualizado desde escáner`);
+          refrescar();
+        } else {
+          const mensaje = String((resultado as { mensaje?: string }).mensaje || '');
+          setBarcodeStatus({ texto: 'No encontrado', tono: 'error' });
+          toast.error(mensaje || 'Código no encontrado en esta empresa');
+        }
+      } catch (error) {
+        setBarcodeStatus({ texto: 'Error', tono: 'error' });
+        toast.error(error instanceof Error ? error.message : 'Error al procesar código de barras');
+      } finally {
+        window.setTimeout(() => setBarcodeStatus({ texto: 'Listo', tono: 'ok' }), 3000);
+      }
+    },
+    [refrescar, toast]
+  );
+
+  useEffect(() => {
+    if (!barcode.trim()) return;
+    if (barcodeTimer.current) window.clearTimeout(barcodeTimer.current);
+    barcodeTimer.current = window.setTimeout(() => {
+      const codigo = barcode.trim();
+      setBarcode('');
+      void procesarCodigo(codigo);
+    }, 400);
+    return () => {
+      if (barcodeTimer.current) window.clearTimeout(barcodeTimer.current);
+    };
+  }, [barcode, procesarCodigo]);
+
+  /* -----------------------------------------------------------------------
+     PRODUCTOS
+     ----------------------------------------------------------------------- */
+  const abrirNuevo = () => {
+    setProductoEditando(null);
+    setForm(formVacio(productos));
+    setProductoModalOpen(true);
+  };
+
+  const abrirEditar = (producto: Producto) => {
+    setProductoEditando(producto);
+    setForm(formDesdeProducto(producto));
+    setProductoModalOpen(true);
+  };
+
+  const cerrarProducto = () => {
+    if (guardando) return;
+    setProductoModalOpen(false);
+    setProductoEditando(null);
+  };
+
+  const utilidad = useMemo(() => {
+    const compra = Number(form.precio_compra || 0);
+    const venta = Number(form.precio || 0);
+    const diferencia = venta - compra;
+    const porcentaje = venta > 0 ? ((diferencia / venta) * 100).toFixed(1) : '0';
+    return { diferencia, porcentaje };
+  }, [form.precio_compra, form.precio]);
+
+  const guardarProducto = async () => {
+    if (!form.nombre.trim()) {
+      toast.warn('Escribe el nombre del producto');
+      return;
+    }
+
+    const manual = form.categoriaManual.trim();
+    const categoriaSeleccionada = categorias.find(
+      (categoria) => String(categoria.id) === String(form.categoriaSel)
+    );
+    const nombreCategoria = manual || categoriaSeleccionada?.nombre || '';
+    const esGeneral = !nombreCategoria || normalizar(nombreCategoria) === 'general';
+
+    const payload = {
+      codigo: form.codigo.trim(),
+      nombre: form.nombre.trim(),
+      categoria_id: esGeneral || manual ? null : Number(form.categoriaSel) || null,
+      categoria: esGeneral ? 'General' : nombreCategoria,
+      descripcion: form.descripcion.trim(),
+      precio_compra: Number(form.precio_compra || 0),
+      precio: Number(form.precio || 0),
+      stock: Number(form.stock || 0),
+      activo: form.activo ? 1 : 0
+    };
+
+    setGuardando(true);
+    try {
+      if (productoEditando?.id) {
+        await api.productos.actualizar(productoEditando.id, payload);
+        toast.ok('Producto actualizado correctamente');
+      } else {
+        await api.productos.crear(payload);
+        toast.ok('Producto registrado correctamente');
+      }
+      setProductoModalOpen(false);
+      setProductoEditando(null);
+      setLimiteAviso(null);
+      refrescar();
+    } catch (error) {
+      if (error instanceof ApiError && error.codigo === 'LIMITE_PRODUCTOS') {
+        setLimiteAviso(error.message);
+      }
+      toast.error(error instanceof Error ? error.message : 'Error al guardar el producto');
+    } finally {
+      setGuardando(false);
+    }
+  };
+
+  const eliminarProducto = async (producto: Producto) => {
+    const id = Number(producto.id || 0);
+    if (!id) {
+      toast.error('ID de producto inválido');
+      return;
+    }
+    const inactivo = Number(producto.activo ?? 1) === 0;
+    const mensaje = inactivo
+      ? `¿ELIMINAR "${producto.nombre}" DE FORMA DEFINITIVA?\n\nEsta acción no se puede deshacer. Se borrará también su historial de movimientos.`
+      : `¿DESACTIVAR "${producto.nombre}"?\n\nDejará de aparecer en el catálogo, pero conservará sus ventas e historial. Puedes volver a activarlo editándolo.`;
+    if (!window.confirm(mensaje)) return;
+
+    try {
+      if (inactivo) {
+        await api.productos.eliminar(id, true);
+        toast.ok('Producto eliminado definitivamente');
+      } else {
+        await api.productos.eliminar(id);
+        toast.ok('Producto desactivado (conserva su historial)');
+      }
+      if (inactivo) localStorage.setItem('kajaProductos', '[]');
+      refrescar();
+    } catch (error) {
+      toast.error(
+        error instanceof Error
+          ? error.message
+          : 'Error al eliminar. Verifica permisos de editor o administrador.'
+      );
+    }
+  };
+
+  /* -----------------------------------------------------------------------
+     CATEGORÍAS
+     ----------------------------------------------------------------------- */
+  const crearCategoria = async () => {
+    const nombre = nuevaCategoria.trim();
+    if (!nombre) return;
+    setCreandoCategoria(true);
+    try {
+      await api.categorias.crear(nombre, inferCategoryIcon(nombre));
+      setNuevaCategoria('');
+      toast.ok('Categoría creada correctamente');
+      refrescar();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'No se pudo crear la categoría');
+    } finally {
+      setCreandoCategoria(false);
+    }
+  };
+
+  const guardarCategoria = async () => {
+    if (!categoriaEditandoId) return;
+    const nombre = categoriaEditandoNombre.trim();
+    if (!nombre) return;
+    try {
+      await api.categorias.actualizar(categoriaEditandoId, nombre, inferCategoryIcon(nombre));
+      setCategoriaEditandoId(null);
+      setCategoriaEditandoNombre('');
+      toast.ok('Categoría actualizada correctamente');
+      refrescar();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'No se pudo actualizar la categoría');
+    }
+  };
+
+  const desactivarCategoria = async (categoria: Categoria) => {
+    if (!window.confirm(`¿Deseas desactivar la categoría "${categoria.nombre}"?`)) return;
+    try {
+      await api.categorias.cambiarEstado(categoria.id, 0);
+      toast.ok('Categoría desactivada');
+      refrescar();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'No se pudo desactivar la categoría');
+    }
+  };
+
+  /* -----------------------------------------------------------------------
+     EXCEL
+     ----------------------------------------------------------------------- */
+  const importarArchivo = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const archivo = event.target.files?.[0];
+    event.target.value = '';
+    if (!archivo) return;
+
+    if (
+      !window.confirm(
+        `¿Cargar "${archivo.name}"?\n\nLos productos cuyo código ya exista se actualizarán; los demás se crearán.`
+      )
+    ) {
+      return;
+    }
+
+    setImportando(true);
+    try {
+      const base64 = await leerComoBase64(archivo);
+      const respuesta = await api.productos.importar(base64);
+      const creados = Number(respuesta.creados || 0);
+      const actualizados = Number(respuesta.actualizados || 0);
+      const omitidos = Number(respuesta.omitidos || 0);
+
+      toast.ok(`Carga completa: ${creados} nuevo(s) y ${actualizados} actualizado(s)`);
+      if (omitidos) {
+        const detalle = (respuesta.errores || [])
+          .slice(0, 3)
+          .map((error) => `fila ${error.fila}: ${error.mensaje}`)
+          .join(' | ');
+        toast.warn(`${omitidos} fila(s) omitidas. ${detalle}`);
+      }
+      refrescar();
+    } catch (error) {
+      if (error instanceof ApiError && error.codigo === 'LIMITE_PRODUCTOS') {
+        setLimiteAviso(error.message);
+      }
+      toast.error(error instanceof Error ? error.message : 'No se pudo importar el archivo');
+    } finally {
+      setImportando(false);
+    }
+  };
+
+  const exportar = async () => {
+    try {
+      await api.exportaciones.inventario();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'No se pudo exportar');
+    }
+  };
+
+  const descargarPlantilla = async () => {
+    try {
+      await api.productos.plantilla();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'No se pudo descargar la plantilla');
+    }
+  };
+
+  const empresaLabel = empresa?.nombre || empresa?.nit || 'Empresa activa';
+  const categoriasFiltro = categorias.filter(
+    (categoria) => normalizar(categoria.nombre) !== 'general'
+  );
+
+  return (
+    <div className="space-y-5">
+      {/* CABECERA UNIFICADA */}
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <div className="text-[11px] font-bold uppercase tracking-[0.16em] text-slate-400">
+            {rolLabel} · {usuarioLabel}
+          </div>
+          <h1 className="mt-1 text-2xl font-semibold text-white">Inventario</h1>
+          <p className="text-sm text-slate-400">Productos registrados en la empresa</p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="hidden items-center gap-2 rounded-full border border-slate-700/70 bg-slate-900/60 px-3 py-1.5 text-xs text-slate-300 sm:inline-flex">
+            <i className="fa-solid fa-circle-user text-kaja-blue" aria-hidden="true" />
+            {usuarioLabel} · <b className="text-white">{rolLabel}</b>
+          </span>
+          {puedeEditar ? (
+            <Button variant="secondary" size="sm" onClick={() => setCategoriasModalOpen(true)}>
+              Categorías
+            </Button>
+          ) : null}
+          {!isGuest ? (
+            <>
+              <Button variant="secondary" size="sm" onClick={descargarPlantilla}>
+                Plantilla
+              </Button>
+              <Button
+                variant="secondary"
+                size="sm"
+                loading={importando}
+                onClick={() => fileInputRef.current?.click()}
+              >
+                <i className="fa-solid fa-file-arrow-up" aria-hidden="true" /> Importar Excel
+              </Button>
+              <Button variant="secondary" size="sm" onClick={exportar}>
+                <i className="fa-solid fa-file-arrow-down" aria-hidden="true" /> Exportar
+              </Button>
+            </>
+          ) : null}
+          {puedeCrear ? (
+            <Button size="sm" onClick={abrirNuevo}>
+              Agregar producto
+            </Button>
+          ) : null}
+        </div>
+      </div>
+
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept=".xlsx,.xls"
+        hidden
+        onChange={importarArchivo}
+      />
+
+      {isGuest ? (
+        <div className="rounded-kaja border border-kaja-yellow/40 bg-kaja-yellow/10 px-4 py-3 text-sm text-amber-100">
+          <i className="fa-solid fa-eye mr-2" aria-hidden="true" />
+          Estás en modo invitado. El inventario se muestra en solo lectura.
+        </div>
+      ) : null}
+
+      {limiteAviso ? (
+        <div className="flex flex-wrap items-center gap-3 rounded-kaja border border-kaja-yellow/50 bg-gradient-to-r from-kaja-yellow/15 to-kaja-blue/10 px-4 py-3 text-sm text-amber-100">
+          <i className="fa-solid fa-crown text-kaja-yellow" aria-hidden="true" />
+          <span className="flex-1">
+            {limiteAviso}
+            {!isPro ? ' El plan actual es FREE.' : ''}
+          </span>
+          <a
+            href="mailto:jnvillalba98@gmail.com?subject=Solicitar%20plan%20PRO%20KAJA"
+            className="inline-flex h-9 items-center rounded-kaja bg-kaja-yellow px-3 text-xs font-bold text-kaja-bg hover:bg-kaja-yellow-strong"
+          >
+            Solicitar plan PRO
+          </a>
+          <button
+            type="button"
+            onClick={() => setLimiteAviso(null)}
+            aria-label="Cerrar aviso"
+            className="rounded p-1 text-slate-300 hover:text-white"
+          >
+            <i className="fa-solid fa-xmark" aria-hidden="true" />
+          </button>
+        </div>
+      ) : null}
+
+      <div className="kaja-panel p-4 lg:p-5">
+        {/* FILTROS POR CATEGORÍA + BÚSQUEDA */}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap gap-2">
+            {['Todos', ...categoriasFiltro.map((categoria) => categoria.nombre), 'Bajo stock'].map(
+              (categoria) => (
+                <button
+                  key={categoria}
+                  type="button"
+                  onClick={() => {
+                    setActiveCategory(categoria);
+                    setPage(1);
+                  }}
+                  className={`rounded-full border px-3 py-1.5 text-xs font-bold transition ${
+                    activeCategory === categoria
+                      ? 'border-transparent bg-gradient-to-r from-kaja-yellow to-kaja-yellow-strong text-kaja-bg shadow-[0_0_18px_rgba(250,204,21,0.26)]'
+                      : 'border-kaja-yellow/25 bg-slate-950/70 text-slate-100 hover:border-kaja-blue/60'
+                  }`}
+                >
+                  {categoria}
+                </button>
+              )
+            )}
+          </div>
+
+          <div className="flex min-w-[260px] flex-1 flex-wrap items-center justify-end gap-2">
+            <input
+              type="search"
+              value={search}
+              onChange={(event) => {
+                setSearch(event.target.value);
+                setPage(1);
+              }}
+              placeholder="Buscar producto..."
+              aria-label="Buscar producto"
+              className="h-9 min-w-[180px] flex-1 rounded-kaja border border-slate-600/70 bg-slate-950/60 px-3 text-sm text-white placeholder:text-slate-500 focus:border-kaja-blue focus:outline-none focus:ring-2 focus:ring-kaja-blue/25"
+            />
+            <Badge tone="slate">{formatNumber(productos.length)} productos</Badge>
+            <Badge tone="blue">{formatNumber(filtrados.length)} productos</Badge>
+            <Badge tone="slate">
+              Página {currentPage} de {pageCount}
+            </Badge>
+          </div>
+        </div>
+
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <span className="text-[11px] font-bold uppercase tracking-wide text-slate-500">
+            Ordenar:
+          </span>
+          {(
+            [
+              ['nombre', 'Producto'],
+              ['codigo', 'Código'],
+              ['stock', 'Stock'],
+              ['precio', 'Precio']
+            ] as Array<[SortCampo, string]>
+          ).map(([campo, etiqueta]) => (
+            <button
+              key={campo}
+              type="button"
+              onClick={() => cambiarSort(campo)}
+              className={`inline-flex items-center gap-1 rounded-kaja border px-2.5 py-1 text-xs font-semibold transition ${
+                sortCampo === campo
+                  ? 'border-kaja-blue/60 bg-kaja-blue/10 text-kaja-blue'
+                  : 'border-slate-700/70 bg-slate-950/50 text-slate-300 hover:border-kaja-blue/50'
+              }`}
+            >
+              {etiqueta}
+              {sortCampo === campo ? (
+                <i
+                  className={sortDireccion === 'asc' ? 'fa-solid fa-arrow-up' : 'fa-solid fa-arrow-down'}
+                  aria-hidden="true"
+                />
+              ) : null}
+            </button>
+          ))}
+        </div>
+
+        {/* LECTOR DE CÓDIGO DE BARRAS */}
+        <div className="mt-4 flex flex-wrap items-center gap-3 rounded-kaja border border-slate-700/70 bg-slate-950/50 p-3">
+          <div className="flex items-center gap-2 text-sm font-bold text-slate-100">
+            <i className="fa-solid fa-barcode text-kaja-yellow" aria-hidden="true" />
+            Lector de código de barras:
+          </div>
+          <div className="flex min-w-[240px] flex-1 items-center overflow-hidden rounded-kaja border border-slate-600/70 bg-slate-950/60">
+            <span className="border-r border-slate-700 bg-slate-900 px-3 py-2 text-xs font-bold text-slate-300">
+              SCAN
+            </span>
+            <input
+              value={barcode}
+              onChange={(event) => setBarcode(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter' && barcode.trim()) {
+                  event.preventDefault();
+                  const codigo = barcode.trim();
+                  setBarcode('');
+                  void procesarCodigo(codigo);
+                }
+              }}
+              placeholder="Escanear código de barras..."
+              disabled={isGuest}
+              autoComplete="off"
+              spellCheck={false}
+              aria-label="Código de barras"
+              className="h-9 flex-1 bg-transparent px-3 text-sm text-white placeholder:text-slate-500 focus:outline-none disabled:opacity-60"
+            />
+          </div>
+          <Button
+            size="sm"
+            disabled={isGuest || !barcode.trim()}
+            onClick={() => {
+              const codigo = barcode.trim();
+              setBarcode('');
+              void procesarCodigo(codigo);
+            }}
+          >
+            Leer
+          </Button>
+          <Badge tone={barcodeStatus.tono === 'ok' ? 'green' : barcodeStatus.tono === 'warn' ? 'gold' : 'red'}>
+            {barcodeStatus.texto}
+          </Badge>
+        </div>
+
+        {/* TABLA */}
+        <div className="mt-4 max-h-[calc(100vh-360px)] overflow-auto rounded-kaja border border-kaja-yellow/25">
+          <table className="w-full min-w-[1000px] border-collapse text-sm">
+            <thead className="sticky top-0 z-10 bg-slate-900">
+              <tr className="text-[11px] uppercase tracking-wide text-slate-200">
+                {['ID', 'Código', 'Producto', 'Categoría', 'Stock', 'Precio', 'Estado', 'Acciones'].map(
+                  (titulo) => (
+                    <th
+                      key={titulo}
+                      className="border border-kaja-yellow/20 px-3 py-2 text-left font-bold"
+                    >
+                      {titulo}
+                    </th>
+                  )
+                )}
+              </tr>
+              <tr className="bg-slate-950/80">
+                <th className="border border-slate-700/60 px-2 py-1" />
+                {(
+                  [
+                    ['codigo', 'filtrar código...'],
+                    ['nombre', 'filtrar producto...'],
+                    ['categoria', 'filtrar categoría...'],
+                    ['stock', 'filtrar stock...'],
+                    ['precio', 'filtrar precio...']
+                  ] as Array<[ColumnaFiltro, string]>
+                ).map(([columna, placeholder]) => (
+                  <th key={columna} className="border border-slate-700/60 px-2 py-1">
+                    <input
+                      value={filtros[columna] || ''}
+                      onChange={(event) => setFiltro(columna, event.target.value)}
+                      placeholder={placeholder}
+                      aria-label={placeholder}
+                      className="w-full min-w-[80px] rounded border border-slate-700 bg-slate-900 px-2 py-1 text-xs text-white placeholder:text-slate-500 focus:border-kaja-blue focus:outline-none"
+                    />
+                  </th>
+                ))}
+                <th className="border border-slate-700/60 px-2 py-1">
+                  <select
+                    value={filtros.estado || ''}
+                    onChange={(event) => setFiltro('estado', event.target.value)}
+                    aria-label="Filtrar estado"
+                    className="w-full rounded border border-slate-700 bg-slate-900 px-2 py-1 text-xs text-white focus:border-kaja-blue focus:outline-none"
+                  >
+                    <option value="">Estado</option>
+                    <option value="Activo">Activo</option>
+                    <option value="Inactivo">Inactivo</option>
+                  </select>
+                </th>
+                <th className="border border-slate-700/60 px-2 py-1" />
+              </tr>
+            </thead>
+            <tbody>
+              {productosQuery.isLoading ? (
+                <tr>
+                  <td colSpan={8} className="px-4 py-10 text-center text-slate-400">
+                    <Spinner className="mr-2 h-4 w-4 align-middle text-kaja-blue" />
+                    Cargando inventario...
+                  </td>
+                </tr>
+              ) : productosQuery.isError ? (
+                <tr>
+                  <td colSpan={8} className="px-4 py-10 text-center text-red-300">
+                    {productosQuery.error instanceof Error
+                      ? productosQuery.error.message
+                      : 'No se pudo cargar el inventario'}
+                  </td>
+                </tr>
+              ) : visibles.length === 0 ? (
+                <tr>
+                  <td colSpan={8} className="px-4 py-10 text-center text-slate-400">
+                    No hay productos registrados en esta categoría.
+                  </td>
+                </tr>
+              ) : (
+                visibles.map((producto, indice) => {
+                  const activo = Number(producto.activo ?? 1) === 1;
+                  const stock = toNumber(producto.stock);
+                  const icono = producto.categoria_icono || inferCategoryIcon(producto.categoria);
+                  return (
+                    <tr
+                      key={producto.id ?? `${producto.codigo}-${indice}`}
+                      className="border-b border-slate-800/70 odd:bg-slate-950/40 hover:bg-slate-900/70"
+                    >
+                      <td className="px-3 py-2 text-slate-300">{producto.id ?? '-'}</td>
+                      <td className="px-3 py-2 font-mono text-xs text-slate-200">
+                        {producto.codigo || 'Sin código'}
+                      </td>
+                      <td className="px-3 py-2">
+                        <div className="flex min-w-0 flex-col gap-0.5">
+                          <strong className="block truncate text-slate-100">
+                            {producto.nombre || 'Sin nombre'}
+                          </strong>
+                          <small className="block truncate text-xs text-slate-400">
+                            {producto.descripcion || 'Sin descripción'}
+                          </small>
+                        </div>
+                      </td>
+                      <td className="px-3 py-2">
+                        <div className="flex items-center gap-2">
+                          <span
+                            className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-kaja-blue/10 text-xs text-kaja-blue"
+                            aria-hidden="true"
+                          >
+                            {isFaClass(icono) ? (
+                              <i className={icono} />
+                            ) : (
+                              <span>{String(icono || '')}</span>
+                            )}
+                          </span>
+                          <span className="text-slate-200">{producto.categoria || 'General'}</span>
+                        </div>
+                      </td>
+                      <td className="px-3 py-2">
+                        <span
+                          className={
+                            stock <= 5 ? 'font-bold text-red-300' : 'font-semibold text-slate-100'
+                          }
+                        >
+                          {formatNumber(stock)}
+                        </span>
+                      </td>
+                      <td className="px-3 py-2 font-semibold text-kaja-yellow">
+                        {formatMoney(producto.precio)}
+                      </td>
+                      <td className="px-3 py-2">
+                        <Badge tone={activo ? 'green' : 'red'}>{activo ? 'Activo' : 'Inactivo'}</Badge>
+                      </td>
+                      <td className="px-3 py-2">
+                        {puedeEditar ? (
+                          <div className="flex flex-wrap gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => abrirEditar(producto)}
+                              className="rounded-kaja border border-slate-300/40 bg-white/90 px-2.5 py-1 text-xs font-bold text-slate-900 transition hover:-translate-y-px hover:shadow-lg"
+                            >
+                              Editar
+                            </button>
+                            {puedeDesactivar ? (
+                              <button
+                                type="button"
+                                onClick={() => void eliminarProducto(producto)}
+                                className="rounded-kaja border border-red-400/50 bg-red-50/90 px-2.5 py-1 text-xs font-bold text-red-700 transition hover:-translate-y-px hover:shadow-lg"
+                              >
+                                {activo ? 'Desactivar' : 'Eliminar'}
+                              </button>
+                            ) : null}
+                          </div>
+                        ) : (
+                          <span className="text-xs text-slate-600">Solo lectura</span>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
+
+        {/* PAGINACIÓN */}
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+          <span className="text-xs text-slate-400">
+            {formatNumber(filtrados.length)} de {formatNumber(productos.length)} productos ·{' '}
+            {pageCount} página(s)
+          </span>
+          <div className="flex items-center gap-2">
+            <Button
+              variant="secondary"
+              size="sm"
+              disabled={currentPage <= 1}
+              onClick={() => setPage((actual) => Math.max(1, actual - 1))}
+            >
+              Anterior
+            </Button>
+            <span className="min-w-[110px] text-center text-xs font-semibold text-slate-300">
+              Página {currentPage} de {pageCount}
+            </span>
+            <Button
+              variant="secondary"
+              size="sm"
+              disabled={currentPage >= pageCount}
+              onClick={() => setPage((actual) => Math.min(pageCount, actual + 1))}
+            >
+              Siguiente
+            </Button>
+          </div>
+        </div>
+      </div>
+
+      {/* MODAL PRODUCTO */}
+      <Modal
+        open={productoModalOpen}
+        title={productoEditando ? 'Editar producto' : 'Nuevo producto'}
+        onClose={cerrarProducto}
+        size="lg"
+        footer={
+          <>
+            <Button variant="secondary" onClick={cerrarProducto} disabled={guardando}>
+              Cancelar
+            </Button>
+            <Button onClick={() => void guardarProducto()} loading={guardando}>
+              Guardar
+            </Button>
+          </>
+        }
+      >
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Input
+            label="Código"
+            value={form.codigo}
+            readOnly={!productoEditando}
+            onChange={(event) => setForm((prev) => ({ ...prev, codigo: event.target.value }))}
+            hint={!productoEditando ? 'Se genera automáticamente' : undefined}
+          />
+          <Input
+            label="Nombre"
+            value={form.nombre}
+            onChange={(event) => setForm((prev) => ({ ...prev, nombre: event.target.value }))}
+            required
+          />
+
+          <div className="sm:col-span-1">
+            <div className="mb-1.5 flex items-center justify-between">
+              <span className="text-xs font-semibold uppercase tracking-wide text-slate-400">
+                Categoría
+              </span>
+              <button
+                type="button"
+                onClick={() =>
+                  setForm((prev) => ({ ...prev, categoriaSel: '', categoriaManual: '' }))
+                }
+                className="text-[11px] font-semibold text-kaja-yellow hover:underline"
+              >
+                Quitar / General
+              </button>
+            </div>
+            <select
+              value={form.categoriaSel}
+              onChange={(event) =>
+                setForm((prev) => ({ ...prev, categoriaSel: event.target.value }))
+              }
+              className="w-full rounded-kaja border border-slate-600/70 bg-slate-950/60 px-3 py-2.5 text-sm text-white focus:border-kaja-blue focus:outline-none focus:ring-2 focus:ring-kaja-blue/25"
+            >
+              <option value="">General (sin categoría)</option>
+              {categorias
+                .filter((categoria) => normalizar(categoria.nombre) !== 'general')
+                .map((categoria) => (
+                  <option key={categoria.id} value={categoria.id}>
+                    {categoria.nombre}
+                  </option>
+                ))}
+            </select>
+          </div>
+
+          <div className="sm:col-span-1">
+            <Input
+              label="Nueva categoría"
+              value={form.categoriaManual}
+              onChange={(event) =>
+                setForm((prev) => ({ ...prev, categoriaManual: event.target.value }))
+              }
+              placeholder="Agrupar o escribir categoría nueva..."
+              hint="Tiene prioridad sobre el desplegable"
+            />
+          </div>
+
+          <label className="flex items-center gap-2 text-sm text-slate-200">
+            <input
+              type="checkbox"
+              checked={form.activo}
+              onChange={(event) => setForm((prev) => ({ ...prev, activo: event.target.checked }))}
+              className="h-4 w-4 rounded border-slate-600 bg-slate-900 accent-kaja-yellow"
+            />
+            Activo
+          </label>
+
+          <div className="sm:col-span-2">
+            <Textarea
+              label="Descripción"
+              rows={3}
+              value={form.descripcion}
+              onChange={(event) => setForm((prev) => ({ ...prev, descripcion: event.target.value }))}
+            />
+          </div>
+
+          <Input
+            label="Precio compra"
+            type="number"
+            min={0}
+            step="0.01"
+            value={form.precio_compra}
+            onChange={(event) => setForm((prev) => ({ ...prev, precio_compra: event.target.value }))}
+          />
+          <Input
+            label="Precio venta"
+            type="number"
+            min={0}
+            step="0.01"
+            value={form.precio}
+            onChange={(event) => setForm((prev) => ({ ...prev, precio: event.target.value }))}
+          />
+          <Input
+            label="Stock"
+            type="number"
+            min={0}
+            step="1"
+            value={form.stock}
+            onChange={(event) => setForm((prev) => ({ ...prev, stock: event.target.value }))}
+          />
+
+          <div>
+            <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-400">
+              Utilidad / Margen
+            </span>
+            <div
+              className={`rounded-kaja border border-slate-700/70 bg-slate-950/60 px-3 py-2.5 text-sm font-bold ${
+                utilidad.diferencia >= 0 ? 'text-emerald-300' : 'text-red-300'
+              }`}
+            >
+              {formatMoney(utilidad.diferencia)} ({utilidad.porcentaje}%)
+            </div>
+          </div>
+
+          <div className="sm:col-span-2">
+            <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-400">
+              Empresa
+            </span>
+            <div className="rounded-kaja border border-slate-700/70 bg-slate-950/40 px-3 py-2.5 text-sm text-slate-300">
+              {empresaLabel}
+            </div>
+          </div>
+        </div>
+      </Modal>
+
+      {/* MODAL CATEGORÍAS */}
+      <Modal
+        open={categoriasModalOpen}
+        title="Categorías"
+        onClose={() => setCategoriasModalOpen(false)}
+        size="lg"
+        footer={
+          <Button variant="secondary" onClick={() => setCategoriasModalOpen(false)}>
+            Cerrar
+          </Button>
+        }
+      >
+        <div className="mb-4 flex flex-wrap items-center gap-2 rounded-kaja border border-slate-700/70 bg-slate-950/50 p-2">
+          <span className="grid h-9 w-9 place-items-center rounded-full bg-kaja-blue/10 text-kaja-blue">
+            <i className={inferCategoryIcon(nuevaCategoria)} aria-hidden="true" />
+          </span>
+          <input
+            value={nuevaCategoria}
+            onChange={(event) => setNuevaCategoria(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter') {
+                event.preventDefault();
+                void crearCategoria();
+              }
+            }}
+            maxLength={80}
+            placeholder="Nueva categoría"
+            className="h-9 min-w-[180px] flex-1 rounded-kaja border border-slate-600/70 bg-slate-900/70 px-3 text-sm text-white placeholder:text-slate-500 focus:border-kaja-blue focus:outline-none"
+          />
+          <Button size="sm" loading={creandoCategoria} onClick={() => void crearCategoria()}>
+            Agregar
+          </Button>
+        </div>
+
+        <div className="overflow-hidden rounded-kaja border border-slate-700/70">
+          <table className="w-full text-sm">
+            <thead className="bg-slate-900">
+              <tr className="text-[11px] uppercase tracking-wide text-slate-300">
+                <th className="px-3 py-2 text-left">Nombre</th>
+                <th className="px-3 py-2 text-left">Productos</th>
+                <th className="px-3 py-2 text-right">Acciones</th>
+              </tr>
+            </thead>
+            <tbody>
+              {categorias.length === 0 ? (
+                <tr>
+                  <td colSpan={3} className="px-3 py-6 text-center text-slate-400">
+                    No se encontraron registros
+                  </td>
+                </tr>
+              ) : (
+                categorias.map((categoria) => {
+                  const editando = categoriaEditandoId === categoria.id;
+                  return (
+                    <tr key={categoria.id} className="border-t border-slate-800/80 odd:bg-slate-950/40">
+                      <td className="px-3 py-2">
+                        <div className="flex items-center gap-2">
+                          <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-kaja-blue/10 text-kaja-blue">
+                            <i
+                              className={
+                                isFaClass(categoria.icono)
+                                  ? String(categoria.icono)
+                                  : inferCategoryIcon(categoria.nombre)
+                              }
+                              aria-hidden="true"
+                            />
+                          </span>
+                          {editando ? (
+                            <input
+                              value={categoriaEditandoNombre}
+                              onChange={(event) => setCategoriaEditandoNombre(event.target.value)}
+                              onKeyDown={(event) => {
+                                if (event.key === 'Enter') {
+                                  event.preventDefault();
+                                  void guardarCategoria();
+                                }
+                                if (event.key === 'Escape') setCategoriaEditandoId(null);
+                              }}
+                              autoFocus
+                              className="h-8 flex-1 rounded border border-slate-600 bg-slate-900 px-2 text-sm text-white focus:border-kaja-blue focus:outline-none"
+                            />
+                          ) : (
+                            <span className="text-slate-100">{categoria.nombre}</span>
+                          )}
+                        </div>
+                      </td>
+                      <td className="px-3 py-2 text-slate-300">
+                        {formatNumber(categoria.productos_count ?? categoria.productos ?? 0)}
+                      </td>
+                      <td className="px-3 py-2">
+                        <div className="flex flex-wrap justify-end gap-1.5">
+                          {editando ? (
+                            <>
+                              <Button size="sm" onClick={() => void guardarCategoria()}>
+                                Guardar
+                              </Button>
+                              <Button
+                                size="sm"
+                                variant="secondary"
+                                onClick={() => setCategoriaEditandoId(null)}
+                              >
+                                Cancelar
+                              </Button>
+                            </>
+                          ) : (
+                            <>
+                              <Button
+                                size="sm"
+                                variant="secondary"
+                                onClick={() => {
+                                  setCategoriaEditandoId(categoria.id);
+                                  setCategoriaEditandoNombre(categoria.nombre);
+                                }}
+                              >
+                                Editar
+                              </Button>
+                              <Button
+                                size="sm"
+                                variant="danger"
+                                onClick={() => void desactivarCategoria(categoria)}
+                              >
+                                Desactivar
+                              </Button>
+                            </>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
+
+        <p className="mt-3 text-[11px] text-slate-500">
+          <i className="fa-solid fa-circle-info mr-1" aria-hidden="true" />
+          Las categorías desactivadas dejan de aparecer en el formulario, pero los productos
+          conservan su agrupación histórica.
+        </p>
+      </Modal>
+
+      {/* ESTADO VACÍO GENERAL */}
+      {!productosQuery.isLoading && !productosQuery.isError && productos.length === 0 && !isGuest ? (
+        <Card>
+          <EmptyState
+            title="Todavía no hay productos"
+            description="Agrega tu primer producto o importa un archivo Excel con la plantilla."
+          />
+        </Card>
+      ) : null}
+
+      {/* Total del inventario para referencia rápida */}
+      {productos.length > 0 ? (
+        <p className="text-center text-[11px] text-slate-600">
+          {formatNumber(productos.length)} productos ·{' '}
+          {formatNumber(productos.reduce((suma, producto) => suma + toNumber(producto.stock), 0))}{' '}
+          unidades en stock ·{' '}
+          {formatMoney(
+            productos.reduce(
+              (suma, producto) => suma + toNumber(producto.precio) * toNumber(producto.stock),
+              0
+            )
+          )}{' '}
+          en valor de venta
+        </p>
+      ) : null}
+    </div>
+  );
+}

@@ -1,0 +1,168 @@
+const express = require('express');
+const helmet = require('helmet');
+const cors = require('cors');
+const rateLimit = require('express-rate-limit');
+const env = require('./config/env');
+const { pool } = require('./db/pool');
+
+const authRoutes = require('./routes/authRoutes');
+const empresaRoutes = require('./routes/empresa.routes');
+const usuarioRoutes = require('./routes/usuario.routes');
+const rolRoutes = require('./routes/rol.routes');
+const categoriaRoutes = require('./routes/categoria.routes');
+const productoRoutes = require('./routes/producto.routes');
+const ventaRoutes = require('./routes/venta.routes');
+const turnoRoutes = require('./routes/turno.routes');
+const reporteRoutes = require('./routes/reporte.routes');
+const exportRoutes = require('./routes/export.routes');
+const authMiddleware = require('./middlewares/authMiddleware');
+
+/* =========================================================================
+   APP FACTORY
+   - No llama a listen(): eso lo hace src/server.js o el handler serverless.
+   - Routers portados desde el backend legacy con el mismo contrato de API.
+   - El frontend estatico NO se sirve desde aqui: lo hace Nginx / el CDN.
+   ========================================================================= */
+
+const esLocalhost = (origin) =>
+  /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/i.test(origin);
+
+function createApp() {
+  const app = express();
+
+  app.disable('x-powered-by');
+  app.set('trust proxy', 1);
+
+  app.use(
+    helmet({
+      contentSecurityPolicy: false,
+      crossOriginResourcePolicy: { policy: 'cross-origin' }
+    })
+  );
+
+  /* CORS fail-closed: solo los origenes declarados (o localhost en desarrollo).
+     El panel React se sirve desde otro puerto/CDN, por eso es necesario. */
+  const permitirTodo = env.allowedOrigins.includes('*');
+  const corsOptions = {
+    origin(origin, callback) {
+      if (!origin || permitirTodo || esLocalhost(origin) || env.allowedOrigins.includes(origin)) {
+        return callback(null, true);
+      }
+      return callback(new Error(`Origen no permitido: ${origin}`));
+    },
+    credentials: true
+  };
+  app.use(cors(corsOptions));
+  app.options(/.*/, cors(corsOptions));
+
+  /* Fuerza bruta contra los dos logins publicos (legacy: 10 / 15 min). */
+  const limitadorAuth = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: 10,
+    standardHeaders: 'draft-8',
+    legacyHeaders: false,
+    message: { mensaje: 'Demasiados intentos. Intenta de nuevo en unos minutos.' }
+  });
+
+  app.use(express.json({ limit: '12mb' }));
+  app.use(express.urlencoded({ extended: true, limit: '12mb' }));
+
+  app.get('/api/health', async (_req, res) => {
+    const base = { ok: true, servicio: 'kaja-api', hora: new Date().toISOString() };
+    try {
+      await pool.query('SELECT 1');
+      if (process.env.USE_PG_MEM === 'true') {
+        return res.json({ ...base, esquema: 'ok (pg-mem)' });
+      }
+      const schema = await pool.query(
+        `SELECT to_regclass('public.empresas') IS NOT NULL AS listo`
+      );
+      return res.json({ ...base, esquema: schema.rows[0]?.listo ? 'ok' : 'pendiente' });
+    } catch (error) {
+      return res.status(503).json({
+        ...base,
+        ok: false,
+        esquema: 'sin-conexion',
+        mensaje: error.message
+      });
+    }
+  });
+
+  app.get('/api', (_req, res) => {
+    res.json({
+      servicio: 'kaja-api',
+      version: '2.0.0',
+      estado: 'produccion',
+      endpoints: [
+        '/api/health',
+        '/api/auth',
+        '/api/empresas',
+        '/api/usuarios',
+        '/api/roles',
+        '/api/categorias',
+        '/api/productos',
+        '/api/ventas',
+        '/api/turnos',
+        '/api/reportes',
+        '/api/exportaciones',
+        '/api/app/status',
+        '/api/app/sync'
+      ]
+    });
+  });
+
+  /* API DEL PANEL (mismo contrato que el backend legacy). */
+  app.use('/api/auth', limitadorAuth, authRoutes);
+  app.use('/api/empresas', empresaRoutes);
+  app.use('/api/usuarios', usuarioRoutes);
+  app.use('/api/roles', rolRoutes);
+  app.use('/api/categorias', categoriaRoutes);
+  app.use('/api/productos', productoRoutes);
+  app.use('/api/ventas', ventaRoutes);
+  app.use('/api/turnos', turnoRoutes);
+  app.use('/api/reportes', reporteRoutes);
+  app.use('/api/exportaciones', exportRoutes);
+
+  /* Puente con la app movil: ambos endpoints exigen token. */
+  app.get('/api/app/status', authMiddleware, (_req, res) => {
+    res.json({
+      ok: true,
+      app: 'kaja-app',
+      estado: 'proximamente',
+      version: '1.0.0',
+      endpoints: ['/api/app/status', '/api/app/sync']
+    });
+  });
+
+  app.post('/api/app/sync', authMiddleware, (req, res) => {
+    res.json({
+      ok: true,
+      mensaje: 'SINCRONIZACION CON LA APP MOVIL PENDIENTE DE ACTIVAR',
+      recibido: req.body || {}
+    });
+  });
+
+  app.use('/api', (_req, res) => {
+    res.status(404).json({ mensaje: 'Endpoint no encontrado' });
+  });
+
+  // Manejo central de errores: siempre JSON con `mensaje`.
+  app.use((error, _req, res, _next) => {
+    const status = Number(error.status || error.statusCode) || 500;
+    if (status >= 500) console.error('[api] error:', error.message);
+
+    if (res.headersSent) return;
+    res.status(status).json({
+      mensaje:
+        status === 413
+          ? 'La peticion es demasiado grande'
+          : status >= 500 && env.isProd
+            ? 'Error interno del servidor'
+            : error.message || 'Error interno del servidor'
+    });
+  });
+
+  return app;
+}
+
+module.exports = { createApp };

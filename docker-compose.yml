@@ -1,0 +1,57 @@
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: kaja-db
+    environment:
+      POSTGRES_DB: kaja
+      POSTGRES_USER: kaja
+      POSTGRES_PASSWORD: kaja
+    ports:
+      - "5432:5432"
+    volumes:
+      - kaja-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U kaja -d kaja"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    container_name: kaja-api
+    environment:
+      NODE_ENV: production
+      PORT: 3001
+      HOST: 0.0.0.0
+      DATABASE_URL: postgres://kaja:kaja@db:5432/kaja
+      DATABASE_SSL: "false"
+      PG_POOL_MAX: "10"
+      JWT_SECRET: cambia-este-secreto-en-produccion-por-uno-de-64-caracteres
+      JWT_EXPIRES_IN: 8h
+      ALLOWED_ORIGINS: http://localhost:8080,http://localhost:5173
+      PLAN_FREE_MAX_USUARIOS: "3"
+      PLAN_FREE_MAX_PRODUCTOS: "50"
+      DEV_USER: developer
+      DEV_PASSWORD: CambiaEstaClave123
+    depends_on:
+      db:
+        condition: service_healthy
+    # Migra, verifica y arranca. En produccion conviene migrar en el CI/pre-deploy.
+    command: sh -c "node src/db/migrate.js up && node scripts/seed-dev.js && node src/check.js && node src/server.js"
+    ports:
+      - "3001:3001"
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+    container_name: kaja-web
+    depends_on:
+      - api
+    ports:
+      - "8080:80"
+
+volumes:
+  kaja-pgdata:

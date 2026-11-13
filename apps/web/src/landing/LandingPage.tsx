@@ -1,0 +1,415 @@
+import { useEffect, useState } from 'react';
+
+const NAV = [
+  { label: 'Inicio', href: '#inicio' },
+  { label: 'Modulos', href: '#modulos' },
+  { label: 'Tecnologias', href: '#skills' },
+  { label: 'Ventajas', href: '#ventajas' }
+];
+
+const MODULES = [
+  {
+    icon: 'fa-boxes-stacked',
+    title: 'Inventario',
+    text: 'Consulta rapida del stock, categorias personalizadas y gestion de existencias.'
+  },
+  {
+    icon: 'fa-tags',
+    title: 'Productos',
+    text: 'Administra precios, categorias, estados y disponibilidad operativa.'
+  },
+  {
+    icon: 'fa-file-invoice-dollar',
+    title: 'Facturacion',
+    text: 'Generacion de facturas y vista directa para imprimir desde la pantalla.'
+  },
+  {
+    icon: 'fa-chart-column',
+    title: 'Reportes por caja',
+    text: 'Monitorea movimientos, ventas y reportes del dia por cada caja operativa.'
+  },
+  {
+    icon: 'fa-mobile-screen-button',
+    title: 'Acceso web adaptable',
+    text: 'Usa el panel desde computador, tablet o movil con una interfaz optimizada.'
+  },
+  {
+    icon: 'fa-user-shield',
+    title: 'Usuarios y roles',
+    text: 'Control de accesos para administradores, cajeros y perfiles con permisos.'
+  },
+  {
+    icon: 'fa-building',
+    title: 'Empresas',
+    text: 'Gestion centralizada de datos y configuracion institucional del sistema.'
+  }
+];
+
+const TECHNOLOGIES = [
+  { icon: 'fa-react', title: 'React 19', marca: true },
+  { icon: 'fa-bolt', title: 'Vite 7' },
+  { icon: 'fa-wind', title: 'Tailwind v4' },
+  { icon: 'fa-server', title: 'Node 22' },
+  { icon: 'fa-route', title: 'Express 5' },
+  { icon: 'fa-database', title: 'PostgreSQL' }
+];
+
+const ADVANTAGES = [
+  {
+    icon: 'fa-chart-line',
+    title: 'Control visual',
+    text: 'Monitorea stock, desempeno y operaciones con informacion clara y rapida.'
+  },
+  {
+    icon: 'fa-shield-halved',
+    title: 'Seguridad',
+    text: 'Accesos definidos por roles para proteger la informacion y la administracion.'
+  },
+  {
+    icon: 'fa-gears',
+    title: 'Escalabilidad',
+    text: 'Disenado para acompanar el crecimiento del negocio sin rehacer el sistema.'
+  },
+  {
+    icon: 'fa-headset',
+    title: 'Soporte cercano',
+    text: 'Contacto directo para resolver dudas y acompasar la operacion del sistema.'
+  }
+];
+
+const SLIDES = [
+  {
+    title: 'Panel KAJA',
+    subtitle: 'Control central de operacion',
+    icon: 'fa-chart-pie',
+    items: ['Ventas', 'Inventario', 'Turnos', 'Usuarios'],
+    kpis: [
+      { label: 'Ventas del dia', value: '$1.248.000', tone: 'blue' },
+      { label: 'Facturas', value: '32', tone: 'gold' },
+      { label: 'Ticket prom.', value: '$39.000', tone: 'gold' },
+      { label: 'Valor inventario', value: '$8.4M', tone: 'red' }
+    ]
+  },
+  {
+    title: 'Ventas',
+    subtitle: 'Punto de venta y facturacion',
+    icon: 'fa-cash-register',
+    items: ['Caja', 'Facturas', 'Cajeros', 'Reportes'],
+    kpis: [
+      { label: 'Total vendido', value: '$4.860.000', tone: 'blue' },
+      { label: 'Comprobantes', value: '128', tone: 'gold' },
+      { label: 'Cajeros', value: '4', tone: 'blue' },
+      { label: 'Crecimiento', value: '+12%', tone: 'green' }
+    ]
+  },
+  {
+    title: 'Inventario',
+    subtitle: 'Productos y existencias',
+    icon: 'fa-boxes-stacked',
+    items: ['Productos', 'Categorias', 'Stock', 'Reportes'],
+    kpis: [
+      { label: 'Productos', value: '486', tone: 'blue' },
+      { label: 'Stock critico', value: '14', tone: 'red' },
+      { label: 'Entradas mes', value: '320', tone: 'green' },
+      { label: 'Salidas mes', value: '298', tone: 'red' }
+    ]
+  }
+];
+
+const TONOS: Record<string, string> = {
+  blue: 'text-kaja-blue bg-kaja-blue/10',
+  gold: 'text-kaja-yellow bg-kaja-yellow/10',
+  red: 'text-red-300 bg-red-400/10',
+  green: 'text-emerald-300 bg-emerald-400/10'
+};
+
+export function LandingPage() {
+  const [slide, setSlide] = useState(0);
+  const [menu, setMenu] = useState(false);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setSlide((s) => (s + 1) % SLIDES.length), 6000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  const actual = SLIDES[slide];
+
+  return (
+    <div className="min-h-screen">
+      {/* NAV */}
+      <header className="sticky top-0 z-40 border-b border-slate-800/60 bg-kaja-bg/80 backdrop-blur-xl">
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3">
+          <a href="#inicio" className="flex items-center gap-2">
+            <img
+              src="/landing/assets/logo-kaja.png"
+              alt="Logo KAJA"
+              className="h-9 w-auto"
+            />
+            <strong className="font-display text-xl text-white">KAJA</strong>
+          </a>
+
+          <nav className="hidden items-center gap-6 text-sm font-semibold text-slate-300 md:flex">
+            {NAV.map((link) => (
+              <a key={link.href} href={link.href} className="transition hover:text-kaja-yellow">
+                {link.label}
+              </a>
+            ))}
+          </nav>
+
+          <div className="flex items-center gap-2">
+            <a
+              href="/panel/"
+              className="hidden h-10 items-center rounded-kaja bg-kaja-yellow px-4 text-sm font-bold text-kaja-bg transition hover:bg-kaja-yellow-strong sm:inline-flex"
+            >
+              Abrir panel
+            </a>
+            <button
+              type="button"
+              aria-label="Abrir menu"
+              onClick={() => setMenu((v) => !v)}
+              className="rounded-md p-2 text-slate-300 hover:bg-white/5 md:hidden"
+            >
+              <i className={menu ? 'fa-solid fa-xmark' : 'fa-solid fa-bars'} aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+
+        {menu ? (
+          <nav className="border-t border-slate-800/60 px-4 py-3 md:hidden">
+            {NAV.map((link) => (
+              <a
+                key={link.href}
+                href={link.href}
+                onClick={() => setMenu(false)}
+                className="block py-2 text-sm font-semibold text-slate-300 hover:text-kaja-yellow"
+              >
+                {link.label}
+              </a>
+            ))}
+            <a href="/panel/" className="mt-2 inline-flex font-bold text-kaja-yellow">
+              Abrir panel
+            </a>
+          </nav>
+        ) : null}
+      </header>
+
+      {/* HERO */}
+      <section id="inicio" className="mx-auto grid max-w-6xl items-center gap-10 px-4 py-14 lg:grid-cols-2 lg:py-20">
+        <div>
+          <span className="inline-flex items-center gap-2 rounded-full border border-kaja-blue/40 bg-kaja-blue/10 px-3 py-1 text-xs font-bold uppercase tracking-wide text-kaja-blue">
+            <i className="fa-solid fa-bolt" aria-hidden="true" /> Sistema de gestion empresarial
+          </span>
+          <h1 className="mt-4 font-display text-5xl font-bold leading-none text-white sm:text-6xl">
+            KAJA
+          </h1>
+          <p className="mt-4 max-w-xl text-base text-slate-300 sm:text-lg">
+            Centraliza inventario, facturacion, usuarios, empresas y reportes en una plataforma clara
+            para operar tu negocio con orden.
+          </p>
+
+          <div className="mt-6 flex flex-wrap gap-3">
+            <a
+              href="/panel/"
+              className="inline-flex h-12 items-center gap-2 rounded-kaja bg-kaja-yellow px-6 font-bold text-kaja-bg transition hover:bg-kaja-yellow-strong"
+            >
+              <i className="fa-solid fa-arrow-right-to-bracket" aria-hidden="true" /> Entrar al panel
+            </a>
+            <a
+              href="#modulos"
+              className="inline-flex h-12 items-center gap-2 rounded-kaja border border-slate-600/70 px-6 font-semibold text-slate-200 transition hover:border-kaja-blue/60"
+            >
+              Ver modulos
+            </a>
+          </div>
+
+          <dl className="mt-8 grid max-w-md grid-cols-3 gap-3 text-center">
+            <div className="rounded-kaja border border-slate-800/80 bg-slate-950/40 px-2 py-3">
+              <dt className="text-[10px] font-bold uppercase tracking-wide text-slate-500">Modulos</dt>
+              <dd className="text-xl font-bold text-white">7</dd>
+            </div>
+            <div className="rounded-kaja border border-slate-800/80 bg-slate-950/40 px-2 py-3">
+              <dt className="text-[10px] font-bold uppercase tracking-wide text-slate-500">Roles</dt>
+              <dd className="text-xl font-bold text-white">6</dd>
+            </div>
+            <div className="rounded-kaja border border-slate-800/80 bg-slate-950/40 px-2 py-3">
+              <dt className="text-[10px] font-bold uppercase tracking-wide text-slate-500">Permisos</dt>
+              <dd className="text-xl font-bold text-white">21</dd>
+            </div>
+          </dl>
+        </div>
+
+        {/* Mockup del panel */}
+        <div className="kaja-panel overflow-hidden p-0">
+          <div className="flex items-center justify-between border-b border-slate-800/80 px-4 py-3">
+            <div className="flex items-center gap-2">
+              <span className="grid h-8 w-8 place-items-center rounded-full bg-kaja-blue/15 text-xs text-kaja-blue">
+                <i className={`fa-solid ${actual.icon}`} aria-hidden="true" />
+              </span>
+              <div>
+                <strong className="block text-sm text-white">{actual.title}</strong>
+                <small className="block text-[11px] text-slate-500">{actual.subtitle}</small>
+              </div>
+            </div>
+            <span className="rounded-full bg-kaja-yellow/15 px-2 py-0.5 text-[10px] font-bold text-kaja-yellow">
+              DEMO
+            </span>
+          </div>
+
+          <div className="flex gap-2 border-b border-slate-800/80 px-4 py-2">
+            {actual.items.map((item, index) => (
+              <span
+                key={item}
+                className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${
+                  index === 0 ? 'bg-kaja-blue/15 text-kaja-blue' : 'text-slate-500'
+                }`}
+              >
+                {item}
+              </span>
+            ))}
+          </div>
+
+          <div className="grid grid-cols-2 gap-2 p-4">
+            {actual.kpis.map((kpi) => (
+              <div key={kpi.label} className="rounded-kaja border border-slate-800/80 bg-slate-950/50 p-3">
+                <span className="block text-[10px] font-bold uppercase tracking-wide text-slate-500">
+                  {kpi.label}
+                </span>
+                <strong className={`mt-1 inline-block rounded px-1.5 py-0.5 text-lg ${TONOS[kpi.tone]}`}>
+                  {kpi.value}
+                </strong>
+              </div>
+            ))}
+          </div>
+
+          <div className="px-4 pb-3">
+            <div className="flex h-24 items-end gap-1.5 rounded-kaja border border-slate-800/80 bg-slate-950/40 p-3">
+              {[35, 55, 40, 70, 52, 88, 64, 78, 48, 92, 66, 74].map((altura, index) => (
+                <span
+                  key={index}
+                  className="flex-1 rounded-t bg-kaja-yellow/80"
+                  style={{ height: `${altura}%` }}
+                />
+              ))}
+            </div>
+          </div>
+
+          <div className="flex items-center justify-center gap-2 border-t border-slate-800/80 px-4 py-3">
+            {SLIDES.map((s, index) => (
+              <button
+                key={s.title}
+                type="button"
+                aria-label={`Ver ${s.title}`}
+                onClick={() => setSlide(index)}
+                className={`h-1.5 rounded-full transition-all ${
+                  index === slide ? 'w-6 bg-kaja-yellow' : 'w-2 bg-slate-600'
+                }`}
+              />
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* MODULOS */}
+      <section id="modulos" className="mx-auto max-w-6xl px-4 py-14">
+        <div className="mb-8 text-center">
+          <span className="text-xs font-bold uppercase tracking-[0.2em] text-kaja-blue">Modulos</span>
+          <h2 className="mt-2 font-display text-3xl font-semibold text-white">
+            Todo lo que necesitas para operar con orden
+          </h2>
+        </div>
+
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {MODULES.map((modulo) => (
+            <article key={modulo.title} className="kaja-panel p-5 transition hover:-translate-y-1 hover:border-kaja-blue/60">
+              <span className="grid h-11 w-11 place-items-center rounded-full bg-kaja-blue/15 text-kaja-blue">
+                <i className={`fa-solid ${modulo.icon}`} aria-hidden="true" />
+              </span>
+              <h3 className="mt-3 text-lg font-semibold text-white">{modulo.title}</h3>
+              <p className="mt-1 text-sm text-slate-400">{modulo.text}</p>
+            </article>
+          ))}
+        </div>
+      </section>
+
+      {/* TECNOLOGIAS */}
+      <section id="skills" className="mx-auto max-w-6xl px-4 py-14">
+        <div className="mb-8 text-center">
+          <span className="text-xs font-bold uppercase tracking-[0.2em] text-kaja-blue">Stack</span>
+          <h2 className="mt-2 font-display text-3xl font-semibold text-white">Tecnologias implementadas</h2>
+        </div>
+
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+          {TECHNOLOGIES.map((tech) => (
+            <div key={tech.title} className="kaja-panel flex flex-col items-center gap-2 p-4 text-center">
+              <i className={`${tech.marca ? 'fa-brands' : 'fa-solid'} ${tech.icon} text-2xl text-kaja-yellow`} aria-hidden="true" />
+              <span className="text-xs font-semibold text-slate-200">{tech.title}</span>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* VENTAJAS */}
+      <section id="ventajas" className="mx-auto max-w-6xl px-4 py-14">
+        <div className="mb-8 text-center">
+          <span className="text-xs font-bold uppercase tracking-[0.2em] text-kaja-blue">Ventajas</span>
+          <h2 className="mt-2 font-display text-3xl font-semibold text-white">
+            KAJA esta pensado para crecer contigo
+          </h2>
+          <p className="mx-auto mt-2 max-w-2xl text-sm text-slate-400">
+            Un sistema practico, ordenado y listo para gestionar inventario, ventas y operaciones diarias
+            sin complicaciones.
+          </p>
+        </div>
+
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {ADVANTAGES.map((ventaja) => (
+            <article key={ventaja.title} className="kaja-panel p-5">
+              <i className={`fa-solid ${ventaja.icon} text-xl text-kaja-blue`} aria-hidden="true" />
+              <h3 className="mt-3 text-base font-semibold text-white">{ventaja.title}</h3>
+              <p className="mt-1 text-sm text-slate-400">{ventaja.text}</p>
+            </article>
+          ))}
+        </div>
+      </section>
+
+      {/* CONTACTO */}
+      <section className="mx-auto max-w-6xl px-4 py-14">
+        <div className="kaja-panel bg-gradient-to-r from-kaja-blue/12 to-kaja-yellow/10 p-8 text-center">
+          <h2 className="font-display text-3xl font-semibold text-white">Empieza a operar con KAJA</h2>
+          <p className="mx-auto mt-2 max-w-xl text-sm text-slate-300">
+            Accede al panel o contactanos para conocer como KAJA se adapta a tu empresa.
+          </p>
+          <div className="mt-5 flex flex-wrap justify-center gap-3">
+            <a
+              href="/panel/"
+              className="inline-flex h-11 items-center gap-2 rounded-kaja bg-kaja-yellow px-5 font-bold text-kaja-bg hover:bg-kaja-yellow-strong"
+            >
+              Abrir panel
+            </a>
+            <a
+              href="https://wa.me/573213775435"
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex h-11 items-center gap-2 rounded-kaja border border-slate-600/70 px-5 font-semibold text-slate-200 hover:border-kaja-blue/60"
+            >
+              <i className="fa-brands fa-whatsapp" aria-hidden="true" /> 321 377 5435
+            </a>
+            <a
+              href="mailto:jnvillalba98@gmail.com"
+              className="inline-flex h-11 items-center gap-2 rounded-kaja border border-slate-600/70 px-5 font-semibold text-slate-200 hover:border-kaja-blue/60"
+            >
+              <i className="fa-regular fa-envelope" aria-hidden="true" /> jnvillalba98@gmail.com
+            </a>
+          </div>
+        </div>
+      </section>
+
+      <footer className="border-t border-slate-800/60 px-4 py-6">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 text-xs text-slate-500">
+          <span>KAJA &middot; Sistema de gestion empresarial</span>
+          <span>React + Vite + Tailwind + PostgreSQL</span>
+        </div>
+      </footer>
+    </div>
+  );
+}

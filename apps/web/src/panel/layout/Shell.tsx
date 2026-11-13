@@ -1,0 +1,328 @@
+import { useEffect, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
+import { useAuth } from '../store/auth';
+import { cn } from '../components/ui';
+import { initials } from '../../lib/format';
+
+export type Section =
+  | 'dashboard'
+  | 'ventas'
+  | 'inventario'
+  | 'turnos'
+  | 'empresas'
+  | 'usuarios'
+  | 'roles'
+  | 'developer';
+
+export const SECTION_META: Record<Section, { titulo: string; subtitulo: string; topbar: boolean }> = {
+  dashboard: {
+    titulo: 'Dashboard',
+    subtitulo: 'Control central de operacion, seguridad y negocio',
+    topbar: true
+  },
+  ventas: {
+    titulo: 'Punto de venta',
+    subtitulo: 'Venta rapida con facturacion y reportes por caja',
+    topbar: false
+  },
+  inventario: {
+    titulo: 'Inventario',
+    subtitulo: 'Productos registrados en la empresa',
+    topbar: false
+  },
+  turnos: {
+    titulo: 'Turnos',
+    subtitulo: 'Gestion de turnos del equipo',
+    topbar: false
+  },
+  empresas: { titulo: 'Empresas', subtitulo: 'Gestion de companias', topbar: false },
+  usuarios: { titulo: 'Usuarios', subtitulo: 'Accesos y permisos del sistema', topbar: false },
+  roles: { titulo: 'Roles', subtitulo: 'Permisos por perfil', topbar: false },
+  developer: {
+    titulo: 'Desarrollador web',
+    subtitulo: 'Acceso total y configuracion avanzada',
+    topbar: false
+  }
+};
+
+interface MenuLink {
+  section: Section;
+  icono: string;
+  texto: string;
+  soloPro?: boolean;
+}
+
+const GRUPOS: Array<{ titulo: string; items: MenuLink[] }> = [
+  {
+    titulo: 'Operacion',
+    items: [
+      { section: 'dashboard', icono: 'fa-chart-pie', texto: 'Dashboard' },
+      { section: 'ventas', icono: 'fa-cash-register', texto: 'Ventas' },
+      { section: 'inventario', icono: 'fa-boxes-stacked', texto: 'Inventario' },
+      { section: 'turnos', icono: 'fa-calendar-days', texto: 'Turnos' }
+    ]
+  },
+  {
+    titulo: 'Administracion',
+    items: [
+      { section: 'empresas', icono: 'fa-building', texto: 'Empresas' },
+      { section: 'usuarios', icono: 'fa-users', texto: 'Usuarios' },
+      { section: 'roles', icono: 'fa-user-shield', texto: 'Roles' }
+    ]
+  },
+  {
+    titulo: 'Sistema',
+    items: [{ section: 'developer', icono: 'fa-code', texto: 'Desarrollador web' }]
+  }
+];
+
+const GUEST_LINKS: MenuLink[] = [
+  { section: 'dashboard', icono: 'fa-chart-pie', texto: 'Dashboard' },
+  { section: 'inventario', icono: 'fa-boxes-stacked', texto: 'Inventario' }
+];
+
+export function Shell({
+  section,
+  onNavigate,
+  children
+}: {
+  section: Section;
+  onNavigate: (section: Section) => void;
+  children: ReactNode;
+}) {
+  const { user, empresa, role, isGuest, isPro, isDeveloper, logout, simulatePro } = useAuth();
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const menuRef = useRef<HTMLUListElement>(null);
+
+  const meta = SECTION_META[section];
+  const empresaLabel = empresa?.nombre || empresa?.nit || (isGuest ? 'Modo invitado' : 'Empresa activa');
+  /* El desarrollador simula PRO cuando tiene una empresa asignada con plan PRO
+     pero originalmente no tenía empresa (empresa_id null en su sesión). */
+  const simulandoPro = isDeveloper && isPro && empresa !== null;
+  const usuarioLabel = isGuest ? 'Invitado' : user?.nombre || user?.username || user?.usuario || 'Usuario';
+  const rolLabel = isGuest ? 'INVITADO' : String(role || 'USUARIO');
+
+  const grupos = isGuest ? [{ titulo: 'Consulta', items: GUEST_LINKS }] : GRUPOS;
+
+  /* Navegacion con flechas dentro del menu, igual que el legacy. */
+  useEffect(() => {
+    const menu = menuRef.current;
+    if (!menu) return;
+    const buttons = Array.from(menu.querySelectorAll<HTMLButtonElement>('.menu-item'));
+    const handlers: Array<{ el: HTMLButtonElement; fn: (event: KeyboardEvent) => void }> = [];
+
+    buttons.forEach((button, index) => {
+      const fn = (event: KeyboardEvent) => {
+        let destino: HTMLButtonElement | null = null;
+        if (event.key === 'ArrowDown') destino = buttons[(index + 1) % buttons.length];
+        if (event.key === 'ArrowUp') destino = buttons[(index - 1 + buttons.length) % buttons.length];
+        if (event.key === 'Home') destino = buttons[0];
+        if (event.key === 'End') destino = buttons[buttons.length - 1];
+        if (!destino) return;
+        event.preventDefault();
+        destino.focus();
+      };
+      button.addEventListener('keydown', fn);
+      handlers.push({ el: button, fn });
+    });
+
+    return () => handlers.forEach(({ el, fn }) => el.removeEventListener('keydown', fn));
+  }, [isGuest]);
+
+  const navegar = (destino: Section) => {
+    onNavigate(destino);
+    setMobileOpen(false);
+  };
+
+  const sidebar = (
+    <aside className="flex h-full w-[260px] shrink-0 flex-col border-r border-slate-700/50 bg-slate-950/60 backdrop-blur-xl">
+      <div className="flex items-center justify-center px-4 py-5">
+        <img
+          src="/landing/assets/logo-kaja.png"
+          alt="Logo KAJA"
+          className="h-auto w-[130px] object-contain"
+        />
+      </div>
+
+      <div className="mx-4 mb-4 rounded-kaja border border-slate-700/60 bg-slate-900/50 px-3 py-2">
+        <div className="flex items-center gap-2">
+          <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-slate-700/50 text-white">
+            <i className="fa-solid fa-building" aria-hidden="true" />
+          </span>
+          <strong className="min-w-0 truncate text-xs text-white" title={empresaLabel}>
+            {empresaLabel}
+          </strong>
+          {simulandoPro ? (
+            <span className="rounded-full bg-kaja-yellow/20 px-1.5 py-0.5 text-[9px] font-bold text-kaja-yellow">
+              PRO (sim)
+            </span>
+          ) : null}
+        </div>
+      </div>
+
+      {isDeveloper ? (
+        <div className="mx-4 mb-4 rounded-kaja border border-slate-700/60 bg-slate-900/50 px-3 py-2">
+          <button
+            type="button"
+            onClick={() => {
+              if (isPro && empresa) {
+                simulatePro(null);
+              } else if (empresa) {
+                simulatePro(empresa);
+              } else {
+                // No empresa selected, need to go to developer page
+                onNavigate('developer');
+              }
+            }}
+            className={cn(
+              'flex w-full items-center justify-between gap-2 rounded-kaja px-2 py-1.5 text-xs font-bold transition',
+              isPro
+                ? 'bg-kaja-yellow/20 text-kaja-yellow hover:bg-kaja-yellow/30'
+                : 'bg-slate-800/80 text-slate-400 hover:bg-slate-700/80 hover:text-white'
+            )}
+          >
+            <span className="flex items-center gap-2">
+              <i className="fa-solid fa-crown" aria-hidden="true" />
+              {isPro ? 'PRO activo' : 'Activar PRO'}
+            </span>
+            <span
+              className={cn(
+                'h-4 w-7 rounded-full transition',
+                isPro ? 'bg-kaja-yellow' : 'bg-slate-600'
+              )}
+            >
+              <span
+                className={cn(
+                  'block h-3 w-3 translate-y-0.5 rounded-full bg-white transition',
+                  isPro ? 'translate-x-3.5' : 'translate-x-0.5'
+                )}
+              />
+            </span>
+          </button>
+          {!empresa ? (
+            <p className="mt-1 text-[10px] text-slate-500">
+              Selecciona una empresa en Desarrollador web para activar PRO.
+            </p>
+          ) : null}
+        </div>
+      ) : null}
+
+      <nav className="flex-1 overflow-y-auto px-2 pb-3">
+        <ul ref={menuRef} className="space-y-4" role="tablist" aria-label="Secciones del panel">
+          {grupos.map((grupo) => (
+            <li key={grupo.titulo}>
+              <span className="mb-1 block px-3 text-[10px] font-bold uppercase tracking-[0.18em] text-slate-500">
+                {grupo.titulo}
+              </span>
+              <ul className="space-y-1">
+                {grupo.items.map((item) => {
+                  const activo = section === item.section;
+                  const bloqueado = item.section === 'turnos' && !isPro;
+                  return (
+                    <li key={item.section}>
+                      <button
+                        type="button"
+                        role="tab"
+                        aria-selected={activo}
+                        onClick={() => navegar(item.section)}
+                        className={cn(
+                          'menu-item flex w-full items-center gap-3 rounded-kaja px-3 py-2.5 text-left text-sm font-semibold transition',
+                          'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-kaja-yellow/60',
+                          activo
+                            ? 'bg-kaja-blue/15 text-kaja-blue shadow-[inset_3px_0_0_0_#38bdf8]'
+                            : 'text-slate-400 hover:bg-white/5 hover:text-white'
+                        )}
+                      >
+                        <i className={`fa-solid ${item.icono} w-4 text-center`} aria-hidden="true" />
+                        <span className="flex-1">{item.texto}</span>
+                        {bloqueado ? (
+                          <span
+                            className="rounded-full bg-kaja-yellow/15 px-1.5 py-0.5 text-[9px] font-bold text-kaja-yellow"
+                            title="Disponible en el plan PRO"
+                          >
+                            PRO
+                          </span>
+                        ) : null}
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </li>
+          ))}
+        </ul>
+      </nav>
+
+      <div className="kaja-divider" />
+      <ul className="p-2">
+        <li>
+          <button
+            type="button"
+            onClick={logout}
+            className="flex w-full items-center gap-3 rounded-kaja px-3 py-2.5 text-sm font-semibold text-slate-400 transition hover:bg-red-500/10 hover:text-red-300"
+          >
+            <i className="fa-solid fa-right-from-bracket w-4 text-center" aria-hidden="true" />
+            <span>Cerrar sesion</span>
+          </button>
+        </li>
+      </ul>
+    </aside>
+  );
+
+  return (
+    <div className="flex min-h-screen">
+      {/* Sidebar escritorio */}
+      <div className="sticky top-0 hidden h-screen lg:block">{sidebar}</div>
+
+      {/* Sidebar movil */}
+      {mobileOpen ? (
+        <div className="fixed inset-0 z-50 lg:hidden">
+          <div className="absolute inset-0 bg-black/70" onClick={() => setMobileOpen(false)} />
+          <div className="relative h-full">{sidebar}</div>
+        </div>
+      ) : null}
+
+      <main className="flex min-w-0 flex-1 flex-col">
+        <header className="flex items-center gap-3 border-b border-slate-700/40 bg-slate-950/40 px-4 py-3 backdrop-blur lg:px-6">
+          <button
+            type="button"
+            className="rounded-md p-2 text-slate-300 hover:bg-white/5 lg:hidden"
+            onClick={() => setMobileOpen(true)}
+            aria-label="Abrir menu"
+          >
+            <i className="fa-solid fa-bars" aria-hidden="true" />
+          </button>
+
+          <div className="min-w-0 flex-1">
+            {meta.topbar ? (
+              <>
+                <h1 className="truncate text-lg font-semibold text-white sm:text-xl">
+                  {isGuest && section === 'dashboard' ? 'Dashboard' : meta.titulo}
+                </h1>
+                <p className="truncate text-xs text-slate-400">
+                  {isGuest && section === 'dashboard' ? 'Vista limitada para invitado' : meta.subtitulo}
+                </p>
+              </>
+            ) : (
+              <span className="text-sm font-semibold text-slate-300">{meta.titulo}</span>
+            )}
+          </div>
+
+          <div className="flex items-center gap-2 rounded-kaja border border-slate-700/60 bg-slate-900/50 px-3 py-1.5">
+            <span className="grid h-8 w-8 place-items-center rounded-full bg-kaja-blue/15 text-xs font-bold text-kaja-blue">
+              {initials(usuarioLabel)}
+            </span>
+            <div className="hidden text-right sm:block">
+              <span className="block text-[10px] font-bold uppercase tracking-wide text-slate-400">
+                {rolLabel}
+              </span>
+              <strong className="block max-w-[160px] truncate text-xs text-white">{usuarioLabel}</strong>
+            </div>
+          </div>
+        </header>
+
+        <div className="flex-1 px-4 py-5 lg:px-6">{children}</div>
+      </main>
+    </div>
+  );
+}

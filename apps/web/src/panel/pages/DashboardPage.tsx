@@ -1,0 +1,820 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import {
+  Chart,
+  BarController,
+  BarElement,
+  CategoryScale,
+  LinearScale,
+  LineController,
+  LineElement,
+  PointElement,
+  PieController,
+  ArcElement,
+  ScatterController,
+  Tooltip,
+  Legend
+} from 'chart.js';
+import { api } from '../../lib/api';
+import type { DashboardData, Producto, Venta } from '../../lib/types';
+import { formatDate, formatDateTime, formatMoney, formatNumber, todayISO, toNumber } from '../../lib/format';
+import { useAuth } from '../store/auth';
+import { Badge, Card, EmptyState, Spinner } from '../components/ui';
+import type { Section } from '../layout/Shell';
+
+Chart.register(
+  BarController,
+  BarElement,
+  CategoryScale,
+  LinearScale,
+  LineController,
+  LineElement,
+  PointElement,
+  PieController,
+  ArcElement,
+  ScatterController,
+  Tooltip,
+  Legend
+);
+
+const TIPOS = ['barras', 'linea', 'pastel', 'histograma', 'dispersion', 'caja'] as const;
+type ChartType = (typeof TIPOS)[number];
+
+const TITULOS: Record<ChartType, { titulo: string; tag: string; desc: string }> = {
+  barras: {
+    titulo: 'Barras por categoria',
+    tag: 'Comparar valores',
+    desc: 'Barras rectangulares para comparar valores entre categorias.'
+  },
+  linea: {
+    titulo: 'Ventas por dia',
+    tag: 'Evolucion',
+    desc: 'Linea de tiempo con el total vendido por dia.'
+  },
+  pastel: {
+    titulo: 'Participacion por categoria',
+    tag: 'Proporcion',
+    desc: 'Porcentaje de ventas que aporta cada categoria.'
+  },
+  histograma: {
+    titulo: 'Distribucion de stock',
+    tag: 'Frecuencia',
+    desc: 'Cantidad de productos en cada nivel de stock.'
+  },
+  dispersion: {
+    titulo: 'Unidades vs valor',
+    tag: 'Correlacion',
+    desc: 'Dispersion de los productos mas vendidos.'
+  },
+  caja: {
+    titulo: 'Caja de stock',
+    tag: 'Cuartiles',
+    desc: 'Minimo, cuartiles y maximo de unidades en inventario.'
+  }
+};
+
+function ultimos30(): { desde: string; hasta: string } {
+  const hasta = todayISO();
+  const desde = new Date(Date.now() - 29 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  return { desde, hasta };
+}
+
+export function DashboardPage({ onNavigate }: { onNavigate: (section: Section) => void }) {
+  const { isGuest } = useAuth();
+  const inicial = ultimos30();
+
+  const [desde, setDesde] = useState(inicial.desde);
+  const [hasta, setHasta] = useState(inicial.hasta);
+  const [filtro, setFiltro] = useState(inicial);
+  const [hora, setHora] = useState(() => new Date());
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setHora(new Date()), 1000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  const dashboardQuery = useQuery({
+    queryKey: ['dashboard', filtro],
+    queryFn: () => api.dashboard(filtro.desde, filtro.hasta),
+    enabled: !isGuest,
+    staleTime: 30_000,
+    retry: 1
+  });
+  const data = dashboardQuery.data;
+
+  const productsQuery = useQuery({
+    queryKey: ['products', 'all'],
+    queryFn: api.productos.todos,
+    enabled: !isGuest,
+    staleTime: 30_000,
+    retry: 1
+  });
+  const productos: Producto[] = productsQuery.data || [];
+
+  const ventasQuery = useQuery({
+    queryKey: ['sales', 'dashboard-recent'],
+    queryFn: () => api.ventas.listar({ page: 1, pageSize: 5 }),
+    enabled: !isGuest,
+    staleTime: 30_000,
+    retry: 0
+  });
+  const ventas: Venta[] = ventasQuery.data?.data || [];
+
+  const inventario = useMemo(() => {
+    const total = productos.length;
+    const activos = productos.filter((p) => Number(p.activo) === 1).length;
+    const stock = productos.reduce((sum, p) => sum + toNumber(p.stock), 0);
+    const valor = productos.reduce((sum, p) => sum + toNumber(p.precio) * toNumber(p.stock), 0);
+    const disponibilidad = total ? Math.round((activos / total) * 100) : 0;
+    return { total, activos, stock, valor, disponibilidad };
+  }, [productos]);
+
+  const kpis = data?.kpis;
+  const niveles = data?.stock_por_nivel;
+  const nivelTotal = toNumber(niveles?.total) || inventario.total || 1;
+  const porcentaje = (value: number) => `${Math.min(100, (value / nivelTotal) * 100)}%`;
+
+  const actualizado = dashboardQuery.dataUpdatedAt
+    ? new Date(dashboardQuery.dataUpdatedAt).toLocaleTimeString('es-CO', {
+        hour: '2-digit',
+        minute: '2-digit'
+      })
+    : '--';
+
+  const cargando = dashboardQuery.isLoading || productsQuery.isLoading;
+
+  return (
+    <div className="space-y-5">
+      {/* CABECERA PROPIA DEL DASHBOARD */}
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-semibold text-white">Dashboard General</h1>
+          <p className="text-sm text-slate-400">Panel principal de gestion de inventario KAJA</p>
+        </div>
+        <div className="rounded-kaja border border-slate-700/60 bg-slate-900/50 px-3 py-1.5 text-sm font-semibold tabular-nums text-slate-200">
+          <i className="fa-regular fa-clock mr-2 text-kaja-blue" aria-hidden="true" />
+          {hora.toLocaleTimeString('es-CO')}
+        </div>
+      </div>
+
+      {isGuest ? (
+        <div className="rounded-kaja border border-kaja-yellow/40 bg-kaja-yellow/10 px-4 py-3 text-sm text-amber-100">
+          <i className="fa-solid fa-eye mr-2" aria-hidden="true" />
+          Estas en modo invitado. Inicia sesion para ver ventas, reportes e inventario en tiempo real.
+        </div>
+      ) : null}
+
+      {cargando ? (
+        <div className="flex items-center gap-3 text-sm text-slate-400">
+          <Spinner className="h-4 w-4 text-kaja-blue" /> Cargando dashboard...
+        </div>
+      ) : null}
+
+      {dashboardQuery.isError && !isGuest ? (
+        <div className="rounded-kaja border border-red-400/40 bg-red-950/40 px-4 py-3 text-sm text-red-200">
+          No se pudo cargar el reporte. Verifica permisos o la conexion con la API.
+        </div>
+      ) : null}
+
+      {/* CENTRO ESTADISTICO */}
+      <StatViewer
+        data={data}
+        productos={productos}
+        onOpenSales={() => onNavigate('ventas')}
+      />
+
+      {/* KPIs */}
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+        <KpiCard
+          icono="fa-sack-dollar"
+          tono="blue"
+          titulo="Ventas del dia"
+          valor={formatMoney(kpis?.ventas)}
+          onClick={() => onNavigate('ventas')}
+        />
+        <KpiCard
+          icono="fa-file-invoice"
+          tono="gold"
+          titulo="Facturas del dia"
+          valor={formatNumber(kpis?.facturas)}
+          onClick={() => onNavigate('ventas')}
+        />
+        <KpiCard
+          icono="fa-receipt"
+          tono="gold"
+          titulo="Ticket promedio"
+          valor={formatMoney(kpis?.ticket_promedio)}
+          onClick={() => onNavigate('ventas')}
+        />
+        <KpiCard
+          icono="fa-boxes-stacked"
+          tono="red"
+          titulo="Valor inventario"
+          valor={formatMoney(inventario.valor)}
+          onClick={() => onNavigate('inventario')}
+        />
+        <KpiCard
+          icono="fa-chart-line"
+          tono="green"
+          titulo="Ganancias diarias"
+          valor={formatMoney(kpis?.utilidad)}
+          onClick={() => onNavigate('ventas')}
+        />
+      </div>
+
+      {/* DISPONIBILIDAD + NIVELES */}
+      <div className="grid gap-3 lg:grid-cols-2">
+        <button
+          type="button"
+          onClick={() => onNavigate('inventario')}
+          className="kaja-panel flex items-center gap-5 p-4 text-left transition hover:border-kaja-blue/60"
+        >
+          <div
+            className="grid h-24 w-24 shrink-0 place-items-center rounded-full"
+            style={{
+              background: `conic-gradient(#38bdf8 0 ${inventario.disponibilidad}%, #1f2937 ${inventario.disponibilidad}% 100%)`
+            }}
+          >
+            <span className="grid h-[76px] w-[76px] place-items-center rounded-full bg-slate-950 text-lg font-bold text-white">
+              {inventario.disponibilidad}%
+            </span>
+          </div>
+          <div>
+            <h3 className="text-lg font-semibold text-white">Disponibilidad</h3>
+            <p className="text-sm text-slate-400">
+              {inventario.total === 0
+                ? 'Sin productos'
+                : inventario.disponibilidad >= 70
+                  ? 'Inventario saludable'
+                  : 'Requiere revision'}
+            </p>
+            <p className="mt-1 text-xs text-slate-500">
+              {inventario.activos} activos de {inventario.total} productos
+            </p>
+          </div>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => onNavigate('inventario')}
+          className="kaja-panel p-4 text-left transition hover:border-kaja-blue/60"
+        >
+          <h3 className="mb-3 text-lg font-semibold text-white">Stock por nivel</h3>
+          <LevelRow
+            label="Alto"
+            value={toNumber(niveles?.alto)}
+            width={porcentaje(toNumber(niveles?.alto))}
+          />
+          <LevelRow
+            label="Medio"
+            value={toNumber(niveles?.medio)}
+            width={porcentaje(toNumber(niveles?.medio))}
+            tono="gold"
+          />
+          <LevelRow
+            label="Bajo"
+            value={toNumber(niveles?.bajo)}
+            width={porcentaje(toNumber(niveles?.bajo))}
+            tono="red"
+          />
+        </button>
+      </div>
+
+      {/* FILTROS */}
+      <div className="kaja-panel flex flex-wrap items-end gap-3 p-4">
+        <label className="block">
+          <span className="mb-1 block text-[11px] font-bold uppercase tracking-wide text-slate-400">Desde</span>
+          <input
+            type="date"
+            value={desde}
+            onChange={(e) => setDesde(e.target.value)}
+            className="rounded-kaja border border-slate-600/70 bg-slate-950/60 px-3 py-2 text-sm text-white"
+          />
+        </label>
+        <label className="block">
+          <span className="mb-1 block text-[11px] font-bold uppercase tracking-wide text-slate-400">Hasta</span>
+          <input
+            type="date"
+            value={hasta}
+            onChange={(e) => setHasta(e.target.value)}
+            className="rounded-kaja border border-slate-600/70 bg-slate-950/60 px-3 py-2 text-sm text-white"
+          />
+        </label>
+        <button
+          type="button"
+          onClick={() => setFiltro({ desde, hasta })}
+          className="h-10 rounded-kaja bg-kaja-yellow px-4 text-sm font-bold text-kaja-bg hover:bg-kaja-yellow-strong"
+        >
+          Filtrar
+        </button>
+        <div className="ml-auto flex items-center gap-2 text-xs text-slate-400">
+          <span className="inline-flex items-center gap-2 rounded-full border border-slate-700/70 bg-slate-900/60 px-3 py-1.5">
+            <i className="fa-solid fa-clock text-kaja-blue" aria-hidden="true" />
+            Actualizado: <b className="text-white">{actualizado}</b>
+          </span>
+        </div>
+      </div>
+
+      {/* ACTIVIDAD RECIENTE */}
+      <Card>
+        <PanelHeader titulo="Actividad reciente" tag="Ultimos movimientos registrados" />
+        {ventas.length ? (
+          <div className="divide-y divide-slate-800/70">
+            {ventas.map((venta) => (
+              <div key={venta.id} className="flex items-center justify-between gap-3 py-2">
+                <div className="min-w-0">
+                  <strong className="flex items-center gap-2 text-sm text-white">
+                    <i className="fa-solid fa-file-invoice text-kaja-blue" aria-hidden="true" />
+                    Factura {venta.numero_factura}
+                  </strong>
+                  <small className="text-xs text-slate-500">
+                    {formatDateTime(venta.fecha_creacion)}
+                    {venta.estado === 'ANULADA' ? ' · ANULADA' : ''}
+                  </small>
+                </div>
+                <span className="shrink-0 text-sm font-semibold text-kaja-yellow">
+                  {formatMoney(venta.total)}
+                </span>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <EmptyState title="Sin actividad registrada" description="Las ventas recientes apareceran aqui." />
+        )}
+      </Card>
+
+      {/* TOP PRODUCTOS + STOCK CRITICO */}
+      <div className="grid gap-3 lg:grid-cols-2">
+        <Card>
+          <PanelHeader titulo="Top productos" tag="Por stock" />
+          {data?.top_productos?.length ? (
+            <div className="divide-y divide-slate-800/70">
+              {data.top_productos.slice(0, 4).map((p) => (
+                <div key={p.producto_id} className="flex items-center justify-between gap-3 py-2">
+                  <div className="min-w-0">
+                    <strong className="block truncate text-sm text-white">{p.nombre}</strong>
+                    <small className="text-xs text-slate-500">
+                      {formatNumber(p.unidades)} und · {formatMoney(p.total)}
+                    </small>
+                  </div>
+                  <span className="shrink-0 text-sm font-semibold text-kaja-blue">
+                    {formatNumber(p.unidades)}
+                  </span>
+                </div>
+              ))}
+            </div>
+          ) : productos.length ? (
+            <div className="divide-y divide-slate-800/70">
+              {[...productos]
+                .sort((a, b) => toNumber(b.stock) - toNumber(a.stock))
+                .slice(0, 4)
+                .map((p) => (
+                  <div key={p.id} className="flex items-center justify-between gap-3 py-2">
+                    <div className="min-w-0">
+                      <strong className="block truncate text-sm text-white">{p.nombre}</strong>
+                      <small className="text-xs text-slate-500">{p.codigo || 'Sin codigo'}</small>
+                    </div>
+                    <span className="shrink-0 text-sm font-semibold text-kaja-blue">
+                      {formatNumber(p.stock)} und
+                    </span>
+                  </div>
+                ))}
+            </div>
+          ) : (
+            <EmptyState title="Sin productos" />
+          )}
+        </Card>
+
+        <button
+          type="button"
+          onClick={() => onNavigate('inventario')}
+          className="kaja-panel p-4 text-left transition hover:border-kaja-blue/60"
+        >
+          <PanelHeader titulo="Revision rapida" tag="Stock critico" />
+          {data?.alertas?.length ? (
+            <div className="divide-y divide-slate-800/70">
+              {data.alertas.slice(0, 4).map((p) => (
+                <div key={p.id} className="flex items-center justify-between gap-3 py-2">
+                  <div className="min-w-0">
+                    <strong className="block truncate text-sm text-white">{p.nombre}</strong>
+                    <small className="text-xs text-amber-300">{p.stock} unidades</small>
+                  </div>
+                  <Badge tone="gold">Revisar</Badge>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <EmptyState title="Sin alertas por stock" />
+          )}
+        </button>
+      </div>
+
+      {/* USUARIOS / RESUMEN */}
+      <div className="grid gap-3 lg:grid-cols-2">
+        <button
+          type="button"
+          onClick={() => onNavigate('usuarios')}
+          className="kaja-panel p-4 text-left transition hover:border-kaja-blue/60"
+        >
+          <PanelHeader titulo="Usuarios por rol" tag="Accesos activos" />
+          <p className="text-sm text-slate-400">
+            Administra los accesos del equipo y sus permisos desde la seccion Usuarios.
+          </p>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => onNavigate('ventas')}
+          className="kaja-panel p-4 text-left transition hover:border-kaja-blue/60"
+        >
+          <PanelHeader titulo="Resumen del dia" tag="Operacion" />
+          <div className="grid grid-cols-2 gap-2 text-sm">
+            <ResumenItem label="Ventas" valor={formatMoney(kpis?.ventas)} />
+            <ResumenItem label="Facturas" valor={formatNumber(kpis?.facturas)} />
+            <ResumenItem label="Ticket" valor={formatMoney(kpis?.ticket_promedio)} />
+            <ResumenItem label="Utilidad" valor={formatMoney(kpis?.utilidad)} />
+          </div>
+        </button>
+      </div>
+
+      <div className="kaja-panel border border-dashed border-kaja-blue/40 bg-gradient-to-r from-kaja-blue/10 to-kaja-yellow/10 p-4">
+        <PanelHeader titulo="KAJA APP" tag="Proximamente" />
+        <p className="text-xs text-slate-300">
+          Puente backend listo en <b>/api/app/status</b> y <b>/api/app/sync</b>. El modulo movil queda
+          reservado para una proxima integracion.
+        </p>
+      </div>
+
+      <p className="text-center text-[11px] text-slate-600">
+        Reporte del {formatDate(filtro.desde)} al {formatDate(filtro.hasta)}
+      </p>
+    </div>
+  );
+}
+
+function KpiCard({
+  icono,
+  tono,
+  titulo,
+  valor,
+  onClick
+}: {
+  icono: string;
+  tono: 'blue' | 'gold' | 'red' | 'green';
+  titulo: string;
+  valor: string;
+  onClick: () => void;
+}) {
+  const tonos = {
+    blue: 'bg-kaja-blue/15 text-kaja-blue',
+    gold: 'bg-kaja-yellow/15 text-kaja-yellow',
+    red: 'bg-red-400/15 text-red-300',
+    green: 'bg-emerald-400/15 text-emerald-300'
+  } as const;
+
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="kaja-panel flex items-center gap-3 p-4 text-left transition hover:-translate-y-0.5 hover:border-kaja-blue/60"
+    >
+      <span className={`grid h-11 w-11 shrink-0 place-items-center rounded-full ${tonos[tono]}`}>
+        <i className={`fa-solid ${icono}`} aria-hidden="true" />
+      </span>
+      <span className="min-w-0">
+        <span className="block text-[11px] font-bold uppercase tracking-wide text-slate-400">
+          {titulo}
+        </span>
+        <strong className="block truncate text-lg font-bold text-white">{valor}</strong>
+      </span>
+    </button>
+  );
+}
+
+function LevelRow({
+  label,
+  value,
+  width,
+  tono = 'blue'
+}: {
+  label: string;
+  value: number;
+  width: string;
+  tono?: 'blue' | 'gold' | 'red';
+}) {
+  const barra = {
+    blue: 'bg-kaja-blue',
+    gold: 'bg-kaja-yellow',
+    red: 'bg-red-400'
+  } as const;
+
+  return (
+    <div className="mb-2 last:mb-0">
+      <div className="mb-1 flex items-center justify-between text-xs text-slate-400">
+        <span>{label}</span>
+        <b className="text-white">{formatNumber(value)}</b>
+      </div>
+      <div className="h-2 overflow-hidden rounded-full bg-slate-800">
+        <div className={`h-full rounded-full ${barra[tono]}`} style={{ width }} />
+      </div>
+    </div>
+  );
+}
+
+function PanelHeader({ titulo, tag }: { titulo: string; tag: string }) {
+  return (
+    <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+      <h3 className="text-base font-semibold text-white">{titulo}</h3>
+      <span className="text-[11px] uppercase tracking-wide text-slate-500">{tag}</span>
+    </div>
+  );
+}
+
+function ResumenItem({ label, valor }: { label: string; valor: string }) {
+  return (
+    <div className="rounded-kaja border border-slate-800/80 bg-slate-950/50 px-3 py-2">
+      <span className="block text-[10px] font-bold uppercase tracking-wide text-slate-500">{label}</span>
+      <strong className="block text-sm text-white">{valor}</strong>
+    </div>
+  );
+}
+
+/* =========================================================================
+   VISOR ESTADISTICO — mismo comportamiento que el legacy:
+   un grafico visible, selector manual y rotacion automatica cada 6 s.
+   Chart.js se destruye en cada cambio para sobrevivir a StrictMode.
+   ========================================================================= */
+
+function StatViewer({
+  data,
+  productos,
+  onOpenSales
+}: {
+  data?: DashboardData;
+  productos: Producto[];
+  onOpenSales: () => void;
+}) {
+  const [tipo, setTipo] = useState<ChartType>('barras');
+  const [auto, setAuto] = useState(false);
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const chartRef = useRef<Chart | null>(null);
+
+  const categorias = useMemo(() => data?.ventas_por_categoria || [], [data]);
+  const daily = useMemo(() => data?.ventas_por_dia || [], [data]);
+  const niveles = data?.stock_por_nivel;
+  const top = useMemo(() => data?.top_productos || [], [data]);
+  const sinDatos = !categorias.length && !daily.length && !top.length;
+
+  useEffect(() => {
+    if (!auto) return;
+    const timer = window.setInterval(() => {
+      setTipo((actual) => TIPOS[(TIPOS.indexOf(actual) + 1) % TIPOS.length]);
+    }, 6000);
+    return () => window.clearInterval(timer);
+  }, [auto]);
+
+  const boxplot = useMemo(() => {
+    const stocks = productos.map((p) => toNumber(p.stock)).sort((a, b) => a - b);
+    if (!stocks.length) return null;
+    const q = (p: number) => {
+      const index = (stocks.length - 1) * p;
+      const lower = Math.floor(index);
+      const upper = Math.ceil(index);
+      const weight = index - lower;
+      return stocks[lower] * (1 - weight) + stocks[upper] * weight;
+    };
+    return {
+      min: stocks[0],
+      q1: q(0.25),
+      mediana: q(0.5),
+      q3: q(0.75),
+      max: stocks[stocks.length - 1]
+    };
+  }, [productos]);
+
+  useEffect(() => {
+    chartRef.current?.destroy();
+    chartRef.current = null;
+
+    if (tipo === 'caja' || !canvasRef.current) return;
+
+    const ctx = canvasRef.current.getContext('2d');
+    if (!ctx) return;
+
+    const opciones: any = {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { display: tipo === 'pastel', labels: { color: '#cbd5e1', boxWidth: 12 } }
+      },
+      scales:
+        tipo === 'pastel'
+          ? undefined
+          : {
+              x: { ticks: { color: '#94a3b8' }, grid: { color: 'rgba(148,163,184,0.12)' } },
+              y: { ticks: { color: '#94a3b8' }, grid: { color: 'rgba(148,163,184,0.12)' } }
+            }
+    };
+
+    if (tipo === 'barras') {
+      chartRef.current = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels: categorias.map((c) => c.categoria),
+          datasets: [
+            {
+              label: 'Ventas',
+              data: categorias.map((c) => toNumber(c.total)),
+              backgroundColor: '#facc15',
+              borderRadius: 6
+            }
+          ]
+        },
+        options: opciones
+      });
+    }
+
+    if (tipo === 'linea') {
+      chartRef.current = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels: daily.map((d) => String(d.fecha).slice(0, 10)),
+          datasets: [
+            {
+              label: 'Total vendido',
+              data: daily.map((d) => toNumber(d.total)),
+              borderColor: '#38bdf8',
+              backgroundColor: 'rgba(56,189,248,0.18)',
+              fill: true,
+              tension: 0.35,
+              pointRadius: 3
+            }
+          ]
+        },
+        options: opciones
+      });
+    }
+
+    if (tipo === 'pastel') {
+      chartRef.current = new Chart(ctx, {
+        type: 'pie',
+        data: {
+          labels: categorias.map((c) => c.categoria),
+          datasets: [
+            {
+              data: categorias.map((c) => toNumber(c.total)),
+              backgroundColor: ['#facc15', '#38bdf8', '#22c55e', '#f97316', '#a78bfa', '#f43f5e', '#94a3b8'],
+              borderColor: '#0f172a',
+              borderWidth: 2
+            }
+          ]
+        },
+        options: opciones
+      });
+    }
+
+    if (tipo === 'histograma') {
+      chartRef.current = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels: ['Alto', 'Medio', 'Bajo'],
+          datasets: [
+            {
+              label: 'Productos',
+              data: [toNumber(niveles?.alto), toNumber(niveles?.medio), toNumber(niveles?.bajo)],
+              backgroundColor: ['#38bdf8', '#facc15', '#f43f5e'],
+              borderRadius: 6
+            }
+          ]
+        },
+        options: opciones
+      });
+    }
+
+    if (tipo === 'dispersion') {
+      chartRef.current = new Chart(ctx, {
+        type: 'scatter',
+        data: {
+          datasets: [
+            {
+              label: 'Top productos',
+              data: top.map((p, index) => ({ x: index + 1, y: toNumber(p.unidades) })),
+              backgroundColor: '#facc15',
+              pointRadius: 5
+            }
+          ]
+        },
+        options: opciones
+      });
+    }
+
+    return () => {
+      chartRef.current?.destroy();
+      chartRef.current = null;
+    };
+  }, [tipo, categorias, daily, niveles, top]);
+
+  const info = TITULOS[tipo];
+
+  return (
+    <div className="kaja-panel p-4">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-lg font-semibold text-white">Centro estadistico KAJA</h2>
+        <span className="text-xs text-slate-400">
+          Stock {formatNumber(productos.reduce((s, p) => s + toNumber(p.stock), 0))} · Valor{' '}
+          {formatMoney(productos.reduce((s, p) => s + toNumber(p.precio) * toNumber(p.stock), 0))} ·{' '}
+          {productos.length} productos
+        </span>
+      </div>
+
+      <div className="mb-3 flex flex-wrap gap-2">
+        {TIPOS.map((t) => (
+          <button
+            key={t}
+            type="button"
+            onClick={() => {
+              setAuto(false);
+              setTipo(t);
+            }}
+            className={`rounded-full border px-3 py-1 text-xs font-semibold capitalize transition ${
+              tipo === t
+                ? 'border-kaja-yellow bg-kaja-yellow text-kaja-bg'
+                : 'border-slate-700 text-slate-300 hover:border-kaja-blue/60'
+            }`}
+          >
+            {t}
+          </button>
+        ))}
+        <button
+          type="button"
+          onClick={() => setAuto((v) => !v)}
+          className={`rounded-full border px-3 py-1 text-xs font-semibold transition ${
+            auto
+              ? 'border-kaja-blue bg-kaja-blue/15 text-kaja-blue'
+              : 'border-slate-700 text-slate-300 hover:border-kaja-blue/60'
+          }`}
+        >
+          {auto ? 'Auto ■' : 'Auto ▶'}
+        </button>
+      </div>
+
+      <div className="rounded-kaja border border-slate-800/80 bg-slate-950/40 p-3">
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+          <h3 className="text-sm font-semibold text-white">{info.titulo}</h3>
+          <span className="text-[10px] uppercase tracking-wide text-slate-500">{info.tag}</span>
+        </div>
+
+        {sinDatos && tipo !== 'caja' ? (
+          <EmptyState title="Sin datos para graficar" description="Registra ventas y productos para ver el analisis." />
+        ) : tipo === 'caja' ? (
+          <BoxPlot values={boxplot} />
+        ) : (
+          <button type="button" onClick={onOpenSales} className="block h-[240px] w-full cursor-pointer">
+            <canvas ref={canvasRef} />
+          </button>
+        )}
+
+        <p className="mt-2 text-[11px] text-slate-500">{info.desc}</p>
+
+        <div className="mt-2 h-1 overflow-hidden rounded-full bg-slate-800">
+          <div
+            key={`${tipo}-${auto}`}
+            className="h-full bg-kaja-blue"
+            style={auto ? { animation: 'kajaProgress 6s linear' } : { width: '100%', opacity: 0.25 }}
+          />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function BoxPlot({ values }: { values: { min: number; q1: number; mediana: number; q3: number; max: number } | null }) {
+  if (!values) return <EmptyState title="Sin inventario suficiente" />;
+  const max = values.max || 1;
+  const pct = (v: number) => `${Math.max(0, Math.min(100, (v / max) * 100))}%`;
+
+  return (
+    <div className="py-10">
+      <div className="relative mx-auto h-16 max-w-xl">
+        <div className="absolute left-0 right-0 top-1/2 h-0.5 -translate-y-1/2 bg-slate-600" />
+        <div
+          className="absolute top-1/2 h-8 -translate-y-1/2 rounded-kaja border-2 border-kaja-blue bg-kaja-blue/20"
+          style={{ left: pct(values.q1), width: `calc(${pct(values.q3)} - ${pct(values.q1)})` }}
+        />
+        <div
+          className="absolute top-1/2 h-12 w-0.5 -translate-y-1/2 bg-kaja-yellow"
+          style={{ left: pct(values.mediana) }}
+        />
+        <div className="absolute top-1/2 h-3 w-0.5 -translate-y-1/2 bg-slate-500" style={{ left: '0%' }} />
+        <div className="absolute top-1/2 h-3 w-0.5 -translate-y-1/2 bg-slate-500" style={{ left: '100%' }} />
+      </div>
+      <div className="mt-4 grid grid-cols-5 gap-2 text-center text-[11px] text-slate-400">
+        <span>Min<br /><b className="text-white">{formatNumber(values.min)}</b></span>
+        <span>Q1<br /><b className="text-white">{formatNumber(values.q1)}</b></span>
+        <span>Mediana<br /><b className="text-white">{formatNumber(values.mediana)}</b></span>
+        <span>Q3<br /><b className="text-white">{formatNumber(values.q3)}</b></span>
+        <span>Max<br /><b className="text-white">{formatNumber(values.max)}</b></span>
+      </div>
+    </div>
+  );
+}

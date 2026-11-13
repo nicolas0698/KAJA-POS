@@ -1,18 +1,23 @@
 {
   "name": "kaja",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "private": true,
-  "description": "KAJA - package.json de la raiz para que el hosting detecte el proyecto Node, instale el backend con pnpm workspaces y lo arranque. El backend ademas sirve el frontend estatico de ../frontend.",
+  "description": "KAJA - monorepo. `backend`/`frontend` son la app legacy (MySQL) y `apps/*` la migración a React + Vite + Tailwind + PostgreSQL.",
   "main": "backend/server.js",
   "packageManager": "pnpm@11.18.0",
   "engines": {
-    "node": ">=18"
+    "node": ">=22"
   },
   "scripts": {
-    "start": "node backend/server.js"
+    "start": "node backend/server.js",
+    "dev:web": "pnpm -C apps/web dev",
+    "build:web": "pnpm -C apps/web build",
+    "preview:web": "pnpm -C apps/web preview",
+    "dev:api": "pnpm -C apps/api dev",
+    "start:api": "pnpm -C apps/api start",
+    "migrate": "pnpm -C apps/api migrate",
+    "check:api": "pnpm -C apps/api check"
   },
   "author": "Nicolás Villalba",
   "license": "ISC"
 }
-
-

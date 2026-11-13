@@ -1,5 +1,13 @@
 # PROGRESO KAJA — Despliegue gratis + Plan PRO
 
+> **Nuevo plan de migración:** React + Vite + Tailwind + PostgreSQL →
+> [PLAN-MIGRACION-REACT-VITE-TAILWIND-POSTGRES.md](./PLAN-MIGRACION-REACT-VITE-TAILWIND-POSTGRES.md)
+>
+> Ese documento reemplaza a este como hoja de ruta. Este archivo se conserva como historial de las fases 0-6 del despliegue actual (TiDB + Render + Cloudflare Pages).
+>
+> **Migración completada (2026-11-11):** Todas las fases 0-10 del plan de migración están implementadas. El frontend React + Vite + Tailwind está en `apps/web/` y el backend PostgreSQL en `apps/api/`. El build pasa correctamente (`pnpm -C apps/web build`). Ver el plan de migración para detalles.
+
+
 > Lista de seguimiento. Se actualiza con cada fase terminada.
 > **Objetivo:** producción gratis (Cloudflare Pages + Render + TiDB) y Turnos + límite de usuarios en plan PRO.
 > **Decisión confirmada:** BD = **TiDB Cloud Starter** (MySQL, requiere SSL en `conexion.js`).
