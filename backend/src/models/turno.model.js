@@ -34,7 +34,12 @@ const crear = async ({ empresaId, nombre, fecha, hora_inicio, hora_fin, usuario_
     if (!limpio) throw new Error('El nombre del turno es obligatorio');
     if (!fecha) throw new Error('La fecha del turno es obligatoria');
     if (!hora_inicio || !hora_fin) throw new Error('La hora de inicio y de fin son obligatorias');
-    if (hora_fin <= hora_inicio) throw new Error('La hora de fin debe ser posterior a la de inicio');
+    /* Permitir cruce de medianoche (ej. NOCHE 22:00 -> 06:00). */
+    const [hiH, hiM] = String(hora_inicio).split(':').map(Number);
+    const [hfH, hfM] = String(hora_fin).split(':').map(Number);
+    const inicioMin = hiH * 60 + (hiM || 0);
+    const finMin = hfH * 60 + (hfM || 0);
+    if (inicioMin === finMin) throw new Error('La hora de fin debe ser distinta a la de inicio');
 
     const [resultado] = await conexion.query(
         `INSERT INTO turnos (empresa_id, nombre, fecha, hora_inicio, hora_fin, usuario_id, notas)
@@ -42,6 +47,24 @@ const crear = async ({ empresaId, nombre, fecha, hora_inicio, hora_fin, usuario_
         [empresaId, limpio, fecha, hora_inicio, hora_fin, usuario_id || null, notas || null]
     );
     return resultado;
+};
+
+const actualizar = async (id, empresaId, data = {}) => {
+    const campos = [];
+    const params = [];
+    if (data.nombre !== undefined) { campos.push('nombre = ?'); params.push(String(data.nombre).trim()); }
+    if (data.fecha !== undefined) { campos.push('fecha = ?'); params.push(data.fecha); }
+    if (data.hora_inicio !== undefined) { campos.push('hora_inicio = ?'); params.push(data.hora_inicio); }
+    if (data.hora_fin !== undefined) { campos.push('hora_fin = ?'); params.push(data.hora_fin); }
+    if (data.usuario_id !== undefined) { campos.push('usuario_id = ?'); params.push(data.usuario_id || null); }
+    if (data.notas !== undefined) { campos.push('notas = ?'); params.push(data.notas || null); }
+    if (!campos.length) return { affectedRows: 0 };
+    const [result] = await conexion.query(
+        `UPDATE turnos SET ${campos.join(', ')} WHERE id = ? AND empresa_id = ?`,
+        [...params, id, empresaId]
+    );
+    if (!result.affectedRows) throw new Error('El turno no existe');
+    return result;
 };
 
 const actualizarEstado = async (id, empresaId, estado) => {
@@ -264,4 +287,4 @@ const empleados = async (empresaId) => {
     }));
 };
 
-module.exports = { listar, crear, actualizarEstado, eliminar, asignar, empleados };
+module.exports = { listar, crear, actualizar, actualizarEstado, eliminar, asignar, empleados };

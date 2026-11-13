@@ -286,6 +286,8 @@ export const api = {
       request<{ data: Turno[] }>(`/turnos${qs({ desde, hasta })}`),
     crear: (data: Record<string, unknown>) =>
       request<{ mensaje: string; id: number }>('/turnos', { method: 'POST', body: data }),
+    actualizar: (id: number, data: Record<string, unknown>) =>
+      request<{ mensaje: string }>(`/turnos/${id}`, { method: 'PUT', body: data }),
     cambiarEstado: (id: number, estado: string) =>
       request<{ mensaje: string }>(`/turnos/${id}/estado`, { method: 'PATCH', body: { estado } }),
     eliminar: (id: number) => request<{ mensaje: string }>(`/turnos/${id}`, { method: 'DELETE' }),

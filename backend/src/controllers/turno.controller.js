@@ -1,5 +1,4 @@
 const Turno = require('../models/turno.model');
-const PlanService = require('../services/plan.service');
 
 const esDesarrollador = (req) =>
     ['DESARROLLADOR', 'DEVELOPER'].includes(String(req.usuario?.rol || '').toUpperCase());
@@ -11,21 +10,6 @@ const empresaObjetivo = (req, fuente = {}) => {
         if (Number.isFinite(id) && id > 0) return id;
     }
     return req.usuario.empresa_id;
-};
-
-/* Turnos son una funcion del plan PRO. El desarrollador salta el gate. */
-const verificarPlanPro = async (req, res, empresaId) => {
-    if (esDesarrollador(req)) return true;
-    const plan = await PlanService.obtenerPlan(empresaId);
-    if (String(plan?.plan || 'FREE').toUpperCase() !== 'PRO') {
-        res.status(403).json({
-            codigo: 'PLAN_PRO_REQUERIDO',
-            mensaje: 'Los turnos son una funcion del plan PRO. Actualiza tu plan para habilitarlos.',
-            plan: plan?.plan || 'FREE'
-        });
-        return false;
-    }
-    return true;
 };
 
 const listar = async (req, res) => {
@@ -42,7 +26,6 @@ const crear = async (req, res) => {
     try {
         const empresaId = empresaObjetivo(req, req.body || {});
         if (!empresaId) return res.status(400).json({ mensaje: 'Debes indicar una empresa válida' });
-        if (!(await verificarPlanPro(req, res, empresaId))) return;
         const resultado = await Turno.crear({
             empresaId,
             nombre: req.body?.nombre,
@@ -55,6 +38,17 @@ const crear = async (req, res) => {
         return res.status(201).json({ mensaje: 'Turno programado correctamente', id: resultado.insertId });
     } catch (error) {
         return res.status(400).json({ mensaje: error.message || 'No se pudo programar el turno' });
+    }
+};
+
+const actualizar = async (req, res) => {
+    try {
+        const empresaId = empresaObjetivo(req, req.body || {});
+        if (!empresaId) return res.status(400).json({ mensaje: 'Debes indicar una empresa válida' });
+        await Turno.actualizar(req.params.id, empresaId, req.body || {});
+        return res.json({ mensaje: 'Turno actualizado' });
+    } catch (error) {
+        return res.status(400).json({ mensaje: error.message || 'No se pudo actualizar el turno' });
     }
 };
 
@@ -84,7 +78,6 @@ const asignar = async (req, res) => {
     try {
         const empresaId = empresaObjetivo(req, req.body || {});
         if (!empresaId) return res.status(400).json({ mensaje: 'Debes indicar una empresa válida' });
-        if (!(await verificarPlanPro(req, res, empresaId))) return;
         const resumen = await Turno.asignar(empresaId, req.body || {});
         return res.json({ mensaje: 'Turnos actualizados', ...resumen });
     } catch (error) {
@@ -102,4 +95,4 @@ const listarEmpleados = async (req, res) => {
     }
 };
 
-module.exports = { listar, crear, cambiarEstado, eliminar, asignar, listarEmpleados };
+module.exports = { listar, crear, actualizar, cambiarEstado, eliminar, asignar, listarEmpleados };

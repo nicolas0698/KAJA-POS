@@ -19,6 +19,7 @@ const router = express.Router();
 router.use(authMiddleware, requireEmpresa, requirePlan('PRO'));
 router.get('/', requirePermission('TURNO_GESTIONAR'), controller.listar);
 router.post('/', requirePermission('TURNO_GESTIONAR'), controller.crear);
+router.put('/:id', requirePermission('TURNO_GESTIONAR'), controller.actualizar);
 router.patch('/:id/estado', requirePermission('TURNO_GESTIONAR'), controller.cambiarEstado);
 router.delete('/:id', requirePermission('TURNO_GESTIONAR'), controller.eliminar);
 router.post('/asignar', requirePermission('TURNO_GESTIONAR'), controller.asignar);
