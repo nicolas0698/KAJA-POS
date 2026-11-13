@@ -97,12 +97,6 @@ export function LoginPage() {
           <img src="/landing/assets/logo-kaja.png" alt="Logo KAJA" className="h-20 w-auto object-contain" />
         </div>
         <div className="relative z-10">
-          <a
-            href="/landing/"
-            className="mb-6 inline-flex items-center gap-2 text-xs font-semibold text-slate-400 transition hover:text-kaja-yellow"
-          >
-            <i className="fa-solid fa-arrow-left" aria-hidden="true" /> Volver al sitio
-          </a>
           <h2 className="font-display text-4xl font-semibold leading-tight text-white">
             Gestiona tu negocio con <span className="text-kaja-yellow">orden</span>
           </h2>
