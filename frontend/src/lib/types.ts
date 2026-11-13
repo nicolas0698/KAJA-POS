@@ -212,6 +212,12 @@ export interface DashboardData {
     utilidad: number | string;
     costo_total: number | string;
   };
+  kpis_anterior?: {
+    facturas: number | string;
+    ventas: number | string;
+    ticket_promedio: number | string;
+    utilidad: number | string;
+  } | null;
   ventas_por_dia: Array<{ fecha: string; facturas: number | string; total: number | string }>;
   top_productos: Array<{
     producto_id: number;

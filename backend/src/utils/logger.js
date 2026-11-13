@@ -1,30 +1,27 @@
-let pino = null;
-try {
-  pino = require('pino');
-} catch {
-  pino = null;
-}
+/* =========================================================================
+   LOGGER ESTRUCTURADO — JSON por linea, ideal para agregadores (Loki, ELK,
+   Vercel logs). En desarrollo se imprime legible.
+   ========================================================================= */
+const isProd = process.env.NODE_ENV === 'production';
 
-const base = pino
-  ? pino({ level: process.env.LOG_LEVEL || 'info' })
-  : null;
-
-const format = (level, msg, meta) => {
-  if (base) {
-    base[level](meta || {}, msg);
-    return;
+const log = (level, msg, extra = {}) => {
+  const entry = {
+    ts: new Date().toISOString(),
+    level,
+    msg,
+    ...extra
+  };
+  if (isProd) {
+    process.stdout.write(JSON.stringify(entry) + '\n');
+  } else {
+    const color = level === 'error' ? '\x1b[31m' : level === 'warn' ? '\x1b[33m' : '\x1b[36m';
+    console.log(`${color}[${level}]\x1b[0m ${msg}`, Object.keys(extra).length ? extra : '');
   }
-  const payload = meta ? ` ${JSON.stringify(meta)}` : '';
-  const line = `[${new Date().toISOString()}] [${level.toUpperCase()}] ${msg}${payload}`;
-  if (level === 'error') console.error(line);
-  else if (level === 'warn') console.warn(line);
-  else console.log(line);
 };
 
 module.exports = {
-  info: (msg, meta) => format('info', msg, meta),
-  warn: (msg, meta) => format('warn', msg, meta),
-  error: (msg, meta) => format('error', msg, meta),
-  debug: (msg, meta) => format(base ? 'debug' : 'info', msg, meta),
-  child: (bindings) => (base ? base.child(bindings) : module.exports)
+  info: (msg, extra) => log('info', msg, extra),
+  warn: (msg, extra) => log('warn', msg, extra),
+  error: (msg, extra) => log('error', msg, extra),
+  debug: (msg, extra) => (process.env.LOG_LEVEL === 'debug' ? log('debug', msg, extra) : undefined)
 };

@@ -19,7 +19,7 @@ import { api } from '../../lib/api';
 import type { DashboardData, Producto, Venta } from '../../lib/types';
 import { formatDate, formatDateTime, formatMoney, formatNumber, todayISO, toNumber } from '../../lib/format';
 import { useAuth } from '../store/auth';
-import { Badge, Card, EmptyState, Spinner } from '../components/ui';
+import { Badge, Card, cn, EmptyState, Skeleton } from '../components/ui';
 import type { Section } from '../layout/Shell';
 
 Chart.register(
@@ -95,7 +95,7 @@ export function DashboardPage({ onNavigate }: { onNavigate: (section: Section) =
 
   const dashboardQuery = useQuery({
     queryKey: ['dashboard', filtro],
-    queryFn: () => api.dashboard(filtro.desde, filtro.hasta),
+    queryFn: () => api.dashboard(filtro.desde, filtro.hasta, { comparar: true }),
     enabled: !isGuest,
     staleTime: 30_000,
     retry: 1
@@ -130,6 +130,12 @@ export function DashboardPage({ onNavigate }: { onNavigate: (section: Section) =
   }, [productos]);
 
   const kpis = data?.kpis;
+  const kpisAnt = data?.kpis_anterior;
+  const deltaPct = (a: any, b: any) => {
+    const x = Number(a); const y = Number(b);
+    if (!Number.isFinite(x) || !Number.isFinite(y) || y === 0) return null;
+    return ((x - y) / y) * 100;
+  };
   const niveles = data?.stock_por_nivel;
   const nivelTotal = toNumber(niveles?.total) || inventario.total || 1;
   const porcentaje = (value: number) => `${Math.min(100, (value / nivelTotal) * 100)}%`;
@@ -165,8 +171,10 @@ export function DashboardPage({ onNavigate }: { onNavigate: (section: Section) =
       ) : null}
 
       {cargando ? (
-        <div className="flex items-center gap-3 text-sm text-slate-400">
-          <Spinner className="h-4 w-4 text-kaja-blue" /> Cargando dashboard...
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+          {Array.from({ length: 5 }).map((_, i) => (
+            <Skeleton key={i} className="h-20" />
+          ))}
         </div>
       ) : null}
 
@@ -190,6 +198,7 @@ export function DashboardPage({ onNavigate }: { onNavigate: (section: Section) =
           tono="blue"
           titulo="Ventas del dia"
           valor={formatMoney(kpis?.ventas)}
+          delta={deltaPct(kpis?.ventas, kpisAnt?.ventas)}
           onClick={() => onNavigate('ventas')}
         />
         <KpiCard
@@ -197,6 +206,7 @@ export function DashboardPage({ onNavigate }: { onNavigate: (section: Section) =
           tono="gold"
           titulo="Facturas del dia"
           valor={formatNumber(kpis?.facturas)}
+          delta={deltaPct(kpis?.facturas, kpisAnt?.facturas)}
           onClick={() => onNavigate('ventas')}
         />
         <KpiCard
@@ -204,6 +214,7 @@ export function DashboardPage({ onNavigate }: { onNavigate: (section: Section) =
           tono="gold"
           titulo="Ticket promedio"
           valor={formatMoney(kpis?.ticket_promedio)}
+          delta={deltaPct(kpis?.ticket_promedio, kpisAnt?.ticket_promedio)}
           onClick={() => onNavigate('ventas')}
         />
         <KpiCard
@@ -218,6 +229,7 @@ export function DashboardPage({ onNavigate }: { onNavigate: (section: Section) =
           tono="green"
           titulo="Ganancias diarias"
           valor={formatMoney(kpis?.utilidad)}
+          delta={deltaPct(kpis?.utilidad, kpisAnt?.utilidad)}
           onClick={() => onNavigate('ventas')}
         />
       </div>
@@ -282,7 +294,32 @@ export function DashboardPage({ onNavigate }: { onNavigate: (section: Section) =
 
       {/* FILTROS */}
       <div className="kaja-panel flex flex-wrap items-end gap-3 p-4">
-        <label className="block">
+        <div className="flex flex-wrap gap-2">
+          {[
+            { label: 'Hoy', dias: 0 },
+            { label: 'Ayer', dias: 1 },
+            { label: '7 días', dias: 7 },
+            { label: '30 días', dias: 30 }
+          ].map((p) => (
+            <button
+              key={p.label}
+              type="button"
+              onClick={() => {
+                const hasta = todayISO();
+                const d = new Date();
+                d.setDate(d.getDate() - p.dias);
+                const desde = d.toISOString().slice(0, 10);
+                setDesde(desde);
+                setHasta(hasta);
+                setFiltro({ desde, hasta });
+              }}
+              className="h-9 rounded-kaja border border-slate-600/70 bg-slate-900/50 px-3 text-xs font-semibold text-slate-200 hover:border-kaja-blue/60"
+            >
+              {p.label}
+            </button>
+          ))}
+        </div>
+          <label className="block">
           <span className="mb-1 block text-[11px] font-bold uppercase tracking-wide text-slate-400">Desde</span>
           <input
             type="date"
@@ -457,12 +494,14 @@ function KpiCard({
   tono,
   titulo,
   valor,
+  delta,
   onClick
 }: {
   icono: string;
   tono: 'blue' | 'gold' | 'red' | 'green';
   titulo: string;
   valor: string;
+  delta?: number | null;
   onClick: () => void;
 }) {
   const tonos = {
@@ -486,6 +525,17 @@ function KpiCard({
           {titulo}
         </span>
         <strong className="block truncate text-lg font-bold text-white">{valor}</strong>
+       {delta != null && Number.isFinite(delta) ? (
+         <span
+           className={cn(
+             'mt-1 inline-flex items-center gap-1 text-[11px] font-bold',
+             delta > 0 ? 'text-emerald-300' : delta < 0 ? 'text-red-300' : 'text-slate-400'
+           )}
+         >
+           <i className={`fa-solid ${delta > 0 ? 'fa-arrow-trend-up' : delta < 0 ? 'fa-arrow-trend-down' : 'fa-minus'}`} aria-hidden="true" />
+           {delta > 0 ? '+' : ''}{delta.toFixed(1)}%
+         </span>
+       ) : null}
       </span>
     </button>
   );

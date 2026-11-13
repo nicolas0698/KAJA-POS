@@ -64,4 +64,58 @@ const changePassword = async (req, res) => {
     }
 };
 
-module.exports = { login, companyLogin, me, changePassword };
+const crypto = require('crypto');
+const bcrypt = require('bcryptjs');
+
+/* OLVIDE MI CONTRASENA: genera un token de un solo uso (1 h) y lo
+   devuelve en desarrollo; en produccion se enviaria por correo. */
+const forgotPassword = async (req, res) => {
+  try {
+    const { usuario } = req.body || {};
+    if (!usuario) return res.status(400).json({ mensaje: 'Usuario requerido' });
+    const conexion = require('../config/conexion');
+    const [rows] = await conexion.query('SELECT id, empresa_id FROM usuarios WHERE usuario = ? LIMIT 1', [String(usuario).trim()]);
+    // Respuesta generica para no filtrar existencia de usuarios
+    if (!rows.length) return res.json({ mensaje: 'Si el usuario existe, recibira instrucciones.' });
+    const user = rows[0];
+    const token = crypto.randomBytes(32).toString('hex');
+    const hash = crypto.createHash('sha256').update(token).digest('hex');
+    const expira = new Date(Date.now() + 60 * 60 * 1000);
+    await conexion.query(
+      `INSERT INTO password_resets (usuario_id, empresa_id, token_hash, expira_en) VALUES (?, ?, ?, ?)`,
+      [user.id, user.empresa_id, hash, expira.toISOString()]
+    );
+    if (process.env.NODE_ENV !== 'production') {
+      return res.json({ mensaje: 'Token generado (solo dev).', token, expira: expira.toISOString() });
+    }
+    return res.json({ mensaje: 'Si el usuario existe, recibira instrucciones.' });
+  } catch (error) {
+    return res.status(500).json({ mensaje: 'No se pudo procesar la solicitud' });
+  }
+};
+
+const resetPassword = async (req, res) => {
+  try {
+    const { token, password } = req.body || {};
+    if (!token || !password || String(password).length < 8) {
+      return res.status(400).json({ mensaje: 'Token y contrasena (min 8) requeridos' });
+    }
+    const conexion = require('../config/conexion');
+    const hash = crypto.createHash('sha256').update(String(token)).digest('hex');
+    const [rows] = await conexion.query(
+      `SELECT id, usuario_id FROM password_resets
+       WHERE token_hash = ? AND usado = 0 AND expira_en > now() LIMIT 1`,
+      [hash]
+    );
+    if (!rows.length) return res.status(400).json({ mensaje: 'Token invalido o expirado' });
+    const reset = rows[0];
+    const passwordHash = await bcrypt.hash(String(password), 12);
+    await conexion.query('UPDATE usuarios SET password = ? WHERE id = ?', [passwordHash, reset.usuario_id]);
+    await conexion.query('UPDATE password_resets SET usado = 1 WHERE id = ?', [reset.id]);
+    return res.json({ mensaje: 'Contrasena actualizada correctamente' });
+  } catch (error) {
+    return res.status(500).json({ mensaje: 'No se pudo restablecer la contrasena' });
+  }
+};
+
+module.exports = { login, companyLogin, me, changePassword, forgotPassword, resetPassword };

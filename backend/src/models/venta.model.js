@@ -1,4 +1,5 @@
 const conexion = require('../config/conexion');
+const Notificacion = require('../models/notificacion.model');
 
 const roundMoney = (value) => Math.round((Number(value) + Number.EPSILON) * 100) / 100;
 
@@ -77,6 +78,19 @@ const ajustarStock = async (connection, productoId, empresaId, delta) => {
         'UPDATE productos_producto SET stock = ? WHERE id = ? AND empresa_id = ?',
         [nuevo, pid, eid]
     );
+    /* Notificacion de stock bajo (solo en ventas que descuentan). */
+    if (delta < 0 && nuevo <= 10) {
+        const [prod] = await connection.query(
+            'SELECT nombre FROM productos_producto WHERE id = ? AND empresa_id = ? LIMIT 1',
+            [pid, eid]
+        );
+        const nombre = prod?.[0]?.nombre || `Producto #${pid}`;
+        await Notificacion.crear(eid, {
+            tipo: 'STOCK_BAJO',
+            titulo: 'Stock bajo',
+            mensaje: `${nombre} quedo con ${nuevo} unidades (umbral 10).`
+        }).catch(() => {});
+    }
     return nuevo;
 };
 

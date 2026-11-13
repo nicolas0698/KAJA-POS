@@ -8,8 +8,7 @@ const dateFilter = (query, alias = 'v') => {
     return { where: filters.join(' AND '), params };
 };
 
-const dashboard = async (empresaId, query = {}) => {
-    const { where, params } = dateFilter({ ...query, empresaId });
+const kpisQuery = async (where, params) => {
     const [kpis] = await conexion.query(
         `SELECT COUNT(*) AS facturas,
                 COALESCE(SUM(CASE WHEN v.estado = 'EMITIDA' THEN v.total ELSE 0 END), 0) AS ventas,
@@ -17,8 +16,6 @@ const dashboard = async (empresaId, query = {}) => {
          FROM ventas v WHERE ${where}`,
         params
     );
-
-    // Calcular ganancia y utilidad neta en ventas emitidas con precios de compra y venta de productos
     const [utilidadVentas] = await conexion.query(
         `SELECT COALESCE(SUM(CASE WHEN v.estado = 'EMITIDA' THEN d.cantidad * (COALESCE(d.precio_unitario, 0) - COALESCE(p.precio_compra, 0)) ELSE 0 END), 0) AS utilidad_total,
                 COALESCE(SUM(CASE WHEN v.estado = 'EMITIDA' THEN d.cantidad * COALESCE(p.precio_compra, 0) ELSE 0 END), 0) AS costo_total
@@ -28,6 +25,17 @@ const dashboard = async (empresaId, query = {}) => {
          WHERE ${where}`,
         params
     );
+    return {
+        ...kpis[0],
+        utilidad: utilidadVentas[0]?.utilidad_total || 0,
+        costo_total: utilidadVentas[0]?.costo_total || 0
+    };
+};
+
+const dashboard = async (empresaId, query = {}) => {
+    const { where, params } = dateFilter({ ...query, empresaId });
+
+    const kpisFinal = await kpisQuery(where, params);
 
     const [daily] = await conexion.query(
         `SELECT v.fecha_creacion::date AS fecha,
@@ -80,12 +88,26 @@ const dashboard = async (empresaId, query = {}) => {
         params
     );
 
+    // Comparativa con el periodo anterior (misma duracion, inmediatamente antes)
+    let kpisAnterior = null;
+    if (query.comparar) {
+        const desde = new Date((query.desde || new Date().toISOString().slice(0, 10)) + 'T00:00:00');
+        const hasta = new Date((query.hasta || new Date().toISOString().slice(0, 10)) + 'T00:00:00');
+        const duracion = Math.max(1, Math.round((hasta - desde) / 86400000) + 1);
+        const prevHasta = new Date(desde.getTime() - 86400000);
+        const prevDesde = new Date(prevHasta.getTime() - (duracion - 1) * 86400000);
+        const prevQuery = {
+            ...query,
+            desde: prevDesde.toISOString().slice(0, 10),
+            hasta: prevHasta.toISOString().slice(0, 10)
+        };
+        const { where: pw, params: pp } = dateFilter({ ...prevQuery, empresaId });
+        kpisAnterior = await kpisQuery(pw, pp);
+    }
+
     return {
-        kpis: {
-            ...kpis[0],
-            utilidad: utilidadVentas[0]?.utilidad_total || 0,
-            costo_total: utilidadVentas[0]?.costo_total || 0
-        },
+        kpis: kpisFinal,
+        kpis_anterior: kpisAnterior,
         ventas_por_dia: daily,
         top_productos: topProducts,
         stock_por_nivel: stock[0],

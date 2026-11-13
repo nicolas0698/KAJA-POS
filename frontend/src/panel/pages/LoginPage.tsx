@@ -15,15 +15,6 @@ const ROLES = [
   ['DESARROLLADOR', 'Desarrollador (acceso total)']
 ];
 
-/* =========================================================================
-   LOGIN — paridad con renderLogin() del panel legacy (main.js:3820-4157)
-   - Selector de 3 tarjetas: empresa / acceso directo / invitado.
-   - Empresa: NIT + contrasena → lista de usuarios activos.
-   - Staff: usuario + rol + contrasena. El rol elegido DEBE coincidir con
-     el rol real del usuario (main.js:4041-4051).
-   - Invitado: sesion de solo lectura sin credenciales.
-   ========================================================================= */
-
 export function LoginPage() {
   const { companyLogin, login, guestLogin, empresa, resetCompany, companyValidated } = useAuth();
   const toast = useToast();
@@ -40,6 +31,7 @@ export function LoginPage() {
   const [password, setPassword] = useState('');
   const [staffMessage, setStaffMessage] = useState('');
   const [staffLoading, setStaffLoading] = useState(false);
+  const [showForgot, setShowForgot] = useState(false);
 
   const usuarios = companyValidated ? empresa?.usuarios || [] : [];
 
@@ -55,7 +47,6 @@ export function LoginPage() {
       const validada = await companyLogin(nit.trim(), companyPassword.trim());
       const total = Array.isArray(validada.usuarios) ? validada.usuarios.length : 0;
       toast.ok(`EMPRESA VALIDADA · ${total} usuario(s) disponible(s)`);
-      setMode('staff');
       setCompanyPassword('');
     } catch (error) {
       setCompanyMessage(error instanceof Error ? error.message : 'Credenciales de empresa incorrectas.');
@@ -95,115 +86,138 @@ export function LoginPage() {
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center px-4 py-10">
-      <div className="w-full max-w-5xl">
-        {/* Barra de marca */}
-        <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <img
-              src="/landing/assets/logo-kaja.png"
-              alt="Logo KAJA"
-              className="h-12 w-auto object-contain"
-            />
+    <div className="min-h-screen grid lg:grid-cols-2">
+      {/* PANEL DE MARCA */}
+      <aside className="relative hidden overflow-hidden bg-gradient-to-br from-kaja-bg-strong via-kaja-bg to-slate-950 lg:flex lg:flex-col lg:justify-between lg:p-12">
+        <div className="absolute inset-0 opacity-30">
+          <div className="absolute -top-24 -left-24 h-72 w-72 rounded-full bg-kaja-blue/30 blur-3xl" />
+          <div className="absolute bottom-0 right-0 h-96 w-96 rounded-full bg-kaja-yellow/20 blur-3xl" />
+        </div>
+        <div className="relative z-10 flex items-center gap-3">
+          <img src="/landing/assets/logo-kaja.png" alt="Logo KAJA" className="h-14 w-auto object-contain" />
+          <div>
+            <strong className="block font-display text-2xl leading-none text-white">KAJA</strong>
+            <small className="text-xs text-slate-400">Sistema de gestion empresarial</small>
+          </div>
+        </div>
+        <div className="relative z-10">
+          <h2 className="font-display text-4xl font-semibold leading-tight text-white">
+            Gestiona tu negocio con <span className="text-kaja-yellow">orden</span>
+          </h2>
+          <p className="mt-4 max-w-md text-sm text-slate-300">
+            Inventario, facturacion, usuarios, empresas y reportes en una sola plataforma clara y segura.
+          </p>
+          <ul className="mt-6 space-y-2 text-sm text-slate-300">
+            <li className="flex items-center gap-2"><i className="fa-solid fa-check text-kaja-blue" aria-hidden="true" /> Multi-empresa con aislamiento por tenant</li>
+            <li className="flex items-center gap-2"><i className="fa-solid fa-check text-kaja-blue" aria-hidden="true" /> Roles y 21 permisos configurables</li>
+            <li className="flex items-center gap-2"><i className="fa-solid fa-check text-kaja-blue" aria-hidden="true" /> Reportes y exportacion a Excel</li>
+            <li className="flex items-center gap-2"><i className="fa-solid fa-check text-kaja-blue" aria-hidden="true" /> Planes FREE y PRO con limites</li>
+          </ul>
+        </div>
+        <div className="relative z-10 text-xs text-slate-500">
+          © {new Date().getFullYear()} KAJA · Todos los derechos reservados
+        </div>
+      </aside>
+
+      {/* FORMULARIO */}
+      <main className="flex items-center justify-center px-4 py-10 sm:px-8">
+        <div className="w-full max-w-md">
+          {/* Logo mobile */}
+          <div className="mb-8 flex items-center gap-3 lg:hidden">
+            <img src="/landing/assets/logo-kaja.png" alt="Logo KAJA" className="h-12 w-auto object-contain" />
             <div>
-              <strong className="block font-display text-2xl leading-none text-white">KAJA</strong>
+              <strong className="block font-display text-xl leading-none text-white">KAJA</strong>
               <small className="text-xs text-slate-400">Sistema de gestion empresarial</small>
             </div>
           </div>
-          <span className="inline-flex items-center gap-2 rounded-full border border-kaja-blue/40 bg-kaja-blue/10 px-3 py-1 text-xs font-semibold text-kaja-blue">
-            <i className="fa-solid fa-shield-halved" aria-hidden="true" /> Acceso seguro
-          </span>
-        </div>
 
-        <div className="mb-6 text-center">
-          <span className="text-xs font-bold uppercase tracking-[0.2em] text-kaja-blue">Acceso</span>
-          <h1 className="mt-1 text-3xl font-semibold text-white sm:text-4xl">
-            {mode === 'select' ? 'Elige como entrar' : mode === 'company' ? 'Valida tu empresa' : 'Acceso al sistema'}
-          </h1>
-          <p className="mt-2 text-sm text-slate-400">
-            {mode === 'select'
-              ? 'Selecciona la forma de acceso que necesitas para usar el sistema.'
-              : mode === 'company'
-                ? 'Confirma el NIT y la clave de la empresa para continuar.'
-                : 'Escribe tus credenciales para continuar.'}
-          </p>
-          {mode !== 'select' ? (
-            <button
-              type="button"
-              onClick={() => setMode('select')}
-              className="mt-3 text-xs font-semibold text-slate-400 underline-offset-4 hover:text-white hover:underline"
-            >
-              <i className="fa-solid fa-arrow-left mr-1" aria-hidden="true" /> Volver a la pagina principal
-            </button>
-          ) : null}
-        </div>
-
-        {/* PASO 1 — SELECTOR */}
-        {mode === 'select' ? (
-          <>
-            <div className="grid gap-4 md:grid-cols-3">
-              <TarjetaAcceso
-                icono="fa-building"
-                tono="blue"
-                paso="Paso 1 de 2"
-                titulo="Validar empresa"
-                subtitulo="Ingresa con tu NIT"
-                texto="Valida el NIT de la empresa registrada por el desarrollador."
-                onClick={() => setMode('company')}
-              />
-              <TarjetaAcceso
-                icono="fa-user-gear"
-                tono="gold"
-                paso="Directo"
-                titulo="Usuario y rol"
-                subtitulo="Entrar al sistema"
-                texto="Si ya conoces tu usuario y contrasena, entra directo."
-                onClick={() => setMode('staff')}
-              />
-              <TarjetaAcceso
-                icono="fa-eye"
-                tono="slate"
-                paso="Vista rapida"
-                titulo="Sin credenciales"
-                subtitulo="Entrar como invitado"
-                texto="Consulta el inventario y los reportes en modo lectura."
-                onClick={() => guestLogin()}
-              />
-            </div>
-            <p className="mt-5 text-center text-xs text-slate-500">
-              <i className="fa-solid fa-circle-info mr-1" aria-hidden="true" />
-              Las empresas las crea el desarrollador del sistema. Si no tienes cuenta, solicitala al
-              administrador.
+          <div className="mb-6">
+            <span className="text-xs font-bold uppercase tracking-[0.2em] text-kaja-blue">Acceso seguro</span>
+            <h1 className="mt-1 text-3xl font-semibold text-white sm:text-4xl">
+              {mode === 'select' ? 'Bienvenido' : mode === 'company' ? 'Valida tu empresa' : 'Inicia sesion'}
+            </h1>
+            <p className="mt-2 text-sm text-slate-400">
+              {mode === 'select'
+                ? 'Elige como quieres entrar al sistema.'
+                : mode === 'company'
+                  ? 'Confirma el NIT y la clave de la empresa.'
+                  : 'Escribe tus credenciales para continuar.'}
             </p>
-          </>
-        ) : null}
+          </div>
 
-        {/* PASO 1 — EMPRESA */}
-        {mode === 'company' ? (
-          <div className="mx-auto max-w-md">
-            <div className="kaja-panel p-6">
-              <div className="mb-4 flex items-center gap-3">
-                <span className="grid h-11 w-11 place-items-center rounded-full bg-kaja-blue/15 text-kaja-blue">
-                  <i className="fa-solid fa-building" aria-hidden="true" />
-                </span>
-                <div>
-                  <small className="block text-[11px] font-bold uppercase tracking-wide text-slate-400">
-                    Paso 1 de 2
-                  </small>
-                  <strong className="text-sm text-white">Valida la empresa</strong>
-                </div>
+          {mode === 'select' ? (
+            <>
+              <div className="grid gap-3">
+                <button
+                  type="button"
+                  onClick={() => { setMode('company'); }}
+                  className="kaja-panel group flex items-center gap-4 p-4 text-left transition hover:-translate-y-0.5 hover:border-kaja-blue/60"
+                >
+                  <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-kaja-blue/15 text-kaja-blue">
+                    <i className="fa-solid fa-building" aria-hidden="true" />
+                  </span>
+                  <span className="flex-1">
+                    <strong className="block text-sm text-white">Empresa (NIT)</strong>
+                    <small className="block text-xs text-slate-400">Valida la empresa y elige tu usuario</small>
+                  </span>
+                  <i className="fa-solid fa-chevron-right text-slate-500 group-hover:text-kaja-blue" aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => { setMode('staff'); }}
+                  className="kaja-panel group flex items-center gap-4 p-4 text-left transition hover:-translate-y-0.5 hover:border-kaja-yellow/60"
+                >
+                  <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-kaja-yellow/15 text-kaja-yellow">
+                    <i className="fa-solid fa-user-gear" aria-hidden="true" />
+                  </span>
+                  <span className="flex-1">
+                    <strong className="block text-sm text-white">Usuario directo</strong>
+                    <small className="block text-xs text-slate-400">Entra con usuario y rol</small>
+                  </span>
+                  <i className="fa-solid fa-chevron-right text-slate-500 group-hover:text-kaja-yellow" aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => guestLogin()}
+                  className="kaja-panel group flex items-center gap-4 p-4 text-left transition hover:-translate-y-0.5 hover:border-slate-500/60"
+                >
+                  <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-slate-500/15 text-slate-300">
+                    <i className="fa-solid fa-eye" aria-hidden="true" />
+                  </span>
+                  <span className="flex-1">
+                    <strong className="block text-sm text-white">Invitado</strong>
+                    <small className="block text-xs text-slate-400">Consulta en modo lectura</small>
+                  </span>
+                  <i className="fa-solid fa-chevron-right text-slate-500" aria-hidden="true" />
+                </button>
               </div>
-
-              <h2 className="mb-1 text-xl font-semibold text-white">Datos de la empresa</h2>
-              <p className="mb-4 text-xs text-slate-400">
-                Usa el NIT y la contrasena que te dio el desarrollador.
+              <p className="mt-5 text-center text-xs text-slate-500">
+                <i className="fa-solid fa-circle-info mr-1" aria-hidden="true" />
+                Las empresas las crea el desarrollador. Si no tienes cuenta, solicitala al administrador.
               </p>
+            </>
+          ) : null}
+
+          {mode === 'company' ? (
+            <div className="kaja-panel p-6">
+              <div className="mb-4 flex items-center justify-between">
+                <div className="flex items-center gap-3">
+                  <span className="grid h-11 w-11 place-items-center rounded-full bg-kaja-blue/15 text-kaja-blue">
+                    <i className="fa-solid fa-building" aria-hidden="true" />
+                  </span>
+                  <div>
+                    <small className="block text-[11px] font-bold uppercase tracking-wide text-slate-400">Paso 1 de 2</small>
+                    <strong className="text-sm text-white">Valida la empresa</strong>
+                  </div>
+                </div>
+                <button type="button" onClick={goSelect} className="text-xs font-semibold text-slate-400 hover:text-white">
+                  <i className="fa-solid fa-arrow-left mr-1" aria-hidden="true" /> Volver
+                </button>
+              </div>
 
               <form onSubmit={handleCompany} className="space-y-4" noValidate>
                 <label className="block">
-                  <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-400">
-                    NIT de la empresa
-                  </span>
+                  <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-400">NIT de la empresa</span>
                   <input
                     value={nit}
                     onChange={(e) => setNit(e.target.value)}
@@ -212,46 +226,39 @@ export function LoginPage() {
                     className="w-full rounded-kaja border border-slate-600/70 bg-slate-950/60 px-3 py-2.5 text-sm text-white placeholder:text-slate-500 focus:border-kaja-blue focus:outline-none focus:ring-2 focus:ring-kaja-blue/25"
                   />
                 </label>
-
                 <PasswordInput
                   label="Contrasena de la empresa"
                   value={companyPassword}
                   onChange={(e) => setCompanyPassword(e.target.value)}
                   autoComplete="current-password"
                 />
-
                 <Button type="submit" fullWidth loading={companyLoading}>
                   Validar empresa
                 </Button>
               </form>
-
-              <p aria-live="polite" className="mt-3 min-h-5 text-xs text-red-300">
-                {companyMessage}
-              </p>
-
-              <Button type="button" variant="secondary" fullWidth className="mt-1" onClick={goSelect}>
-                Volver
-              </Button>
+              <p aria-live="polite" className="mt-3 min-h-5 text-xs text-red-300">{companyMessage}</p>
             </div>
-          </div>
-        ) : null}
+          ) : null}
 
-        {/* PASO 2 — STAFF */}
-        {mode === 'staff' ? (
-          <div className="mx-auto max-w-xl">
+          {mode === 'staff' ? (
             <div className="kaja-panel p-6">
-              <div className="mb-4 flex items-center gap-3">
-                <span className="grid h-11 w-11 place-items-center rounded-full bg-kaja-yellow/15 text-kaja-yellow">
-                  <i className="fa-solid fa-user-gear" aria-hidden="true" />
-                </span>
-                <div>
-                  <small className="block text-[11px] font-bold uppercase tracking-wide text-slate-400">
-                    {companyValidated ? 'Paso 2 de 2' : 'Acceso directo'}
-                  </small>
-                  <strong className="text-sm text-white">
-                    {companyValidated ? 'Elige tu usuario' : 'Usuario y rol'}
-                  </strong>
+              <div className="mb-4 flex items-center justify-between">
+                <div className="flex items-center gap-3">
+                  <span className="grid h-11 w-11 place-items-center rounded-full bg-kaja-yellow/15 text-kaja-yellow">
+                    <i className="fa-solid fa-user-gear" aria-hidden="true" />
+                  </span>
+                  <div>
+                    <small className="block text-[11px] font-bold uppercase tracking-wide text-slate-400">
+                      {companyValidated ? 'Paso 2 de 2' : 'Acceso directo'}
+                    </small>
+                    <strong className="text-sm text-white">
+                      {companyValidated ? 'Elige tu usuario' : 'Usuario y rol'}
+                    </strong>
+                  </div>
                 </div>
+                <button type="button" onClick={goSelect} className="text-xs font-semibold text-slate-400 hover:text-white">
+                  <i className="fa-solid fa-arrow-left mr-1" aria-hidden="true" /> Volver
+                </button>
               </div>
 
               {companyValidated ? (
@@ -263,45 +270,30 @@ export function LoginPage() {
               ) : null}
 
               {usuarios.length ? (
-                <>
-                  <p className="mb-2 text-[11px] font-bold uppercase tracking-wide text-slate-400">
-                    Usuarios de la empresa
-                  </p>
-                  <div className="mb-4 grid gap-2 sm:grid-cols-2">
-                    {usuarios.map((u) => (
-                      <button
-                        key={`${u.id}-${u.usuario}`}
-                        type="button"
-                        onClick={() => elegirUsuario(u.usuario, String(u.rol))}
-                        className="flex items-center gap-2 rounded-kaja border border-slate-700/70 bg-slate-900/40 px-3 py-2 text-left transition hover:border-kaja-blue/60 hover:bg-slate-900"
-                      >
-                        <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-kaja-blue/20 text-xs font-bold text-kaja-blue">
-                          {initials(u.nombre || u.usuario)}
-                        </span>
-                        <span className="min-w-0 flex-1">
-                          <strong className="block truncate text-xs text-white">
-                            {u.nombre || u.usuario}
-                          </strong>
-                          <small className="block truncate text-[11px] text-slate-400">
-                            {u.usuario} &middot; {u.rol}
-                          </small>
-                        </span>
-                        <i className="fa-solid fa-chevron-right text-xs text-slate-500" aria-hidden="true" />
-                      </button>
-                    ))}
-                  </div>
-                </>
+                <div className="mb-4 grid gap-2 sm:grid-cols-2">
+                  {usuarios.map((u) => (
+                    <button
+                      key={`${u.id}-${u.usuario}`}
+                      type="button"
+                      onClick={() => elegirUsuario(u.usuario, String(u.rol))}
+                      className="flex items-center gap-2 rounded-kaja border border-slate-700/70 bg-slate-900/40 px-3 py-2 text-left transition hover:border-kaja-blue/60 hover:bg-slate-900"
+                    >
+                      <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-kaja-blue/20 text-xs font-bold text-kaja-blue">
+                        {initials(u.nombre || u.usuario)}
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <strong className="block truncate text-xs text-white">{u.nombre || u.usuario}</strong>
+                        <small className="block truncate text-[11px] text-slate-400">{u.usuario} · {u.rol}</small>
+                      </span>
+                      <i className="fa-solid fa-chevron-right text-xs text-slate-500" aria-hidden="true" />
+                    </button>
+                  ))}
+                </div>
               ) : null}
-
-              <h2 className="mb-3 text-xl font-semibold text-white">
-                {usuarios.length ? 'Confirma tu acceso' : 'Login del sistema'}
-              </h2>
 
               <form onSubmit={handleStaff} className="space-y-4" noValidate>
                 <label className="block">
-                  <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-400">
-                    Usuario
-                  </span>
+                  <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-400">Usuario</span>
                   <input
                     value={usuario}
                     onChange={(e) => setUsuario(e.target.value)}
@@ -312,29 +304,25 @@ export function LoginPage() {
                   />
                   <datalist id="kajaUsuariosList">
                     {usuarios.map((u) => (
-                      <option key={u.id} value={u.usuario}>
-                        {u.rol}
-                      </option>
+                      <option key={u.id} value={u.usuario}>{u.rol}</option>
                     ))}
                   </datalist>
                 </label>
 
-                <label className="block">
-                  <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-400">
-                    Rol
-                  </span>
-                  <select
-                    value={rol}
-                    onChange={(e) => setRol(e.target.value)}
-                    className="w-full rounded-kaja border border-slate-600/70 bg-slate-950/60 px-3 py-2.5 text-sm text-white focus:border-kaja-blue focus:outline-none focus:ring-2 focus:ring-kaja-blue/25"
-                  >
-                    {ROLES.map(([value, label]) => (
-                      <option key={value} value={value}>
-                        {label}
-                      </option>
-                    ))}
-                  </select>
-                </label>
+                {!companyValidated ? (
+                  <label className="block">
+                    <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-400">Rol</span>
+                    <select
+                      value={rol}
+                      onChange={(e) => setRol(e.target.value)}
+                      className="w-full rounded-kaja border border-slate-600/70 bg-slate-950/60 px-3 py-2.5 text-sm text-white focus:border-kaja-blue focus:outline-none focus:ring-2 focus:ring-kaja-blue/25"
+                    >
+                      {ROLES.map(([value, label]) => (
+                        <option key={value} value={value}>{label}</option>
+                      ))}
+                    </select>
+                  </label>
+                ) : null}
 
                 <PasswordInput
                   label="Contrasena"
@@ -348,64 +336,28 @@ export function LoginPage() {
                 </Button>
               </form>
 
-              <p aria-live="polite" className="mt-3 min-h-5 text-xs text-red-300">
-                {staffMessage}
-              </p>
+              <div className="mt-3 flex items-center justify-between text-xs">
+                <button
+                  type="button"
+                  onClick={() => setShowForgot(true)}
+                  className="font-semibold text-kaja-blue hover:underline"
+                >
+                  Olvide mi contrasena
+                </button>
+                <p aria-live="polite" className="text-red-300">{staffMessage}</p>
+              </div>
 
-              <Button type="button" variant="secondary" fullWidth className="mt-1" onClick={goSelect}>
-                Volver
-              </Button>
+              {showForgot ? (
+                <div className="mt-4 rounded-kaja border border-kaja-yellow/40 bg-kaja-yellow/10 p-4 text-sm text-amber-100">
+                  <i className="fa-solid fa-key mr-2" aria-hidden="true" />
+                  Contacta al administrador de tu empresa o al desarrollador para restablecer tu contrasena.
+                  <button type="button" onClick={() => setShowForgot(false)} className="ml-2 font-bold underline">Cerrar</button>
+                </div>
+              ) : null}
             </div>
-          </div>
-        ) : null}
-      </div>
-    </div>
-  );
-}
-
-function TarjetaAcceso({
-  icono,
-  tono,
-  paso,
-  titulo,
-  subtitulo,
-  texto,
-  onClick
-}: {
-  icono: string;
-  tono: 'blue' | 'gold' | 'slate';
-  paso: string;
-  titulo: string;
-  subtitulo: string;
-  texto: string;
-  onClick: () => void;
-}) {
-  const tonos = {
-    blue: 'bg-kaja-blue/15 text-kaja-blue',
-    gold: 'bg-kaja-yellow/15 text-kaja-yellow',
-    slate: 'bg-slate-500/15 text-slate-300'
-  } as const;
-
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className="kaja-panel group flex h-full flex-col p-5 text-left transition hover:-translate-y-1 hover:border-kaja-blue/60 hover:shadow-kaja focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-kaja-yellow/60"
-    >
-      <div className="mb-3 flex items-center gap-3">
-        <span className={`grid h-11 w-11 place-items-center rounded-full ${tonos[tono]}`}>
-          <i className={`fa-solid ${icono}`} aria-hidden="true" />
-        </span>
-        <div>
-          <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-500">{paso}</span>
-          <strong className="block text-sm text-white">{titulo}</strong>
+          ) : null}
         </div>
-      </div>
-      <h2 className="text-lg font-semibold text-white">{subtitulo}</h2>
-      <p className="mt-1 flex-1 text-xs text-slate-400">{texto}</p>
-      <span className="mt-4 inline-flex h-10 w-full items-center justify-center rounded-kaja bg-kaja-yellow text-sm font-bold text-kaja-bg transition group-hover:bg-kaja-yellow-strong">
-        Continuar
-      </span>
-    </button>
+      </main>
+    </div>
   );
 }

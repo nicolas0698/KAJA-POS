@@ -21,6 +21,10 @@ export function cn(...parts: Array<string | false | null | undefined>): string {
   return parts.filter(Boolean).join(' ');
 }
 
+export function Skeleton({ className }: { className?: string }) {
+  return <div className={cn('animate-pulse rounded-kaja bg-slate-800/60', className)} aria-hidden="true" />;
+}
+
 /* =========================================================================
    BOTON
    ========================================================================= */
@@ -650,9 +654,9 @@ export function Pagination({
 /* =========================================================================
    SKELETON
    ========================================================================= */
-export function Skeleton({ className }: { className?: string }) {
-  return <div className={cn('animate-pulse rounded bg-slate-700/60', className)} />;
-}
+/* =========================================================================
+   SKELETON (placeholder de carga)
+   ========================================================================= */
 
 /* =========================================================================
    TABS

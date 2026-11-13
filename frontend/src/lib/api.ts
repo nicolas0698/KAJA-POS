@@ -205,8 +205,8 @@ export const api = {
       request<{ mensaje: string }>('/auth/password', { method: 'PATCH', body: { password } })
   },
 
-  dashboard: (desde?: string, hasta?: string) =>
-    request<DashboardData>(`/reportes/dashboard${qs({ desde, hasta })}`),
+  dashboard: (desde?: string, hasta?: string, opts?: { comparar?: boolean }) =>
+    request<DashboardData>(`/reportes/dashboard${qs({ desde, hasta, comparar: opts?.comparar ? 'true' : undefined })}`),
 
   inventarioReporte: (page = 1, pageSize = 25) =>
     request<{ rows: Producto[]; total: number; page: number; pageSize: number }>(

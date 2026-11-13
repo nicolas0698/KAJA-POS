@@ -2,8 +2,11 @@ const express = require('express');
 const helmet = require('helmet');
 const cors = require('cors');
 const rateLimit = require('express-rate-limit');
+const compression = require('compression');
 const env = require('./config/env');
 const { pool } = require('./db/pool');
+const { requestId } = require('./middlewares/requestId');
+const logger = require('./utils/logger');
 
 const authRoutes = require('./routes/authRoutes');
 const empresaRoutes = require('./routes/empresa.routes');
@@ -15,6 +18,7 @@ const ventaRoutes = require('./routes/venta.routes');
 const turnoRoutes = require('./routes/turno.routes');
 const reporteRoutes = require('./routes/reporte.routes');
 const exportRoutes = require('./routes/export.routes');
+const notificacionRoutes = require('./routes/notificacion.routes');
 const authMiddleware = require('./middlewares/authMiddleware');
 
 /* =========================================================================
@@ -33,9 +37,24 @@ function createApp() {
   app.disable('x-powered-by');
   app.set('trust proxy', 1);
 
+  app.use(requestId);
+  app.use(compression());
+
   app.use(
     helmet({
-      contentSecurityPolicy: false,
+      contentSecurityPolicy: env.isProd
+        ? {
+            directives: {
+              defaultSrc: ["'self'"],
+              scriptSrc: ["'self'"],
+              styleSrc: ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com', 'https://cdnjs.cloudflare.com'],
+              fontSrc: ["'self'", 'https://fonts.gstatic.com', 'https://cdnjs.cloudflare.com'],
+              imgSrc: ["'self'", 'data:', 'https:'],
+              connectSrc: ["'self'", ...env.allowedOrigins],
+              frameAncestors: ["'none'"]
+            }
+          }
+        : false,
       crossOriginResourcePolicy: { policy: 'cross-origin' }
     })
   );
@@ -122,6 +141,7 @@ function createApp() {
   app.use('/api/turnos', turnoRoutes);
   app.use('/api/reportes', reporteRoutes);
   app.use('/api/exportaciones', exportRoutes);
+app.use('/api/notificaciones', notificacionRoutes);
 
   /* Puente con la app movil: ambos endpoints exigen token. */
   app.get('/api/app/status', authMiddleware, (_req, res) => {
@@ -146,10 +166,12 @@ function createApp() {
     res.status(404).json({ mensaje: 'Endpoint no encontrado' });
   });
 
-  // Manejo central de errores: siempre JSON con `mensaje`.
-  app.use((error, _req, res, _next) => {
+  // Manejo central de errores: siempre JSON con `mensaje` + requestId.
+  app.use((error, req, res, _next) => {
     const status = Number(error.status || error.statusCode) || 500;
-    if (status >= 500) console.error('[api] error:', error.message);
+    const requestId = req?.requestId;
+    if (status >= 500) logger.error('request failed', { requestId, status, message: error.message, stack: env.isProd ? undefined : error.stack });
+    else logger.warn('request rejected', { requestId, status, message: error.message });
 
     if (res.headersSent) return;
     res.status(status).json({
@@ -158,7 +180,9 @@ function createApp() {
           ? 'La peticion es demasiado grande'
           : status >= 500 && env.isProd
             ? 'Error interno del servidor'
-            : error.message || 'Error interno del servidor'
+            : error.message || 'Error interno del servidor',
+      codigo: error.codigo,
+      requestId
     });
   });
 
