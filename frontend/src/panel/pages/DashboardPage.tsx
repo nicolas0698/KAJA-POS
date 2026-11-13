@@ -234,6 +234,66 @@ export function DashboardPage({ onNavigate }: { onNavigate: (section: Section) =
         />
       </div>
 
+      {/* INVENTARIO - seccion prominente */}
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <button
+          type="button"
+          onClick={() => onNavigate('inventario')}
+          className="kaja-panel flex items-center gap-3 p-4 text-left transition hover:-translate-y-0.5 hover:border-kaja-blue/60"
+        >
+          <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-kaja-blue/15 text-kaja-blue">
+            <i className="fa-solid fa-boxes-stacked" aria-hidden="true" />
+          </span>
+          <span className="min-w-0">
+            <span className="block text-[11px] font-bold uppercase tracking-wide text-slate-400">Productos</span>
+            <strong className="block truncate text-lg font-bold text-white">{formatNumber(inventario.total)}</strong>
+            <span className="block text-[10px] text-slate-500">{inventario.activos} activos</span>
+          </span>
+        </button>
+        <button
+          type="button"
+          onClick={() => onNavigate('inventario')}
+          className="kaja-panel flex items-center gap-3 p-4 text-left transition hover:-translate-y-0.5 hover:border-kaja-blue/60"
+        >
+          <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-emerald-400/15 text-emerald-300">
+            <i className="fa-solid fa-cubes" aria-hidden="true" />
+          </span>
+          <span className="min-w-0">
+            <span className="block text-[11px] font-bold uppercase tracking-wide text-slate-400">Stock total</span>
+            <strong className="block truncate text-lg font-bold text-white">{formatNumber(inventario.stock)}</strong>
+            <span className="block text-[10px] text-slate-500">unidades</span>
+          </span>
+        </button>
+        <button
+          type="button"
+          onClick={() => onNavigate('inventario')}
+          className="kaja-panel flex items-center gap-3 p-4 text-left transition hover:-translate-y-0.5 hover:border-kaja-blue/60"
+        >
+          <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-kaja-yellow/15 text-kaja-yellow">
+            <i className="fa-solid fa-sack-dollar" aria-hidden="true" />
+          </span>
+          <span className="min-w-0">
+            <span className="block text-[11px] font-bold uppercase tracking-wide text-slate-400">Valor inventario</span>
+            <strong className="block truncate text-lg font-bold text-white">{formatMoney(inventario.valor)}</strong>
+            <span className="block text-[10px] text-slate-500">a precio de venta</span>
+          </span>
+        </button>
+        <button
+          type="button"
+          onClick={() => onNavigate('inventario')}
+          className="kaja-panel flex items-center gap-3 p-4 text-left transition hover:-translate-y-0.5 hover:border-kaja-blue/60"
+        >
+          <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-red-400/15 text-red-300">
+            <i className="fa-solid fa-triangle-exclamation" aria-hidden="true" />
+          </span>
+          <span className="min-w-0">
+            <span className="block text-[11px] font-bold uppercase tracking-wide text-slate-400">Stock critico</span>
+            <strong className="block truncate text-lg font-bold text-white">{formatNumber(data?.alertas?.length || 0)}</strong>
+            <span className="block text-[10px] text-slate-500">productos a revisar</span>
+          </span>
+        </button>
+      </div>
+
       {/* DISPONIBILIDAD + NIVELES */}
       <div className="grid gap-3 lg:grid-cols-2">
         <button

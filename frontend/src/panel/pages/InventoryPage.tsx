@@ -593,6 +593,38 @@ export function InventoryPage() {
         </div>
       ) : null}
 
+      {!isPro && !isGuest && productos.length >= 1500 ? (
+        <div className="flex flex-wrap items-center gap-3 rounded-kaja border border-kaja-yellow/50 bg-gradient-to-r from-kaja-yellow/15 to-kaja-blue/10 px-4 py-3 text-sm text-amber-100">
+          <i className="fa-solid fa-crown text-kaja-yellow" aria-hidden="true" />
+          <span className="flex-1">
+            Tu plan FREE permite hasta 2000 productos. Llevas {productos.length}. Activa PRO para productos ilimitados.
+            {!isPro ? ' El plan actual es FREE.' : ''}
+          </span>
+          <a
+            href="mailto:jnvillalba98@gmail.com?subject=Solicitar%20plan%20PRO%20KAJA"
+            className="inline-flex h-9 items-center rounded-kaja bg-kaja-yellow px-3 text-xs font-bold text-kaja-bg hover:bg-kaja-yellow-strong"
+          >
+            Solicitar plan PRO
+          </a>
+        </div>
+      ) : null}
+
+      {!isPro && !isGuest ? (
+        <div className="flex flex-wrap items-center gap-2 rounded-kaja border border-slate-700/60 bg-slate-900/40 px-4 py-2 text-xs text-slate-400">
+          <i className="fa-solid fa-circle-info text-kaja-blue" aria-hidden="true" />
+          <span>
+            Plan FREE: hasta <b className="text-white">2000 productos</b>. Llevas <b className="text-white">{productos.length}</b>.
+            Activa PRO para productos ilimitados.
+          </span>
+          <a
+            href="mailto:jnvillalba98@gmail.com?subject=Solicitar%20plan%20PRO%20KAJA"
+            className="ml-auto inline-flex items-center gap-1 font-semibold text-kaja-yellow hover:underline"
+          >
+            <i className="fa-solid fa-crown" aria-hidden="true" /> Activar PRO
+          </a>
+        </div>
+      ) : null}
+
       {limiteAviso ? (
         <div className="flex flex-wrap items-center gap-3 rounded-kaja border border-kaja-yellow/50 bg-gradient-to-r from-kaja-yellow/15 to-kaja-blue/10 px-4 py-3 text-sm text-amber-100">
           <i className="fa-solid fa-crown text-kaja-yellow" aria-hidden="true" />
