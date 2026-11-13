@@ -103,7 +103,7 @@ export function LoginPage() {
             <img
               src="/landing/assets/logo-kaja.png"
               alt="Logo KAJA"
-              className="h-12 w-auto object-contain brightness-0 invert"
+              className="h-12 w-auto object-contain"
             />
             <div>
               <strong className="block font-display text-2xl leading-none text-white">KAJA</strong>
