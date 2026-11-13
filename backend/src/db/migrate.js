@@ -109,7 +109,4 @@ async function main() {
   process.exitCode = 1;
 }
 
-main().catch((error) => {
-  console.error('[migrate] Fallo general:', error.message);
-  process.exitCode = 1;
-});
+module.exports = { up, status };

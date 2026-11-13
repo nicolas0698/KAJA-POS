@@ -1,0 +1,25 @@
+[Unit]
+Description=KAJA API (Express)
+After=network.target postgresql.service
+Wants=postgresql.service
+
+[Service]
+Type=simple
+User=kaja
+WorkingDirectory=/opt/kaja/backend
+EnvironmentFile=/opt/kaja/backend/.env
+ExecStart=/usr/bin/node src/server.js
+Restart=always
+RestartSec=5
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=kaja-api
+
+# Hardening
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ReadWritePaths=/opt/kaja/backend
+
+[Install]
+WantedBy=multi-user.target

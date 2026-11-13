@@ -37,7 +37,9 @@ const env = {
     .map((origin) => origin.trim())
     .filter(Boolean),
   planFreeMaxUsuarios: Number(process.env.PLAN_FREE_MAX_USUARIOS || 3),
-  planFreeMaxProductos: Number(process.env.PLAN_FREE_MAX_PRODUCTOS || 50)
+  planFreeMaxProductos: Number(process.env.PLAN_FREE_MAX_PRODUCTOS || 50),
+  migrateOnBoot: String(process.env.MIGRATE_ON_BOOT || (isProd ? 'false' : 'true')).toLowerCase() === 'true',
+  logLevel: process.env.LOG_LEVEL || (isProd ? 'info' : 'debug')
 };
 
 module.exports = env;

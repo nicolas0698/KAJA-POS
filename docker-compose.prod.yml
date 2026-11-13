@@ -1,0 +1,42 @@
+# docker-compose.prod.yml — override para produccion.
+# Uso: docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
+# Requiere un archivo .env.prod con los secretos (ver .env.production.example).
+services:
+  db:
+    restart: always
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-kaja}
+      POSTGRES_USER: ${POSTGRES_USER:-kaja}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - kaja-pgdata:/var/lib/postgresql/data
+    ports: []  # no exponer DB al host en prod
+
+  api:
+    restart: always
+    environment:
+      NODE_ENV: production
+      PORT: 3001
+      HOST: 0.0.0.0
+      DATABASE_URL: postgres://${POSTGRES_USER:-kaja}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-kaja}
+      DATABASE_SSL: "false"
+      PG_POOL_MAX: "10"
+      JWT_SECRET: ${JWT_SECRET}
+      JWT_EXPIRES_IN: 8h
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS}
+      PLAN_FREE_MAX_USUARIOS: "3"
+      PLAN_FREE_MAX_PRODUCTOS: "50"
+      DEV_USER: ${DEV_USER:-developer}
+      DEV_PASSWORD: ${DEV_PASSWORD}
+      MIGRATE_ON_BOOT: "true"
+      LOG_LEVEL: info
+      USE_PG_MEM: "false"
+    command: sh -c "node src/db/migrate.js up && node scripts/seed-prod.js && node src/check.js && node src/server.js"
+    ports:
+      - "127.0.0.1:3001:3001"  # solo localhost; nginx hace el proxy
+
+  web:
+    restart: always
+    ports:
+      - "80:80"
+      - "443:443"

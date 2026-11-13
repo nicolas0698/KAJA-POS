@@ -1,12 +1,7 @@
 {
   "version": 2,
-  "builds": [
-    { "src": "src/serverless.js", "use": "@vercel/node" }
-  ],
-  "routes": [
-    { "src": "/api/(.*)", "dest": "src/serverless.js" },
-    { "src": "/(.*)", "dest": "src/serverless.js" }
-  ],
+  "builds": [{ "src": "api/index.js", "use": "@vercel/node" }],
+  "routes": [{ "src": "/(.*)", "dest": "api/index.js" }],
   "env": {
     "NODE_ENV": "production"
   }
