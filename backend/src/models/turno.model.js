@@ -103,6 +103,7 @@ const asignar = async (empresaId, { desde, hasta, celdas }) => {
         TARDE: ['14:00', '22:00'],
         NOCHE: ['22:00', '06:00'],
         FINDE: ['08:00', '14:00'],
+        DOMINICAL: ['08:00', '14:00'],
         LIBRE: ['06:00', '14:00']
     };
 

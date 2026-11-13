@@ -54,6 +54,13 @@ const TURNOS = [
     horario: ['08:00', '14:00'],
     chip: 'border-emerald-400/50 bg-emerald-400/15 text-emerald-200',
     pill: 'border-emerald-400/50 bg-emerald-400/15 text-emerald-200'
+  },
+  {
+    codigo: 'DOMINICAL',
+    etiqueta: 'DOMINICAL',
+    horario: ['08:00', '14:00'],
+    chip: 'border-rose-400/50 bg-rose-400/15 text-rose-200',
+    pill: 'border-rose-400/50 bg-rose-400/15 text-rose-200'
   }
 ] as const;
 
@@ -105,6 +112,11 @@ export function TurnosPage() {
   const [overrides, setOverrides] = useState<Record<string, string>>({});
   const [resumen, setResumen] = useState<string | null>(null);
   const [planError, setPlanError] = useState(false);
+  const [editandoTurno, setEditandoTurno] = useState<Turno | null>(null);
+  const [editHoraInicio, setEditHoraInicio] = useState('');
+  const [editHoraFin, setEditHoraFin] = useState('');
+  const [editNotas, setEditNotas] = useState('');
+  const [guardandoEdit, setGuardandoEdit] = useState(false);
 
   const dragRef = useRef<string | null>(null);
 
@@ -333,10 +345,35 @@ export function TurnosPage() {
     }
   };
 
+  const abrirEdicion = (turno: Turno) => {
+    if (!puedeGestionar || turno.id <= 0) return;
+    setEditandoTurno(turno);
+    setEditHoraInicio(String(turno.hora_inicio || '').slice(0, 5));
+    setEditHoraFin(String(turno.hora_fin || '').slice(0, 5));
+    setEditNotas(String(turno.notas || ''));
+  };
+
+  const guardarEdicion = async () => {
+    if (!editandoTurno) return;
+    setGuardandoEdit(true);
+    try {
+      await api.turnos.actualizar(editandoTurno.id, {
+        hora_inicio: editHoraInicio,
+        hora_fin: editHoraFin,
+        notas: editNotas
+      });
+      await queryClient.invalidateQueries({ queryKey: ['turnos'] });
+      toast.ok('Turno actualizado');
+      setEditandoTurno(null);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'No se pudo actualizar el turno');
+    } finally {
+      setGuardandoEdit(false);
+    }
+  };
   const eliminarTurno = async (turno: Turno) => {
     if (!puedeGestionar || turno.id <= 0) return;
-    if (!window.confirm('¿Eliminar este turno de la programación?')) return;
-
+    if (!window.confirm('Eliminar este turno de la programacion?')) return;
     try {
       await api.turnos.eliminar(turno.id);
       await queryClient.invalidateQueries({ queryKey: ['turnos'] });
@@ -345,6 +382,7 @@ export function TurnosPage() {
       toast.error(error instanceof Error ? error.message : 'No se pudo eliminar el turno');
     }
   };
+
 
   const cabecera = (
     <div className="flex flex-wrap items-end justify-between gap-3">
@@ -722,14 +760,24 @@ export function TurnosPage() {
                         )}
                       </td>
                       <td className="px-3 py-2 text-right">
-                        <button
-                          type="button"
-                          disabled={turno.id <= 0}
-                          onClick={() => void eliminarTurno(turno)}
-                          className="rounded border border-red-400/50 bg-red-950/50 px-2 py-1 text-[10px] font-bold text-red-200 hover:border-red-300 disabled:opacity-40"
-                        >
-                          Eliminar
-                        </button>
+                        <div className="flex justify-end gap-1">
+                          <button
+                            type="button"
+                            disabled={turno.id <= 0}
+                            onClick={() => abrirEdicion(turno)}
+                            className="rounded border border-kaja-blue/50 bg-kaja-blue/10 px-2 py-1 text-[10px] font-bold text-kaja-blue hover:border-kaja-blue disabled:opacity-40"
+                          >
+                            Editar
+                          </button>
+                          <button
+                            type="button"
+                            disabled={turno.id <= 0}
+                            onClick={() => void eliminarTurno(turno)}
+                            className="rounded border border-red-400/50 bg-red-950/50 px-2 py-1 text-[10px] font-bold text-red-200 hover:border-red-300 disabled:opacity-40"
+                          >
+                            Eliminar
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   );
@@ -737,6 +785,37 @@ export function TurnosPage() {
               )}
             </tbody>
           </table>
+      {editandoTurno ? (
+        <div className='fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm' onClick={() => setEditandoTurno(null)}>
+          <div className='kaja-panel w-full max-w-md p-6' onClick={(e) => e.stopPropagation()}>
+            <div className='mb-4 flex items-center justify-between'>
+              <h3 className='text-lg font-semibold text-white'>Editar turno</h3>
+              <button type='button' onClick={() => setEditandoTurno(null)} className='grid h-9 w-9 place-items-center rounded-full text-slate-400 hover:bg-white/5 hover:text-white' aria-label='Cerrar'>
+                <i className='fa-solid fa-xmark' aria-hidden='true' />
+              </button>
+            </div>
+            <div className='space-y-4'>
+              <label className='block'>
+                <span className='mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-400'>Hora inicio</span>
+                <input type='time' value={editHoraInicio} onChange={(e) => setEditHoraInicio(e.target.value)} className='w-full rounded-kaja border border-slate-600/70 bg-slate-950/60 px-3 py-2.5 text-sm text-white focus:border-kaja-blue focus:outline-none focus:ring-2 focus:ring-kaja-blue/25' />
+              </label>
+              <label className='block'>
+                <span className='mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-400'>Hora fin</span>
+                <input type='time' value={editHoraFin} onChange={(e) => setEditHoraFin(e.target.value)} className='w-full rounded-kaja border border-slate-600/70 bg-slate-950/60 px-3 py-2.5 text-sm text-white focus:border-kaja-blue focus:outline-none focus:ring-2 focus:ring-kaja-blue/25' />
+              </label>
+              <label className='block'>
+                <span className='mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-400'>Notas</span>
+                <textarea value={editNotas} onChange={(e) => setEditNotas(e.target.value)} rows={3} className='w-full rounded-kaja border border-slate-600/70 bg-slate-950/60 px-3 py-2.5 text-sm text-white placeholder:text-slate-500 focus:border-kaja-blue focus:outline-none focus:ring-2 focus:ring-kaja-blue/25' />
+              </label>
+            </div>
+            <div className='mt-6 flex gap-3'>
+              <Button type='button' fullWidth loading={guardandoEdit} onClick={() => void guardarEdicion()}>Guardar cambios</Button>
+              <button type='button' onClick={() => setEditandoTurno(null)} className='inline-flex h-11 items-center justify-center rounded-kaja border border-slate-600/70 px-4 text-sm font-semibold text-slate-200 hover:border-kaja-blue/60'>Cancelar</button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+
         </div>
       </section>
     </div>
