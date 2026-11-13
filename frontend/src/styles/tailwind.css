@@ -163,9 +163,12 @@
 
 @utility kaja-titulo-animado {
   display: inline-block;
-  font-family: var(--font-display);
-  font-weight: 700;
-  line-height: 1;
+  /* Cursiva KAJA (Kaushan Script ya se carga en landing/index.html). */
+  font-family: "Kaushan Script", var(--font-display);
+  font-weight: 600;
+  line-height: 1.15;
+  letter-spacing: 0.02em;
+  padding-right: 0.08em; /* evita que la cola de la A cursiva se corte */
   background-image: linear-gradient(
     90deg,
     var(--color-kaja-blue) 0%,

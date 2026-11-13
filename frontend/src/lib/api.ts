@@ -103,7 +103,19 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
     // Ignorar errores de parseo
   }
 
-  const res = await fetch(`${API_BASE}${finalPath}`, { method, headers, body: payload, signal });
+  const res = await fetch(`${API_BASE}${finalPath}`, { method, headers, body: payload, signal }).catch(
+    () => null
+  );
+
+  /* Sin respuesta: el backend no esta corriendo o el proxy de desarrollo
+     no lo alcanzo. Mensaje claro en vez de un "Error 500" criptico. */
+  if (!res) {
+    throw new ApiError(
+      'No hay conexión con la API. Levanta el backend: en otra terminal, `cd backend` y `pnpm dev` (puerto 3001).',
+      0,
+      'API_NO_DISPONIBLE'
+    );
+  }
 
   if (raw) {
     if (!res.ok) {
@@ -118,7 +130,14 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
   const data = await parseBody(res);
 
   if (!res.ok) {
-    const mensaje = extractMessage(data) || `Error ${res.status}`;
+    let mensaje = extractMessage(data);
+    if (!mensaje && res.status === 500 && typeof data === 'string') {
+      /* El proxy de Vite responde 500 con texto plano cuando el backend
+         esta caido (ECONNREFUSED). */
+      mensaje = 'La API no está disponible: el backend no responde en :3001. Ejecuta `cd backend` y `pnpm dev`.';
+    } else if (!mensaje) {
+      mensaje = `Error ${res.status}`;
+    }
     if (res.status === 401) window.dispatchEvent(new CustomEvent('kaja:unauthorized'));
     throw new ApiError(mensaje, res.status, extractCodigo(data), data);
   }

@@ -9,20 +9,12 @@ const NAV = [
 
 const BOTON_WSP = 'https://wa.me/573213775435?text=' + encodeURIComponent('Hola, me interesa KAJA');
 
-/* Burbuja de WhatsApp flotante (encima del chatbot, que vive abajo a la derecha). */
+/* Burbuja flotante desactivada: el contacto vive en el nav (wsp + correo)
+   y la esquina inferior derecha queda para el chatbot.
 function BotonWhatsApp() {
-  return (
-    <a
-      href={BOTON_WSP}
-      target="_blank"
-      rel="noreferrer"
-      aria-label="Contactar por WhatsApp"
-      className="fixed bottom-20 right-4 z-40 grid h-14 w-14 place-items-center rounded-full bg-[#25d366] text-2xl text-white shadow-lg shadow-emerald-900/40 transition hover:scale-110 hover:bg-[#20bd5a] sm:right-6"
-    >
-      <i className="fa-brands fa-whatsapp" aria-hidden="true" />
-    </a>
-  );
+  ...
 }
+*/
 
 const MODULES = [
   {
@@ -148,7 +140,6 @@ export function LandingPage() {
 
   return (
     <div className="min-h-screen">
-      <BotonWhatsApp />
       {/* NAV */}
       <header className="sticky top-0 z-40 border-b border-slate-800/60 bg-kaja-bg/80 backdrop-blur-xl">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3">
@@ -221,7 +212,7 @@ export function LandingPage() {
           <span className="inline-flex items-center gap-2 rounded-full border border-kaja-blue/40 bg-kaja-blue/10 px-3 py-1 text-xs font-bold uppercase tracking-wide text-kaja-blue">
             <i className="fa-solid fa-bolt" aria-hidden="true" /> Sistema de gestion empresarial
           </span>
-          <h1 className="mt-2 font-display text-7xl font-bold sm:text-8xl lg:text-9xl">
+          <h1 className="mt-2 text-6xl sm:text-7xl lg:text-8xl">
             <span className="kaja-titulo-animado">KAJA</span>
           </h1>
           <p className="mt-3 font-display text-2xl font-semibold text-kaja-yellow sm:text-3xl">
