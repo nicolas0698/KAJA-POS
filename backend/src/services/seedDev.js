@@ -78,6 +78,117 @@ async function crearEmpresaCasa(pool) {
   return empresaId;
 }
 
+const IVA_RATE = 0.19;
+
+/* Ventas de demostracion para que el dashboard abra con datos reales
+   (KPIs, graficos y actividad reciente) en cuanto entra el desarrollador.
+   Solo se crean si la empresa no tiene ninguna venta aun. Se reparten en
+   los ultimos 7 dias, con una anulada para ver tambien ese estado. */
+async function crearVentasDemo(pool, empresaId, usuarioId) {
+  const existentes = await pool.query('SELECT COUNT(*) AS total FROM ventas WHERE empresa_id = $1', [empresaId]);
+  const total = Number(existentes.rows?.[0]?.total ?? existentes[0]?.total ?? 0);
+  if (total > 0) return 0;
+
+  const prods = await pool.query(
+    'SELECT id, codigo, nombre, precio, stock FROM productos_producto WHERE empresa_id = $1 ORDER BY id',
+    [empresaId]
+  );
+  const productos = prods.rows?.length ? prods.rows : prods;
+  if (!productos.length) return 0;
+
+  const METODOS = ['EFECTIVO', 'NEQUI', 'DAVIPLATA', 'TRANSFERENCIA', 'TARJETA'];
+  /* 10 ventas: dia (0..6 dias atras), cantidad de items por venta. */
+  const plan = [0, 0, 1, 1, 2, 3, 4, 5, 6, 6];
+  const porDia = new Map();
+  plan.forEach((diasAtras) => porDia.set(diasAtras, (porDia.get(diasAtras) || 0) + 1));
+
+  let creadas = 0;
+  let anuladas = 0;
+  for (const [diasAtras, cuantas] of porDia) {
+    for (let n = 0; n < cuantas; n += 1) {
+      /* Elegir 1-3 productos distintos y cantidades 1-3. */
+      const items = [];
+      const usados = new Set();
+      const cuantos = 1 + Math.floor(Math.random() * 3);
+      while (items.length < cuantos && usados.size < productos.length) {
+        const p = productos[Math.floor(Math.random() * productos.length)];
+        if (usados.has(p.id)) continue;
+        usados.add(p.id);
+        items.push({ p, cantidad: 1 + Math.floor(Math.random() * 3) });
+      }
+
+      const subtotal = roundMoney(items.reduce((s, it) => s + it.p.precio * it.cantidad, 0));
+      const iva = roundMoney(subtotal * IVA_RATE);
+      const total = roundMoney(subtotal + iva);
+      const fecha = new Date(Date.now() - diasAtras * 24 * 60 * 60 * 1000 - n * 3600_000);
+      const stamp = fecha.toISOString().replace(/[-:TZ.]/g, '').slice(0, 14);
+      const esAnulada = diasAtras === 4 && n === 0; /* una venta anulada de muestra */
+      const estado = esAnulada ? 'ANULADA' : 'EMITIDA';
+
+      const ventaResult = await pool.query(
+        `INSERT INTO ventas
+          (empresa_id, usuario_id, numero_factura, caja, metodo_pago, subtotal, iva, total, estado, fecha_creacion, fecha_anulacion)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+         RETURNING id`,
+        [
+          empresaId,
+          usuarioId,
+          `FAC-${stamp}-${100 + creadas}`,
+          'CAJA-1',
+          METODOS[creadas % METODOS.length],
+          subtotal,
+          iva,
+          total,
+          estado,
+          fecha.toISOString(),
+          esAnulada ? fecha.toISOString() : null
+        ]
+      );
+      const ventaId = ventaResult.rows?.[0]?.id ?? ventaResult.insertId;
+
+      for (const it of items) {
+        await pool.query(
+          `INSERT INTO venta_detalles (venta_id, producto_id, codigo, nombre_producto, cantidad, precio_unitario, subtotal)
+           VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+          [ventaId, it.p.id, it.p.codigo, it.p.nombre, it.cantidad, it.p.precio, roundMoney(it.p.precio * it.cantidad)]
+        );
+        /* Stock y movimiento: delta se aplica al stock final calculado en
+           JS (portable con pg-mem). Anulada: la salida se cancela. */
+        if (!esAnulada) {
+          await ajustarStock(pool, it.p.id, empresaId, -it.cantidad);
+          await pool.query(
+            `INSERT INTO movimientos_inventario (empresa_id, producto_id, usuario_id, tipo, cantidad, referencia)
+             VALUES ($1, $2, $3, 'VENTA', $4, $5)`,
+            [empresaId, it.p.id, usuarioId, it.cantidad, `FAC-${stamp}-${100 + creadas}`]
+          );
+        }
+      }
+      creadas += 1;
+      if (esAnulada) anuladas += 1;
+    }
+  }
+  console.log(`[seed:dev] ${creadas} ventas demo (incluye ${anuladas} anulada) en los ultimos 7 dias`);
+  return creadas;
+}
+
+const roundMoney = (value) => Math.round((Number(value) + Number.EPSILON) * 100) / 100;
+
+/* Ajusta el stock con valor absoluto calculado en JS (pg-mem evalua mal
+   `stock - ?`). Igual al helper de venta.model.js pero sobre un pool. */
+async function ajustarStock(pool, productoId, empresaId, delta) {
+  const actual = await pool.query(
+    'SELECT stock FROM productos_producto WHERE id = $1 AND empresa_id = $2',
+    [productoId, empresaId]
+  );
+  const rows = actual.rows?.length ? actual.rows : actual;
+  const nuevo = Math.max(0, Math.trunc(Number(rows[0]?.stock ?? 0)) + Math.trunc(delta));
+  await pool.query('UPDATE productos_producto SET stock = $1 WHERE id = $2 AND empresa_id = $3', [
+    nuevo,
+    productoId,
+    empresaId
+  ]);
+}
+
 async function runSeedDev(pool) {
   const { usuario, password } = validarCredenciales();
   const empresaId = await crearEmpresaCasa(pool);
@@ -103,6 +214,8 @@ async function runSeedDev(pool) {
   const row = result.rows?.[0];
   if (!row) throw new Error('No se pudo crear/actualizar el usuario desarrollador');
   console.log(`[seed:dev] Usuario listo: ${row.usuario} (id ${row.id}, rol ${row.rol}, empresa ${row.empresa_id})`);
+
+  await crearVentasDemo(pool, empresaId, row.id);
   return row;
 }
 

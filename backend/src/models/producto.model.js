@@ -101,14 +101,45 @@ const Producto = {
     },
 
     async actualizar(id, producto, empresa_id) {
-        const categoriaId = await resolverCategoriaId(empresa_id, producto);
-        const precioCompra = Number(producto.precio_compra ?? producto.precioCompra ?? 0);
-        const precioVenta = Number(producto.precio ?? producto.precioVenta ?? 0);
+        /* MERGE con el producto existente: el panel puede enviar una edicion
+           parcial (solo nombre, o solo precio). Sin este merge, un PUT sin
+           `codigo` o sin `precio_compra` los sobrescribia con null/0 — error
+           "not-null constraint" en PostgreSQL real. */
+        const [actuales] = await conexion.query(
+            `SELECT codigo, nombre, descripcion, categoria_id, precio_compra, precio, stock, activo
+             FROM productos_producto WHERE id = ? AND empresa_id = ? LIMIT 1`,
+            [id, empresa_id]
+        );
+        if (!actuales.length) throw new Error('El producto no existe o no pertenece a la empresa actual');
+        const previo = actuales[0];
+
+        /* Resolver la categoria SOLO si el payload trae una nueva. */
+        let categoriaId = previo.categoria_id ?? null;
+        if (producto.categoria_id != null || producto.categoria != null) {
+            categoriaId = await resolverCategoriaId(empresa_id, producto);
+        }
+
+        const codigo = producto.codigo != null && String(producto.codigo).trim() !== ''
+            ? String(producto.codigo).trim()
+            : previo.codigo;
+        const nombre = producto.nombre != null && String(producto.nombre).trim() !== ''
+            ? String(producto.nombre).trim()
+            : previo.nombre;
+        const descripcion = producto.descripcion != null ? String(producto.descripcion) : (previo.descripcion || '');
+        const precioCompra = producto.precio_compra != null || producto.precioCompra != null
+            ? Number(producto.precio_compra ?? producto.precioCompra)
+            : Number(previo.precio_compra ?? 0);
+        const precioVenta = producto.precio != null || producto.precioVenta != null
+            ? Number(producto.precio ?? producto.precioVenta)
+            : Number(previo.precio ?? 0);
+        const stock = producto.stock != null ? Number(producto.stock) : Number(previo.stock ?? 0);
+        const activo = producto.activo != null ? (Number(producto.activo) ? 1 : 0) : Number(previo.activo ?? 1);
+
         const [resultado] = await conexion.query(
             `UPDATE productos_producto
              SET categoria_id = ?, codigo = ?, nombre = ?, descripcion = ?, precio_compra = ?, precio = ?, stock = ?, activo = ?
              WHERE id = ? AND empresa_id = ?`,
-            [categoriaId, producto.codigo, producto.nombre, producto.descripcion || '', precioCompra, precioVenta, producto.stock, producto.activo ?? 1, id, empresa_id]
+            [categoriaId, codigo, nombre, descripcion, precioCompra, precioVenta, stock, activo, id, empresa_id]
         );
         return resultado;
     },

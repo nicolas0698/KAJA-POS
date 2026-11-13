@@ -172,7 +172,7 @@ export function DashboardPage({ onNavigate }: { onNavigate: (section: Section) =
 
       {dashboardQuery.isError && !isGuest ? (
         <div className="rounded-kaja border border-red-400/40 bg-red-950/40 px-4 py-3 text-sm text-red-200">
-          No se pudo cargar el reporte. Verifica permisos o la conexion con la API.
+          No se pudo cargar el reporte: {String(dashboardQuery.error?.message || 'verifica permisos o la conexion con la API')}.
         </div>
       ) : null}
 

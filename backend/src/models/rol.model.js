@@ -32,9 +32,11 @@ const Rol = {
             await connection.query('UPDATE roles SET nombre = ?, descripcion = ? WHERE id = ?', [nombre, descripcion || null, id]);
             await connection.query('DELETE FROM rol_permisos WHERE rol_id = ?', [id]);
             for (const codigo of permisos || []) {
+                /* CAST explicito: sin el, el literal parametrizado llega como
+                   texto y PostgreSQL rechaza asignarlo a rol_id (integer). */
                 await connection.query(
                     `INSERT INTO rol_permisos (rol_id, permiso_id)
-                     SELECT ?, id FROM permisos WHERE codigo = ?
+                     SELECT CAST(? AS integer), id FROM permisos WHERE codigo = ?
                      ON CONFLICT DO NOTHING`,
                     [id, codigo]
                 );

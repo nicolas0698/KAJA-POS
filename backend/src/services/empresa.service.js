@@ -73,10 +73,10 @@ const crearConAdministrador = async ({ empresa, administrador }) => {
    en el orden correcto (primero los nietos, despues los padres) dentro de
    una sola transaccion: o se borra todo, o no se toca nada. */
 const DEPENDIENTES = [
-    /* Los detalles cuelgan de la venta: van primero. */
-    `DELETE FROM venta_detalles vd
-     USING ventas v
-     WHERE vd.venta_id = v.id AND v.empresa_id = ?`,
+    /* Los detalles cuelgan de la venta: van primero. Subconsulta IN en vez
+       de DELETE..USING (pg-mem no soporta USING). */
+    `DELETE FROM venta_detalles
+     WHERE venta_id IN (SELECT id FROM ventas WHERE empresa_id = ?)`,
     'DELETE FROM ventas WHERE empresa_id = ?',
     /* Los movimientos apuntan a productos_producto, asi que antes de borrar
        los productos hay que quitar sus movimientos. */

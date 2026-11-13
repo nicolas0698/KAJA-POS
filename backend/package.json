@@ -10,6 +10,7 @@
     "migrate": "node src/db/migrate.js up",
     "migrate:status": "node src/db/migrate.js status",
     "seed:dev": "node scripts/seed-dev.js",
+    "smoke": "node scripts/smoke.js",
     "check": "node src/check.js"
   },
   "dependencies": {

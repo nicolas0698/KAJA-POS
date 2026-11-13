@@ -44,49 +44,34 @@ INSERT INTO roles (nombre, descripcion) VALUES
 ON CONFLICT (nombre) DO NOTHING;
 
 -- ----------------------------------------------------------------------------
--- Roles con todos los permisos
+-- Permisos por rol.
+-- Portable: pg-mem evalua mal INSERT..SELECT con joins multi-tabla
+-- (duplica la fila -> "duplicate key"). Los ids son deterministas porque
+-- permisos/roles se insertan justo arriba en orden (1..21 y 1..6), asi que
+-- la matriz se escribe con pares explicitos. En pg-mem se re-seedea en
+-- cada reinicio, igual que todo el esquema; en PostgreSQL real corre una
+-- sola vez.
+--   Roles: 1 ADMINISTRADOR, 2 CAJERO, 3 INVENTARIO, 4 EDITOR,
+--          5 DESARROLLADOR, 6 DEVELOPER
+--   Permisos: 1-11 empresa/usuario/categoria, 12-15 producto,
+--             16-18 venta, 19 turnos, 20-21 reportes
 -- ----------------------------------------------------------------------------
-INSERT INTO rol_permisos (rol_id, permiso_id)
-SELECT r.id, p.id
-FROM roles r, permisos p
-WHERE r.nombre IN ('ADMINISTRADOR', 'EDITOR', 'DESARROLLADOR', 'DEVELOPER')
-ON CONFLICT DO NOTHING;
+DELETE FROM rol_permisos;
 
--- ----------------------------------------------------------------------------
--- CAJERO
--- ----------------------------------------------------------------------------
-INSERT INTO rol_permisos (rol_id, permiso_id)
-SELECT r.id, p.id
-FROM roles r
-JOIN permisos p ON p.codigo = ANY (ARRAY[
-  'PRODUCTO_VER',
-  'VENTA_CREAR',
-  'VENTA_VER',
-  'VENTA_ANULAR',
-  'TURNO_GESTIONAR',
-  'REPORTE_VER'
-])
-WHERE r.nombre = 'CAJERO'
-ON CONFLICT DO NOTHING;
-
--- ----------------------------------------------------------------------------
--- INVENTARIO
--- ----------------------------------------------------------------------------
-INSERT INTO rol_permisos (rol_id, permiso_id)
-SELECT r.id, p.id
-FROM roles r
-JOIN permisos p ON p.codigo = ANY (ARRAY[
-  'PRODUCTO_VER',
-  'PRODUCTO_CREAR',
-  'PRODUCTO_EDITAR',
-  'PRODUCTO_DESACTIVAR',
-  'CATEGORIA_VER',
-  'CATEGORIA_CREAR',
-  'CATEGORIA_EDITAR',
-  'CATEGORIA_DESACTIVAR'
-])
-WHERE r.nombre = 'INVENTARIO'
-ON CONFLICT DO NOTHING;
+INSERT INTO rol_permisos (rol_id, permiso_id) VALUES
+  /* ADMINISTRADOR, EDITOR, DESARROLLADOR y DEVELOPER: todo */
+  (1,1),(1,2),(1,3),(1,4),(1,5),(1,6),(1,7),(1,8),(1,9),(1,10),(1,11),
+  (1,12),(1,13),(1,14),(1,15),(1,16),(1,17),(1,18),(1,19),(1,20),(1,21),
+  (4,1),(4,2),(4,3),(4,4),(4,5),(4,6),(4,7),(4,8),(4,9),(4,10),(4,11),
+  (4,12),(4,13),(4,14),(4,15),(4,16),(4,17),(4,18),(4,19),(4,20),(4,21),
+  (5,1),(5,2),(5,3),(5,4),(5,5),(5,6),(5,7),(5,8),(5,9),(5,10),(5,11),
+  (5,12),(5,13),(5,14),(5,15),(5,16),(5,17),(5,18),(5,19),(5,20),(5,21),
+  (6,1),(6,2),(6,3),(6,4),(6,5),(6,6),(6,7),(6,8),(6,9),(6,10),(6,11),
+  (6,12),(6,13),(6,14),(6,15),(6,16),(6,17),(6,18),(6,19),(6,20),(6,21),
+  /* CAJERO: punto de venta */
+  (2,12),(2,16),(2,17),(2,18),(2,19),(2,20),
+  /* INVENTARIO: categorias y productos */
+  (3,8),(3,9),(3,10),(3,11),(3,12),(3,13),(3,14),(3,15);
 
 -- ----------------------------------------------------------------------------
 -- Categoria "General" por cada empresa existente y futura (la crea el alta).
