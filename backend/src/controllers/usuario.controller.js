@@ -1,6 +1,7 @@
 const UsuarioService = require('../services/usuario.service');
 const PlanService = require('../services/plan.service');
 const Auditoria = require('../services/auditoria.service');
+const toBool = require('../utils/toBool');
 
 const esDesarrollador = (req) =>
     ['DESARROLLADOR', 'DEVELOPER'].includes(String(req.usuario?.rol || '').toUpperCase());
@@ -102,7 +103,7 @@ const actualizar = async (req, res) => {
 const cambiarEstado = async (req, res) => {
     try {
         const empresaId = empresaObjetivo(req, req.body || {});
-        await UsuarioService.cambiarEstado(req.params.id, empresaId, Boolean(req.body?.activo));
+        await UsuarioService.cambiarEstado(req.params.id, empresaId, toBool(req.body?.activo));
         return res.json({ mensaje: 'Estado de usuario actualizado correctamente' });
     } catch (error) { return res.status(500).json({ mensaje: 'No se pudo actualizar el estado del usuario' }); }
 };

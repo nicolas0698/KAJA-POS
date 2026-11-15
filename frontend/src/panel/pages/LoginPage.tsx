@@ -27,7 +27,10 @@ export function LoginPage() {
   const [companyLoading, setCompanyLoading] = useState(false);
 
   const [usuario, setUsuario] = useState('');
-  const [rol, setRol] = useState('DESARROLLADOR');
+  /* P1.8: el rol preseleccionado es el MENOS privilegiado. Arrancar en
+     DESARROLLADOR invitaba a errores (y a probar credenciales ajenas con
+     un rol que no era). El login de todos modos valida el rol real. */
+  const [rol, setRol] = useState('CAJERO');
   const [password, setPassword] = useState('');
   const [staffMessage, setStaffMessage] = useState('');
   const [staffLoading, setStaffLoading] = useState(false);
@@ -327,6 +330,9 @@ export function LoginPage() {
                         <option key={value} value={value}>{label}</option>
                       ))}
                     </select>
+                    <small className="mt-1 block text-[11px] text-slate-500">
+                      Se verifica contra tu rol real. Si no coincide, el acceso se rechaza.
+                    </small>
                   </label>
                 ) : null}
 

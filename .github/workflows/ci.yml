@@ -11,6 +11,30 @@ jobs:
     defaults:
       run:
         working-directory: backend
+    # P1.11: la CI ya no valida solo en pg-mem. Se levanta PostgreSQL real,
+    # se aplican las migraciones (incluida 0009_permisos_por_nombre) y el
+    # smoke corre contra la API real con la zona horaria de produccion.
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: kaja
+          POSTGRES_PASSWORD: kaja
+          POSTGRES_DB: kaja
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U kaja"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgres://kaja:kaja@localhost:5432/kaja
+      USE_PG_MEM: 'false'
+      TZ: America/Bogota
+      JWT_SECRET: ci-jwt-secret-kaja-0123456789abcdef0123456789abcdef
+      DEV_USER: developer
+      DEV_PASSWORD: DevPassword123
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -23,11 +47,18 @@ jobs:
           cache-dependency-path: pnpm-lock.yaml
       - name: Install
         run: pnpm install --frozen-lockfile
-      - name: Check
-        # La CI no levanta Postgres: se valida el esquema completo en pg-mem.
-        run: pnpm check
-        env:
-          USE_PG_MEM: 'true'
+      - name: Migraciones + seed de desarrollo + check de esquema
+        run: |
+          pnpm migrate
+          pnpm seed:dev
+          pnpm check
+      - name: Smoke E2E contra PostgreSQL
+        run: |
+          node src/server.js &
+          SERVER_PID=$!
+          node scripts/smoke.js --base http://localhost:3001; SMOKE_EXIT=$?
+          kill $SERVER_PID 2>/dev/null || true
+          exit $SMOKE_EXIT
 
   web:
     runs-on: ubuntu-latest

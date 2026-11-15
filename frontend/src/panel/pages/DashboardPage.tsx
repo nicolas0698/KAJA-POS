@@ -37,7 +37,7 @@ Chart.register(
   Legend
 );
 
-const TIPOS = ['barras', 'linea', 'pastel', 'histograma', 'dispersion', 'caja'] as const;
+const TIPOS = ['barras', 'linea', 'pastel', 'histograma', 'dispersion', 'topProductos', 'caja'] as const;
 type ChartType = (typeof TIPOS)[number];
 
 const TITULOS: Record<ChartType, { titulo: string; tag: string; desc: string }> = {
@@ -65,6 +65,11 @@ const TITULOS: Record<ChartType, { titulo: string; tag: string; desc: string }> 
     titulo: 'Unidades vs valor',
     tag: 'Correlacion',
     desc: 'Dispersion de los productos mas vendidos.'
+  },
+  topProductos: {
+    titulo: 'Top productos vendidos',
+    tag: 'Ranking',
+    desc: 'Barras horizontales con los productos mas vendidos por unidades.'
   },
   caja: {
     titulo: 'Caja de stock',
@@ -718,15 +723,45 @@ function StatViewer({
     const opciones: any = {
       responsive: true,
       maintainAspectRatio: false,
+      animation: { duration: 400 },
       plugins: {
-        legend: { display: tipo === 'pastel', labels: { color: '#cbd5e1', boxWidth: 12 } }
+        legend: {
+          display: tipo === 'pastel',
+          labels: { color: '#cbd5e1', boxWidth: 12, font: { size: 11 } }
+        },
+        tooltip: {
+          backgroundColor: 'rgba(15,23,42,0.95)',
+          titleColor: '#f8fafc',
+          bodyColor: '#cbd5e1',
+          borderColor: 'rgba(148,163,184,0.25)',
+          borderWidth: 1,
+          padding: 10,
+          cornerRadius: 8,
+          displayColors: tipo === 'pastel',
+          callbacks: {
+            label: (ctx: any) => {
+              const v = ctx.parsed?.y ?? ctx.parsed?.x ?? ctx.parsed;
+              const num = Number(v);
+              if (!Number.isFinite(num)) return ctx.label ?? '';
+              return `${ctx.dataset?.label ?? ctx.label ?? ''}: ${formatNumber(num)}`;
+            }
+          }
+        }
       },
       scales:
         tipo === 'pastel'
           ? undefined
           : {
-              x: { ticks: { color: '#94a3b8' }, grid: { color: 'rgba(148,163,184,0.12)' } },
-              y: { ticks: { color: '#94a3b8' }, grid: { color: 'rgba(148,163,184,0.12)' } }
+              x: {
+                ticks: { color: '#94a3b8', font: { size: 11 } },
+                grid: { color: 'rgba(148,163,184,0.08)' },
+                border: { color: 'rgba(148,163,184,0.15)' }
+              },
+              y: {
+                ticks: { color: '#94a3b8', font: { size: 11 } },
+                grid: { color: 'rgba(148,163,184,0.08)' },
+                border: { color: 'rgba(148,163,184,0.15)' }
+              }
             }
     };
 
@@ -805,20 +840,42 @@ function StatViewer({
       });
     }
 
-    if (tipo === 'dispersion') {
+    if (tipo === 'topProductos') {
+      const labels = top.map((p) => p.nombre);
       chartRef.current = new Chart(ctx, {
-        type: 'scatter',
+        type: 'bar',
         data: {
+          labels,
           datasets: [
             {
-              label: 'Top productos',
-              data: top.map((p, index) => ({ x: index + 1, y: toNumber(p.unidades) })),
-              backgroundColor: '#facc15',
-              pointRadius: 5
+              label: 'Unidades vendidas',
+              data: top.map((p) => toNumber(p.unidades)),
+              backgroundColor: '#38bdf8',
+              borderRadius: 6,
+              barThickness: 14
             }
           ]
         },
-        options: opciones
+        options: {
+          ...opciones,
+          indexAxis: 'y',
+          scales: {
+            x: {
+              ticks: { color: '#94a3b8', font: { size: 11 } },
+              grid: { color: 'rgba(148,163,184,0.08)' },
+              border: { color: 'rgba(148,163,184,0.15)' }
+            },
+            y: {
+              ticks: { color: '#cbd5e1', font: { size: 11 } },
+              grid: { display: false },
+              border: { color: 'rgba(148,163,184,0.15)' }
+            }
+          },
+          plugins: {
+            ...opciones.plugins,
+            legend: { display: false }
+          }
+        }
       });
     }
 
@@ -883,7 +940,7 @@ function StatViewer({
         ) : tipo === 'caja' ? (
           <BoxPlot values={boxplot} />
         ) : (
-          <button type="button" onClick={onOpenSales} className="block h-[240px] w-full cursor-pointer">
+          <button type="button" onClick={onOpenSales} className="block h-[280px] w-full cursor-pointer">
             <canvas ref={canvasRef} />
           </button>
         )}

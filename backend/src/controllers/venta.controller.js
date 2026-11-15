@@ -62,7 +62,9 @@ const eliminar = async (req, res) => {
         const empresaId = empresaObjetivo(req, req.body || {});
         if (!empresaId) return res.status(400).json({ mensaje: 'Debes indicar una empresa válida' });
         const result = await Venta.eliminar(req.params.id, empresaId, req.usuario.id);
-        return res.json({ mensaje: `Factura ${result.numero_factura} eliminada definitivamente`, data: result });
+        /* P1.1: ya no es borrado fisico: la factura queda ANULADA y el
+           stock vuelve al inventario con movimiento compensatorio. */
+        return res.json({ mensaje: `Factura ${result.numero_factura} anulada (borrado logico); el stock fue devuelto`, data: result });
     } catch (error) {
         return res.status(400).json({ mensaje: error.message || 'No se pudo eliminar la venta' });
     }

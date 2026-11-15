@@ -1,4 +1,5 @@
 const conexion = require('../config/conexion');
+const paginacion = require('../utils/paginacion');
 
 const ESTADOS = ['PROGRAMADO', 'EN_CURSO', 'CERRADO'];
 
@@ -9,9 +10,8 @@ const listar = async (empresaId, query = {}) => {
     if (query.hasta) { filters.push('t.fecha <= ?'); params.push(query.hasta); }
     if (query.usuario_id) { filters.push('t.usuario_id = ?'); params.push(query.usuario_id); }
 
-    const page = Number(query.page || 1);
-    const pageSize = Math.min(Number(query.pageSize || 50), 200);
-    const offset = (page - 1) * pageSize;
+    /* P1.12: paginación validada con helper (page=abc producía OFFSET NaN y 500). */
+    const { limit, offset } = paginacion(query, { porDefecto: 50, maximo: 200 });
 
     /* LIMIT/OFFSET interpolados como enteros calculados (motores ligeros
        de desarrollo no parsean LIMIT ? con placeholders). */
@@ -23,7 +23,7 @@ const listar = async (empresaId, query = {}) => {
          LEFT JOIN usuarios u ON u.id = t.usuario_id
          WHERE ${filters.join(' AND ')}
          ORDER BY t.fecha DESC, t.hora_inicio ASC
-         LIMIT ${Math.trunc(pageSize)} OFFSET ${Math.trunc(offset)}`,
+         LIMIT ${limit} OFFSET ${offset}`,
         params
     );
     return rows;

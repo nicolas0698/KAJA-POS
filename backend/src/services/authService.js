@@ -9,6 +9,11 @@ const PlanService = require('./plan.service');
 const Auditoria = require('./auditoria.service');
 const CREDENCIALES_INVALIDAS = 'Usuario o contraseña incorrectos';
 
+/* Hash real (que nunca coincide) para igualar el tiempo de respuesta cuando
+   el usuario NO existe: sin esto, un usuario inexistente respondia en ~1 ms
+   y uno real tardaba ~250 ms de bcrypt (enumeracion por timing, P1.9). */
+const DUMMY_HASH = bcrypt.hashSync('kaja-no-existe-timing', 12);
+
 const ALL_PERMISSIONS = [
     'EMPRESA_VER', 'EMPRESA_CREAR', 'EMPRESA_EDITAR',
     'USUARIO_VER', 'USUARIO_CREAR', 'USUARIO_EDITAR', 'USUARIO_DESACTIVAR',
@@ -107,10 +112,15 @@ const login = async (usuario, password) => {
     );
 
     const user = rows[0];
-    if (!user) throw new Error(CREDENCIALES_INVALIDAS);
-    if (!user.activo) throw new Error('El usuario está desactivado');
-    if (user.empresa_id && user.empresa_activa === 0) {
-        throw new Error('La empresa está desactivada');
+    /* P1.9: el login responde SIEMPRE el mismo 401 generico. Antes el
+       403 de "desactivado" confirmaba que la cuenta existe. */
+    if (!user) {
+        await verifyPassword(password, DUMMY_HASH);
+        throw new Error(CREDENCIALES_INVALIDAS);
+    }
+    if (!user.activo || (user.empresa_id && user.empresa_activa === 0)) {
+        await verifyPassword(password, user.password);
+        throw new Error(CREDENCIALES_INVALIDAS);
     }
 
     const passwordValida = await verifyPassword(password, user.password);

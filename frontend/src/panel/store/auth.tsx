@@ -83,6 +83,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     localStorage.removeItem('kajaGuestMode');
     localStorage.removeItem('kajaSessionRole');
     localStorage.removeItem('kajaSessionUser');
+    /* P1.7: higiene completa en terminales compartidas: la empresa
+       simulada y el cache de productos del usuario anterior no deben
+       sobrevivir al cierre de sesion. */
+    localStorage.removeItem('empresaSession');
+    localStorage.removeItem('kajaProductos');
     setCompanyValidated(false);
     setState({ token: null, user: null, empresa: null, role: null, isGuest: false });
   }, []);
@@ -93,6 +98,38 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     window.addEventListener('kaja:unauthorized', onUnauthorized);
     return () => window.removeEventListener('kaja:unauthorized', onUnauthorized);
   }, [logout]);
+
+  /* P1.7: al montar (y al cambiar de token) se revalida la sesion contra
+     el servidor. Si el JWT ya no es valido (usuario desactivado, sesion
+     cerrada en otra pestana, expiracion), /auth/me responde 401 y el
+     evento kaja:unauthorized limpia la sesion en TODAS las vistas. Un
+     error de red no desloguea (el 401 solo lo emite el servidor). */
+  useEffect(() => {
+    if (!state.token) return;
+    let vivo = true;
+    api.auth
+      .me()
+      .then((res) => {
+        if (!vivo) return;
+        const usuario = res?.usuario as SessionUser | undefined;
+        if (usuario?.id) {
+          setState((prev) => {
+            if (!prev.token) return prev;
+            const role = String(usuario.rol || prev.role || '').toUpperCase() as Rol;
+            localStorage.setItem('kajaSessionUser', JSON.stringify(usuario));
+            localStorage.setItem('kajaSessionRole', role);
+            return { ...prev, user: { ...prev.user, ...usuario }, role };
+          });
+        }
+      })
+      .catch(() => {
+        /* 401 ya disparo kaja:unauthorized (logout general); otros errores
+           de red no deben cerrar la sesion. */
+      });
+    return () => {
+      vivo = false;
+    };
+  }, [state.token]);
 
   const companyLogin = useCallback(async (nit: string, password: string) => {
     const res = await api.auth.companyLogin(nit, password);
@@ -108,19 +145,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const res = await api.auth.login(usuario, password);
       const loggedUser = res.usuario || ({} as SessionUser);
       const userRole = String(loggedUser.rol || '').toUpperCase();
-      const userName = usuario.trim().toLowerCase();
-      const isDeveloperUser = userName === 'developer' || userName === 'desarrollador';
-      const isAllowedDeveloper =
-        (userRole === 'DESARROLLADOR' || userRole === 'DEVELOPER') && isDeveloperUser;
       const selected = String(rolSeleccionado || '').toUpperCase();
-      const isAllowedRole =
+
+      /* El selector de rol es una verificacion de UX: el rol real lo manda el
+         backend. (Antes habia un bypass por nombre de usuario 'developer' que
+         permitia entrar con cualquier rol seleccionado.) */
+      const coincide =
         !selected ||
         selected === userRole ||
         (selected === 'DESARROLLADOR' && userRole === 'DEVELOPER') ||
-        isAllowedDeveloper;
+        (selected === 'DEVELOPER' && userRole === 'DESARROLLADOR');
 
-      if (!isAllowedRole) {
-        throw new Error('El rol seleccionado no coincide con el usuario real del sistema.');
+      if (!coincide) {
+        throw new Error(
+          `El rol seleccionado no coincide con el usuario. Tu rol asignado es ${userRole}.`
+        );
       }
 
       const empresa = (loggedUser.empresa || null) as Empresa | null;
@@ -149,6 +188,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const guestLogin = useCallback(() => {
     localStorage.removeItem('token');
+    /* P1.7: el invitado parte limpio: sin empresa, sin usuario y sin el
+       cache de productos de la sesion anterior. */
+    localStorage.removeItem('empresaSession');
+    localStorage.removeItem('kajaProductos');
+    localStorage.removeItem('kajaSessionUser');
     localStorage.setItem('kajaGuestMode', '1');
     localStorage.setItem('kajaSessionRole', 'INVITADO');
     setCompanyValidated(false);

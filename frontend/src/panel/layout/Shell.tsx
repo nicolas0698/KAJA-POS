@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { useAuth } from '../store/auth';
 import { cn } from '../components/ui';
@@ -50,24 +50,27 @@ interface MenuLink {
   icono: string;
   texto: string;
   soloPro?: boolean;
+  /** P1.8: la entrada solo se muestra si el usuario tiene este permiso
+     (el backend ya rechaza la accion; aqui se oculta tambien el acceso). */
+  permiso?: string;
 }
 
 const GRUPOS: Array<{ titulo: string; items: MenuLink[] }> = [
   {
     titulo: 'Operacion',
     items: [
-      { section: 'dashboard', icono: 'fa-chart-pie', texto: 'Dashboard' },
-      { section: 'ventas', icono: 'fa-cash-register', texto: 'Ventas' },
-      { section: 'inventario', icono: 'fa-boxes-stacked', texto: 'Inventario' },
-      { section: 'turnos', icono: 'fa-calendar-days', texto: 'Turnos' }
+      { section: 'dashboard', icono: 'fa-chart-pie', texto: 'Dashboard', permiso: 'REPORTE_VER' },
+      { section: 'ventas', icono: 'fa-cash-register', texto: 'Ventas', permiso: 'VENTA_CREAR' },
+      { section: 'inventario', icono: 'fa-boxes-stacked', texto: 'Inventario', permiso: 'PRODUCTO_VER' },
+      { section: 'turnos', icono: 'fa-calendar-days', texto: 'Turnos', permiso: 'TURNO_GESTIONAR' }
     ]
   },
   {
     titulo: 'Administracion',
     items: [
-      { section: 'empresas', icono: 'fa-building', texto: 'Empresas' },
-      { section: 'usuarios', icono: 'fa-users', texto: 'Usuarios' },
-      { section: 'roles', icono: 'fa-user-shield', texto: 'Roles' }
+      { section: 'empresas', icono: 'fa-building', texto: 'Empresas', permiso: 'EMPRESA_VER' },
+      { section: 'usuarios', icono: 'fa-users', texto: 'Usuarios', permiso: 'USUARIO_VER' },
+      { section: 'roles', icono: 'fa-user-shield', texto: 'Roles', permiso: 'USUARIO_VER' }
     ]
   },
   {
@@ -90,7 +93,7 @@ export function Shell({
   onNavigate: (section: Section) => void;
   children: ReactNode;
 }) {
-  const { user, empresa, role, isGuest, isPro, isDeveloper, logout, simulatePro } = useAuth();
+  const { user, empresa, role, isGuest, isPro, isDeveloper, logout, simulatePro, can } = useAuth();
   const [mobileOpen, setMobileOpen] = useState(false);
   const menuRef = useRef<HTMLUListElement>(null);
 
@@ -102,7 +105,20 @@ export function Shell({
   const usuarioLabel = isGuest ? 'Invitado' : user?.nombre || user?.username || user?.usuario || 'Usuario';
   const rolLabel = isGuest ? 'INVITADO' : String(role || 'USUARIO');
 
-  const grupos = isGuest ? [{ titulo: 'Consulta', items: GUEST_LINKS }] : GRUPOS;
+  /* P1.8: el menu respeta los permisos del rol. Sin esto un CAJERO veia
+     entradas (Empresas, Usuarios, Desarrollador) que el backend le iba a
+     rechazar igualmente. El grupo queda oculto si todos sus items
+     quedan fuera. */
+  const grupos = useMemo(() => {
+    if (isGuest) return [{ titulo: 'Consulta', items: GUEST_LINKS }];
+    return GRUPOS.map((grupo) => ({
+      titulo: grupo.titulo,
+      items: grupo.items.filter((item) => {
+        if (item.section === 'developer') return isDeveloper;
+        return !item.permiso || can(item.permiso);
+      })
+    })).filter((grupo) => grupo.items.length > 0);
+  }, [isGuest, isDeveloper, can]);
 
   /* Navegacion con flechas dentro del menu, igual que el legacy. */
   useEffect(() => {

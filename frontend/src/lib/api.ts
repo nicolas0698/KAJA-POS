@@ -86,11 +86,16 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
   }
 
   /* Si hay una empresa simulada en localStorage (desarrollador probando PRO),
-     se envía empresa_id automáticamente para que el backend la use. */
+     se envía empresa_id automáticamente para que el backend la use.
+     EXCEPCION (P1.7): las rutas públicas de autenticación NUNCA la llevan;
+     el login se resuelve por usuario/NIT y arrastrar la empresa simulada
+     podia contaminar la peticion (p.ej. company-login validando otra NIT). */
   let finalPath = path;
+  const RUTAS_PUBLICAS_AUTH = ['/auth/login', '/auth/company-login', '/auth/forgot-password', '/auth/reset-password'];
+  const esRutaPublicaAuth = RUTAS_PUBLICAS_AUTH.some((ruta) => finalPath.startsWith(ruta));
   try {
     const empresaRaw = localStorage.getItem('empresaSession');
-    if (empresaRaw) {
+    if (empresaRaw && !esRutaPublicaAuth) {
       const empresa = JSON.parse(empresaRaw);
       if (empresa?.id) {
         const separator = finalPath.includes('?') ? '&' : '?';
@@ -215,6 +220,16 @@ export const api = {
     request<{ rows: Producto[]; total: number; page: number; pageSize: number }>(
       `/reportes/inventario${qs({ page, pageSize })}`
     ),
+
+  /* P1.2: resumen del dia calculado EN EL SERVIDOR (total, conteo y
+     desglose por metodo de pago solo de facturas EMITIDA). */
+  resumenDia: (fecha?: string) =>
+    request<{
+      fecha: string;
+      total: number;
+      count: number;
+      por_metodo: Array<{ metodo_pago: string; count: number; total: number }>;
+    }>(`/reportes/resumen-dia${qs({ fecha })}`),
 
   productos: {
     listar: (params: Record<string, unknown> = {}) =>

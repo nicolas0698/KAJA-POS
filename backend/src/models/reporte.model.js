@@ -1,4 +1,5 @@
 const conexion = require('../config/conexion');
+const paginacion = require('../utils/paginacion');
 
 const dateFilter = (query, alias = 'v') => {
     const filters = [`${alias}.empresa_id = ?`];
@@ -117,9 +118,9 @@ const dashboard = async (empresaId, query = {}) => {
 };
 
 const inventario = async (empresaId, query = {}) => {
-    const page = Number(query.page || 1);
-    const pageSize = Math.min(Number(query.pageSize || 25), 100);
-    const offset = (page - 1) * pageSize;
+    /* P1.12: paginación validada con helper. Antes `Number('abc')` era NaN,
+       OFFSET NaN tumbar la consulta con un 500. */
+    const { page, pageSize, limit, offset } = paginacion(query, { porDefecto: 25, maximo: 100 });
     /* LIMIT/OFFSET se interpolan como enteros: son numeros calculados aqui,
        nunca entrada libre del usuario, y algunos motores ligeros de
        desarrollo (pg-mem) no parsean LIMIT ? con placeholders. */
@@ -130,7 +131,7 @@ const inventario = async (empresaId, query = {}) => {
                 (COALESCE(p.precio, 0) - COALESCE(p.precio_compra, 0)) AS utilidad,
                 p.stock, p.activo, p.fecha_creacion
          FROM productos_producto p LEFT JOIN categorias c ON c.id = p.categoria_id AND c.empresa_id = p.empresa_id
-         WHERE p.empresa_id = ? ORDER BY p.nombre LIMIT ${Math.trunc(pageSize)} OFFSET ${Math.trunc(offset)}`,
+         WHERE p.empresa_id = ? ORDER BY p.nombre LIMIT ${limit} OFFSET ${offset}`,
         [empresaId]
     );
     const [countRows] = await conexion.query(
@@ -140,4 +141,39 @@ const inventario = async (empresaId, query = {}) => {
     return { rows, total: countRows[0].total, page, pageSize };
 };
 
-module.exports = { dashboard, inventario };
+/* P1.2: RESUMEN DEL DÍA para el punto de venta, calculado EN EL SERVIDOR.
+   El panel ya no suma 100 filas en el cliente (con >100 ventas del día el
+   total salía recortado). Solo cuenta facturas EMITIDA. */
+const resumenDia = async (empresaId, query = {}) => {
+    const fecha = /^\d{4}-\d{2}-\d{2}$/.test(String(query.fecha || ''))
+        ? String(query.fecha)
+        : new Date().toLocaleDateString('en-CA'); /* YYYY-MM-DD en hora local (TZ del backend). */
+    const rango = [empresaId, `${fecha} 00:00:00`, `${fecha} 23:59:59`];
+    const [totales] = await conexion.query(
+        `SELECT COUNT(*) AS count, COALESCE(SUM(total), 0) AS total
+         FROM ventas
+         WHERE empresa_id = ? AND estado = 'EMITIDA'
+           AND fecha_creacion >= ? AND fecha_creacion <= ?`,
+        rango
+    );
+    const [metodos] = await conexion.query(
+        `SELECT metodo_pago, COUNT(*) AS count, COALESCE(SUM(total), 0) AS total
+         FROM ventas
+         WHERE empresa_id = ? AND estado = 'EMITIDA'
+           AND fecha_creacion >= ? AND fecha_creacion <= ?
+         GROUP BY metodo_pago ORDER BY total DESC`,
+        rango
+    );
+    return {
+        fecha,
+        total: Number(totales[0]?.total || 0),
+        count: Number(totales[0]?.count || 0),
+        por_metodo: metodos.map((m) => ({
+            metodo_pago: m.metodo_pago,
+            count: Number(m.count),
+            total: Number(m.total)
+        }))
+    };
+};
+
+module.exports = { dashboard, inventario, resumenDia };

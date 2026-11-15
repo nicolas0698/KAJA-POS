@@ -96,13 +96,17 @@ function leerProductosInvitado(): Producto[] {
 }
 
 export function SalesPage() {
-  const { empresa, role, user, isGuest, isPrivileged, can } = useAuth();
+  const { empresa, role, user, isGuest, isPrivileged, isDeveloper, can } = useAuth();
   const toast = useToast();
   const queryClient = useQueryClient();
 
   const puedeCrear = !isGuest && (isPrivileged || can('VENTA_CREAR'));
   const puedeVer = !isGuest && (isPrivileged || can('VENTA_VER'));
   const puedeAnular = !isGuest && (isPrivileged || can('VENTA_ANULAR'));
+  /* P1.1: "eliminar" una factura es una accion administrativa (solo
+     ADMINISTRADOR + desarrollador) y ya NO borra fisicamente: la pasa a
+     estado ANULADA con el stock devuelto. */
+  const puedeEliminar = !isGuest && (isDeveloper || String(role || '').toUpperCase() === 'ADMINISTRADOR');
 
   const usuarioLabel = isGuest
     ? 'Invitado'
@@ -172,6 +176,16 @@ export function SalesPage() {
   const ventasHoyQuery = useQuery({
     queryKey: ['sales', 'daily', hoy],
     queryFn: () => api.ventas.listar({ desde: hoy, hasta: hoy, page: 1, pageSize: 100 }),
+    enabled: puedeVer,
+    staleTime: 10_000,
+    retry: 1
+  });
+
+  /* P1.2: total del dia calculado EN EL SERVIDOR (solo facturas EMITIDA),
+     asi el reporte deja de truncarse al sumar solo las primeras 100. */
+  const resumenHoyQuery = useQuery({
+    queryKey: ['sales', 'daily-resumen', hoy],
+    queryFn: () => api.resumenDia(hoy),
     enabled: puedeVer,
     staleTime: 10_000,
     retry: 1
@@ -392,13 +406,13 @@ export function SalesPage() {
   };
 
   const eliminarFactura = async (id: number) => {
-    if (!puedeAnular) {
-      toast.warn('Tu rol no tiene permiso para eliminar ventas');
+    if (!puedeEliminar) {
+      toast.warn('Tu rol no tiene permiso para eliminar facturas');
       return;
     }
     if (
       !window.confirm(
-        '¿ELIMINAR DEFINITIVAMENTE ESTA FACTURA?\n\nSe borrará del sistema y no se podrá recuperar. El stock volverá al inventario.'
+        '¿ANULAR ESTA FACTURA?\n\nLa factura quedará en estado ANULADA (auditable) y el stock volverá al inventario.'
       )
     ) {
       return;
@@ -411,7 +425,7 @@ export function SalesPage() {
         guardarFactura(null);
         setFacturaModal(false);
       }
-      toast.ok(respuesta.mensaje || 'Factura eliminada');
+      toast.ok(respuesta.mensaje || 'Factura anulada');
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'No se pudo eliminar la factura');
     }
@@ -477,7 +491,11 @@ export function SalesPage() {
      REPORTES
      ----------------------------------------------------------------------- */
   const ventasHoy = ventasHoyQuery.data?.data || [];
-  const totalHoy = ventasHoy.reduce((suma, venta) => suma + toNumber(venta.total), 0);
+  /* P1.2: el total y el conteo vienen del servidor; el listado se usa solo
+     para mostrar las ultimas facturas del dia. */
+  const resumenHoy = resumenHoyQuery.data;
+  const totalHoy = resumenHoy?.total ?? ventasHoy.reduce((suma, venta) => suma + toNumber(venta.total), 0);
+  const facturasHoyCount = resumenHoy?.count ?? ventasHoy.length;
 
   const facturas = useMemo(() => {
     let rows = facturasQuery.data?.data || [];
@@ -860,7 +878,7 @@ export function SalesPage() {
                 ? ventasHoyQuery.error.message
                 : 'No se pudo cargar el reporte diario'}
             </p>
-          ) : ventasHoy.length === 0 ? (
+          ) : ventasHoy.length === 0 && !resumenHoyQuery.isLoading ? (
             <p className="py-6 text-center text-sm text-slate-500">Aún no hay ventas del día.</p>
           ) : (
             <div className="space-y-2">
@@ -869,7 +887,7 @@ export function SalesPage() {
                   <span className="block text-[10px] font-bold uppercase tracking-wide text-slate-500">
                     Facturas
                   </span>
-                  <strong className="text-lg text-white">{formatNumber(ventasHoy.length)}</strong>
+                  <strong className="text-lg text-white">{formatNumber(facturasHoyCount)}</strong>
                 </div>
                 <div className="rounded-kaja border border-slate-700/70 bg-slate-950/50 px-3 py-2">
                   <span className="block text-[10px] font-bold uppercase tracking-wide text-slate-500">
@@ -910,11 +928,11 @@ export function SalesPage() {
                           Anular
                         </button>
                       ) : null}
-                      {puedeAnular ? (
+                      {puedeEliminar ? (
                         <button
                           type="button"
                           onClick={() => void eliminarFactura(factura.id)}
-                          title="Eliminar definitivamente"
+                          title="Anular lógicamente (estado ANULADA)"
                           className="rounded border border-red-400/50 bg-red-950/50 px-2 py-1 text-[10px] font-bold text-red-200 hover:border-red-300"
                         >
                           Eliminar
@@ -1107,11 +1125,11 @@ export function SalesPage() {
                               Anular
                             </button>
                           ) : null}
-                          {puedeAnular ? (
+                          {puedeEliminar ? (
                             <button
                               type="button"
                               onClick={() => void eliminarFactura(factura.id)}
-                              title="Eliminar definitivamente la factura"
+                              title="Anular lógicamente (estado ANULADA)"
                               className="rounded border border-red-400/50 bg-red-950/50 px-2 py-1 text-[10px] font-bold text-red-200 hover:border-red-300"
                             >
                               Eliminar

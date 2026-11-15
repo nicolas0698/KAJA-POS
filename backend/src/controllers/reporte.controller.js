@@ -50,4 +50,16 @@ const inventario = async (req, res) => {
     }
 };
 
-module.exports = { dashboard, inventario };
+/* P1.2: resumen del día para el POS (total y conteo calculados en SQL). */
+const resumenDia = async (req, res) => {
+    try {
+        const empresaId = empresaObjetivo(req, req.query);
+        if (!empresaId) return res.status(400).json({ mensaje: 'Debes indicar una empresa válida' });
+        return res.json(await Reporte.resumenDia(empresaId, req.query));
+    } catch (error) {
+        console.error('[reporte-resumen-dia] error:', error.message);
+        return res.status(500).json({ mensaje: 'No se pudo generar el resumen del día' });
+    }
+};
+
+module.exports = { dashboard, inventario, resumenDia };

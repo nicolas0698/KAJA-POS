@@ -1,5 +1,6 @@
 const conexion = require('../config/conexion');
 const Notificacion = require('../models/notificacion.model');
+const Auditoria = require('../services/auditoria.service');
 
 const roundMoney = (value) => Math.round((Number(value) + Number.EPSILON) * 100) / 100;
 
@@ -233,10 +234,12 @@ const anular = async (id, empresaId, usuarioId) => {
     } finally { connection.release(); }
 };
 
-/* BORRADO DEFINITIVO DE UNA FACTURA.
-   Devuelve el stock al inventario si la factura sigue EMITIDA y luego elimina
-   venta_detalles y la venta. Es la opcion "eliminar" que pide el usuario desde el panel,
-   distinta de "anular" (que solo cambia el estado y conserva el registro). */
+/* P1.1: "ELIMINAR" FACTURA = ANULACIÓN LÓGICA. Ya no borra físicamente
+   venta_detalles ni ventas (perdía historial fiscal y de reportes para
+   siempre): la factura queda en estado ANULADA, el stock vuelve al
+   inventario con movimiento compensatorio 'ANULACION_VENTA' y la acción
+   se registra en auditoría. Es distinta de "anular" en el permiso que
+   exige (solo ADMINISTRADOR en la ruta) y en el mensaje, no en el dato. */
 const eliminar = async (id, empresaId, usuarioId) => {
     const connection = await conexion.getConnection();
     try {
@@ -245,22 +248,31 @@ const eliminar = async (id, empresaId, usuarioId) => {
         const [sales] = await connection.query('SELECT * FROM ventas WHERE id = ? AND empresa_id = ? FOR UPDATE', [id, empresaId]);
         const sale = sales[0];
         if (!sale) throw new Error('La venta no existe');
+        if (sale.estado === 'ANULADA') throw new Error('La venta ya está anulada');
 
         const [details] = await connection.query('SELECT * FROM venta_detalles WHERE venta_id = ?', [id]);
 
-        /* Si estaba EMITIDA, el stock todavia esta descontado: se devuelve. */
-        if (sale.estado !== 'ANULADA') {
-            for (const detail of details) {
-                if (!detail.producto_id) continue;
-                await ajustarStock(connection, detail.producto_id, empresaId, Number(detail.cantidad));
-            }
+        /* El stock todavía está descontado: se devuelve con su movimiento. */
+        for (const detail of details) {
+            if (!detail.producto_id) continue;
+            await ajustarStock(connection, detail.producto_id, empresaId, Number(detail.cantidad));
+            await connection.query(
+                `INSERT INTO movimientos_inventario (empresa_id, producto_id, usuario_id, tipo, cantidad, referencia)
+                 VALUES (?, ?, ?, 'ANULACION_VENTA', ?, ?)`,
+                [empresaId, detail.producto_id, usuarioId || null, detail.cantidad, sale.numero_factura]
+            );
         }
 
-        await connection.query('DELETE FROM venta_detalles WHERE venta_id = ?', [id]);
-        await connection.query('DELETE FROM ventas WHERE id = ? AND empresa_id = ?', [id, empresaId]);
+        await connection.query("UPDATE ventas SET estado = 'ANULADA', fecha_anulacion = now() WHERE id = ?", [id]);
 
         await connection.commit();
-        return { id, numero_factura: sale.numero_factura, estado: 'ELIMINADA', detalles: details.length };
+        await Auditoria.registrar({
+            empresaId,
+            usuarioId,
+            accion: 'VENTA_ELIMINADA',
+            detalle: `Factura ${sale.numero_factura} anulada (borrado logico) por eliminar`
+        });
+        return { id, numero_factura: sale.numero_factura, estado: 'ANULADA', detalles: details.length };
     } catch (error) {
         await connection.rollback();
         throw error;

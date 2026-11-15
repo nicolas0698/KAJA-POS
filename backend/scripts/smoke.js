@@ -40,9 +40,11 @@ const marca = (ok, nombre, extra = '') => {
 /* ------------------------------------------------------------------ */
 /* Cliente HTTP minimo                                                  */
 /* ------------------------------------------------------------------ */
-const request = async (method, path, { body, form, auth = true, raw = false } = {}) => {
-  const headers = {};
-  if (auth && token) headers.Authorization = `Bearer ${token}`;
+const request = async (method, path, { body, form, auth = true, raw = false, headers: extraHeaders = {} } = {}) => {
+  const headers = { ...extraHeaders };
+  /* Un token explicito en extraHeaders gana sobre el global: permite
+     probar con la sesion de OTRO usuario (cajero/admin de otra empresa). */
+  if (auth && token && !headers.Authorization) headers.Authorization = `Bearer ${token}`;
   let payload;
   if (form) {
     payload = form; /* fetch define el boundary solo */
@@ -98,11 +100,8 @@ async function probarAuth() {
   r = await request('GET', '/api/auth/me');
   marca(r.status === 200 && r.data?.plan, 'GET /auth/me (plan cargado)', JSON.stringify(r.data));
 
-  r = await request('POST', '/api/auth/company-login', {
-    auth: false,
-    body: { nit: '900000001-1', password: DEV_PASSWORD }
-  });
-  marca(r.status === 200 && r.data?.empresa, 'POST /auth/company-login (NIT KAJA)', JSON.stringify(r.data));
+  /* company-login se prueba a fondo en la seccion de REGRESION
+     (vieja/nueva contrasena) para no gastar el cubo de credenciales. */
 }
 
 async function probarReportes() {
@@ -284,14 +283,24 @@ async function probarVentas({ prodId, codigo }) {
   const trasAnular = Number((r.data?.data || r.data || [])[0]?.stock);
   marca(trasAnular === stockAntes, 'stock devuelto tras anular', `${trasVenta} -> ${trasAnular}`);
 
-  /* Crear y eliminar definitivamente */
+  /* P1.1: "eliminar" ya NO borra fisicamente: es anulacion logica.
+     El registro sigue consultable (estado ANULADA) y el stock vuelve. */
   r = await request('POST', '/api/ventas', {
     body: { caja: 'CAJA-SMOKE', items: [{ id: prodId, cantidad: 1 }] }
   });
   const v2 = (r.data?.data ?? r.data);
   marca(r.status === 200 || r.status === 201, 'POST /ventas (segunda venta para eliminar)');
   r = await request('DELETE', `/api/ventas/${v2?.id}`);
-  marca(r.status === 200, 'DELETE /ventas/:id', JSON.stringify(r.data));
+  marca(r.status === 200, 'DELETE /ventas/:id (anulacion logica)', JSON.stringify(r.data));
+  r = await request('GET', `/api/ventas/${v2?.id}`);
+  marca(
+    r.status === 200 && String(r.data?.estado) === 'ANULADA',
+    'venta "eliminada" sigue consultable con estado ANULADA',
+    JSON.stringify({ estado: r.data?.estado, mensaje: r.data?.mensaje })
+  );
+  r = await request('GET', `/api/productos?search=${codigo}`);
+  const trasEliminar = Number((r.data?.data || r.data || [])[0]?.stock);
+  marca(trasEliminar === trasAnular, 'stock devuelto tras eliminar (anulacion)', `${trasAnular} -> ${trasEliminar}`);
 }
 
 async function probarUsuarios() {
@@ -327,7 +336,9 @@ async function probarUsuarios() {
     r = await request('PATCH', `/api/usuarios/${uId}/estado`, { body: { activo: false } });
     marca(r.status === 200, 'PATCH /usuarios/:id/estado (desactivar)', JSON.stringify(r.data));
     r = await request('POST', '/api/auth/login', { auth: false, body: { usuario: nombre, password: 'SmokePass456' } });
-    marca(r.status === 403, 'usuario desactivado no puede iniciar sesion', `status ${r.status}`);
+    /* P1.9: el login responde SIEMPRE 401 generico: el 403 de antes
+       confirmaba que la cuenta existe (enumeracion de usuarios). */
+    marca(r.status === 401, 'usuario desactivado no puede iniciar sesion (401 generico)', `status ${r.status}`);
   }
 }
 
@@ -485,6 +496,200 @@ async function probarAppMovil() {
 }
 
 /* ------------------------------------------------------------------ */
+/* REGRESION SEGURIDAD P0/P1                                            */
+/* ------------------------------------------------------------------ */
+/* OJO: los endpoints /api/auth/login, /company-login y /forgot-password
+   comparten UN cubo de 10 peticiones / 15 min por IP. Esta seccion deja
+   el total del archivo en ~9: no agregar logins sin revisar el conteo. */
+async function probarRegression(prod) {
+  console.log('\n== REGRESION SEGURIDAD P0/P1 ==');
+
+  /* --- Matriz de permisos P1.4 (migracion por nombre) --- */
+  let r = await request('GET', '/api/roles');
+  const rolesReg = r.data?.data || r.data || [];
+  const codigosDe = (rol) => (rol?.permisos || []).map((p) => p?.codigo || p);
+  const cajeroRol = rolesReg.find((x) => String(x.nombre).toUpperCase() === 'CAJERO');
+  const adminRol = rolesReg.find((x) => String(x.nombre).toUpperCase() === 'ADMINISTRADOR');
+  marca(
+    codigosDe(cajeroRol).includes('VENTA_CREAR') && !codigosDe(cajeroRol).includes('USUARIO_VER'),
+    'matriz P1.4: CAJERO tiene VENTA_CREAR y NO USUARIO_VER',
+    JSON.stringify(codigosDe(cajeroRol))
+  );
+  marca(
+    !codigosDe(adminRol).includes('EMPRESA_CREAR'),
+    'matriz P1.4: ADMINISTRADOR no tiene EMPRESA_CREAR',
+    JSON.stringify(codigosDe(adminRol))
+  );
+
+  /* --- Empresa cliente con admin + cajero para probar limites de rol --- */
+  const nitRegresion = `91${Date.now()}-1`;
+  r = await request('POST', '/api/empresas', {
+    body: {
+      empresa: { nombre: 'Regresion SMOKE', nit: nitRegresion },
+      administrador: { nombre: 'Admin Regresion', usuario: `reg_admin_${Date.now()}`, password: 'RegAdmin123', rol: 'ADMINISTRADOR' }
+    }
+  });
+  const empresaReg = r.data?.empresa;
+  const adminReg = r.data?.administrador;
+  const empRegId = empresaReg?.id ?? empresaReg?.empresa?.id;
+  marca(r.status === 201 && empRegId && adminReg, 'POST /empresas (empresa de regresion)', JSON.stringify(r.data));
+  if (!empRegId || !adminReg) return;
+
+  const resAdminReg = await fetch(`${BASE}/api/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ usuario: adminReg.usuario, password: 'RegAdmin123' })
+  });
+  const dataAdminReg = await resAdminReg.json().catch(() => null);
+  marca(resAdminReg.status === 200 && dataAdminReg?.token, 'login del admin de regresion', JSON.stringify(dataAdminReg?.mensaje));
+  const headersAdmin = { Authorization: `Bearer ${dataAdminReg?.token || ''}`, 'Content-Type': 'application/json' };
+
+  /* Cajero de la empresa cliente (plan FREE: admin + cajero = 2 <= 3) */
+  const nombreCajeroReg = `reg_cajero_${Date.now()}`;
+  r = await request('POST', '/api/usuarios', {
+    headers: headersAdmin,
+    body: { usuario: nombreCajeroReg, password: 'RegCajero123', nombre: 'Cajero Regresion', rol: 'CAJERO' }
+  });
+  const cajeroRegId = r.data?.data?.id ?? r.data?.id ?? r.data?.usuario?.id;
+  marca(r.status === 201 || r.status === 200, 'POST /usuarios (cajero de regresion)', JSON.stringify(r.data));
+
+  /* Producto PROPIO de la empresa cliente */
+  const codigoCliente = `REG-${Date.now()}`;
+  r = await request('POST', '/api/productos', {
+    headers: headersAdmin,
+    body: { codigo: codigoCliente, nombre: 'Producto Regresion', precio: 1000, stock: 5 }
+  });
+  const prodClienteId = r.data?.id ?? r.data?.data?.id;
+  marca(r.status === 201 || r.status === 200, 'POST /productos (producto de regresion)', JSON.stringify(r.data));
+
+  const resCajeroReg = await fetch(`${BASE}/api/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ usuario: nombreCajeroReg, password: 'RegCajero123' })
+  });
+  const dataCajeroReg = await resCajeroReg.json().catch(() => null);
+  marca(resCajeroReg.status === 200 && dataCajeroReg?.token, 'login del cajero de regresion', JSON.stringify(dataCajeroReg?.mensaje));
+  const headersCajero = { Authorization: `Bearer ${dataCajeroReg?.token || ''}`, 'Content-Type': 'application/json' };
+
+  /* --- Scanner sin fuga entre empresas (IDOR) --- */
+  let resScan = await fetch(`${BASE}/api/productos/scanner`, {
+    method: 'POST', headers: headersCajero, body: JSON.stringify({ codigo: codigoCliente })
+  });
+  const scanPropio = await resScan.json().catch(() => null);
+  marca(
+    resScan.status === 200 && scanPropio?.exito === true && Number(scanPropio?.id) === Number(prodClienteId),
+    'scanner encuentra SOLO productos de su empresa',
+    JSON.stringify(scanPropio)
+  );
+  resScan = await fetch(`${BASE}/api/productos/scanner`, {
+    method: 'POST', headers: headersCajero, body: JSON.stringify({ codigo: prod?.codigo || 'SMK-NOEXISTE' })
+  });
+  const scanAjeno = await resScan.json().catch(() => null);
+  marca(
+    resScan.status !== 200 || scanAjeno?.exito !== true,
+    'scanner NO devuelve productos de otra empresa (IDOR)',
+    `status=${resScan.status} data=${JSON.stringify(scanAjeno)}`
+  );
+
+  /* --- plantilla/importar: el CAJERO no toca el catalogo --- */
+  const resPlantilla = await fetch(`${BASE}/api/productos/plantilla`, { headers: headersCajero });
+  marca(resPlantilla.status === 403, 'GET /productos/plantilla con CAJERO -> 403', `status=${resPlantilla.status}`);
+  const resImportar = await fetch(`${BASE}/api/productos/importar`, { method: 'POST', headers: headersCajero, body: '{}' });
+  marca(resImportar.status === 403, 'POST /productos/importar con CAJERO -> 403', `status=${resImportar.status}`);
+
+  /* --- cambio de contrasena propia: trio + company-login vieja/nueva --- */
+  r = await request('PATCH', '/api/auth/password', {
+    headers: headersAdmin,
+    body: { password: 'RegAdmin456', password_actual: 'ContrasenaEquivocada' }
+  });
+  marca(r.status === 400, 'PATCH /auth/password con actual incorrecta -> 400', `status=${r.status} data=${JSON.stringify(r.data)}`);
+  r = await request('PATCH', '/api/auth/password', {
+    headers: headersAdmin,
+    body: { password: 'RegAdmin456', password_actual: 'RegAdmin123' }
+  });
+  marca(r.status === 200, 'PATCH /auth/password con actual correcta -> 200', JSON.stringify(r.data));
+
+  /* La contrasena de la empresa ES la del administrador: al cambiarla,
+     la sesion por NIT tambien cambia (sin dejar la vieja valida). */
+  r = await request('POST', '/api/auth/company-login', { auth: false, body: { nit: nitRegresion, password: 'RegAdmin123' } });
+  marca(r.status === 401, 'company-login con contrasena VIEJA -> 401', `status=${r.status}`);
+  r = await request('POST', '/api/auth/company-login', { auth: false, body: { nit: nitRegresion, password: 'RegAdmin456' } });
+  marca(r.status === 200, 'company-login con contrasena NUEVA -> 200', `status=${r.status}`);
+
+  /* --- DELETE de venta: solo administrador; el CAJERO no puede --- */
+  r = await request('POST', '/api/ventas', {
+    headers: headersCajero,
+    body: { caja: 'CAJA-REG', items: [{ id: prodClienteId, cantidad: 1 }] }
+  });
+  const ventaReg = r.data?.data ?? r.data;
+  const ventaRegId = ventaReg?.id ?? ventaReg?.venta?.id;
+  marca(r.status === 200 || r.status === 201, 'POST /ventas (cajero de regresion)', JSON.stringify(r.data));
+  if (ventaRegId) {
+    r = await request('DELETE', `/api/ventas/${ventaRegId}`, { headers: headersCajero });
+    marca(r.status === 403, 'DELETE /ventas/:id con CAJERO -> 403 (P1.1)', `status=${r.status}`);
+    r = await request('DELETE', `/api/ventas/${ventaRegId}`, { headers: headersAdmin });
+    marca(r.status === 200, 'DELETE /ventas/:id con ADMIN -> 200 (anulacion logica)', JSON.stringify(r.data));
+    r = await request('GET', `/api/ventas/${ventaRegId}`, { headers: headersAdmin });
+    marca(
+      r.status === 200 && String(r.data?.estado) === 'ANULADA',
+      'venta eliminada por admin queda ANULADA (no borrada)',
+      JSON.stringify({ estado: r.data?.estado })
+    );
+  }
+
+  /* --- forgot-password: el token NUNCA viaja en la respuesta (P1.5) --- */
+  r = await request('POST', '/api/auth/forgot-password', { auth: false, body: { usuario: adminReg.usuario } });
+  marca(
+    r.status === 200 && !('token' in (r.data || {})) && !JSON.stringify(r.data).includes('token'),
+    'POST /auth/forgot-password no expone el token',
+    JSON.stringify(r.data)
+  );
+
+  /* --- revalidacion de sesion por request (usuario/empresa inactivos) --- */
+  r = await request('PATCH', `/api/empresas/${empRegId}/estado`, { body: { activo: false } });
+  marca(r.status === 200, 'PATCH /empresas/:id/estado (desactivar empresa de regresion)', JSON.stringify(r.data));
+  const resMeEmpresa = await fetch(`${BASE}/api/auth/me`, { headers: headersCajero });
+  marca(resMeEmpresa.status === 401, 'sesion de empresa desactivada -> 401 con token vivo', `status=${resMeEmpresa.status}`);
+  r = await request('PATCH', `/api/empresas/${empRegId}/estado`, { body: { activo: true } });
+  marca(r.status === 200, 'PATCH /empresas/:id/estado (reactivar empresa de regresion)', JSON.stringify(r.data));
+  const resMeReactivada = await fetch(`${BASE}/api/auth/me`, { headers: headersCajero });
+  marca(resMeReactivada.status === 200, 'sesion revalidada al reactivar la empresa', `status=${resMeReactivada.status}`);
+
+  /* --- resumen del dia calculado en el servidor (P1.2) --- */
+  r = await request('GET', '/api/reportes/resumen-dia');
+  marca(
+    r.status === 200 && 'fecha' in r.data && 'total' in r.data && 'count' in r.data && Array.isArray(r.data?.por_metodo),
+    'GET /reportes/resumen-dia (total y conteo en SQL)',
+    JSON.stringify(r.data)
+  );
+  r = await request('GET', '/api/reportes/resumen-dia?fecha=2001-01-01');
+  marca(
+    r.status === 200 && Number(r.data?.count) === 0 && Number(r.data?.total) === 0,
+    'resumen-dia con fecha sin ventas -> ceros',
+    JSON.stringify(r.data)
+  );
+
+  /* --- paginacion con valores no numericos: 200, no 500 (P1.12) --- */
+  r = await request('GET', '/api/reportes/inventario?page=abc&pageSize=xyz');
+  marca(r.status === 200, 'GET /reportes/inventario?page=abc -> 200 (sin OFFSET NaN)', `status=${r.status}`);
+  r = await request('GET', '/api/turnos?page=abc&pageSize=xyz');
+  marca(r.status === 200, 'GET /turnos?page=abc -> 200 (sin OFFSET NaN)', `status=${r.status}`);
+
+  /* --- limpieza: desactivar el cajero y borrar la empresa de regresion --- */
+  if (cajeroRegId) {
+    r = await request('PATCH', `/api/usuarios/${cajeroRegId}/estado`, {
+      headers: headersAdmin,
+      body: { activo: false }
+    });
+    marca(r.status === 200, 'PATCH /usuarios/:id/estado (desactivar cajero de regresion)', JSON.stringify(r.data));
+    const resMeCajero = await fetch(`${BASE}/api/auth/me`, { headers: headersCajero });
+    marca(resMeCajero.status === 401, 'sesion de usuario desactivado -> 401 con token vivo', `status=${resMeCajero.status}`);
+  }
+  r = await request('DELETE', `/api/empresas/${empRegId}`);
+  marca(r.status === 200, 'DELETE /empresas/:id (limpieza de regresion)', JSON.stringify(r.data));
+}
+
+/* ------------------------------------------------------------------ */
 async function main() {
   console.log(`SMOKE TEST KAJA -> ${BASE}`);
   const listo = await esperarApi();
@@ -505,6 +710,7 @@ async function main() {
   await probarTurnos();
   await probarExportaciones();
   await probarAppMovil();
+  await probarRegression(prod);
 
   console.log(`\nRESULTADO: ${pasadas} PASS, ${fallas} FAIL`);
   process.exitCode = fallas ? 1 : 0;

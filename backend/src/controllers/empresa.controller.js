@@ -1,5 +1,6 @@
 const EmpresaService = require('../services/empresa.service');
 const Auditoria = require('../services/auditoria.service');
+const toBool = require('../utils/toBool');
 
 /* Aislamiento entre empresas (1.6): el desarrollador ve todas; cualquier
    otro rol solo ve la suya, aunque mande otro id en la ruta. */
@@ -145,7 +146,7 @@ const actualizar = async (req, res) => {
 
 const cambiarEstado = async (req, res) => {
     try {
-        const ok = await EmpresaService.cambiarEstado(req.params.id, Boolean(req.body?.activo));
+        const ok = await EmpresaService.cambiarEstado(req.params.id, toBool(req.body?.activo));
         if (!ok) return res.status(404).json({ mensaje: 'Empresa no encontrada' });
         return res.json({ mensaje: 'Estado de empresa actualizado correctamente' });
     } catch (error) { return res.status(500).json({ mensaje: 'No se pudo actualizar el estado de la empresa' }); }

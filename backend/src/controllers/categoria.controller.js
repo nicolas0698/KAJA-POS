@@ -1,4 +1,5 @@
 const Categoria = require('../models/categoria.model');
+const toBool = require('../utils/toBool');
 
 const esDesarrollador = (req) =>
     ['DESARROLLADOR', 'DEVELOPER'].includes(String(req.usuario?.rol || '').toUpperCase());
@@ -59,7 +60,7 @@ const cambiarEstado = async (req, res) => {
     try {
         const empresaId = empresaObjetivo(req, req.body || {});
         if (!empresaId) return res.status(400).json({ mensaje: 'Debes indicar una empresa válida' });
-        await Categoria.cambiarEstado(req.params.id, empresaId, Boolean(req.body?.activo));
+        await Categoria.cambiarEstado(req.params.id, empresaId, toBool(req.body?.activo));
         return res.json({ mensaje: 'Estado de categoría actualizado correctamente' });
     } catch (error) {
         console.error('❌ Error al cambiar el estado de la categoría:', error.message || error);

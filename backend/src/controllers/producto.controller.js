@@ -132,7 +132,7 @@ const importarInventario = async (req, res) => {
             buffer = Buffer.from(b64, 'base64');
         }
         if (!buffer || !buffer.length) {
-            return res.status(400).json({ mensaje: 'No se recibio el archivo. Adjunta un .xlsx o .xls' });
+            return res.status(400).json({ mensaje: 'No se recibio el archivo. Adjunta un .xlsx' });
         }
         const resumen = await InventarioImportService.importarInventario(empresaId, buffer);
         return res.status(200).json({

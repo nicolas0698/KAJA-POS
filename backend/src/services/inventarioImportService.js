@@ -31,20 +31,20 @@ const norm = (texto) => String(texto ?? '')
     .trim()
     .toLowerCase();
 
-/* 5.3: caché de categorías por empresa (cargado una sola vez por proceso). */
-let categoriasCache = null; /* Map<number, {id: number, nombre: string}> */
+/* P1.3: mapa de categorías POR PETICIÓN. Antes vivía en un cache global
+   del proceso: si dos empresas importaban a la vez, la segunda leía el
+   mapa de la primera y un producto podía quedar colgado en una categoría
+   de OTRO inquilino (fuga de datos). Ahora cada importación carga el suyo
+   con la MISMA conexión que usa para escribir. */
 
-/* Obtiene (o carga) el mapa de categorías para una empresa.
-   Devuelve un Map nombreNormalizado -> { id, nombre } */
-const obtenerCategoriasEmpresa = async (empresaId) => {
-    if (categoriasCache && categoriasCache.empresaId === empresaId) return categoriasCache.mapa;
-    const [filas] = await conexion.query(
+/* Carga el mapa nombreNormalizado -> { id, nombre } de una empresa. */
+const categoriasEmpresa = async (db, empresaId) => {
+    const [filas] = await db.query(
         'SELECT id, nombre FROM categorias WHERE empresa_id = ?',
         [empresaId]
     );
     const mapa = new Map();
     for (const f of filas) mapa.set(norm(f.nombre), { id: f.id, nombre: f.nombre });
-    categoriasCache = { empresaId, mapa };
     return mapa;
 };
 
@@ -140,13 +140,12 @@ const siguienteCodigo = async (empresaId, db = conexion) => {
     return `PRD-${String(maximo + 1).padStart(5, '0')}`;
 };
 
-/* 5.3: devuelve el id de categoría usando el mapa cacheado; si no existe,
-   la crea y la devuelve. */
-const categoriaPorNombreCache = async (empresaId, nombre, db = conexion) => {
+/* Devuelve el id de categoría desde el mapa de la petición; si no existe,
+   la crea con la MISMA conexión/transacción y actualiza el mapa. */
+const categoriaPorNombre = async (empresaId, nombre, mapa, db) => {
     if (!nombre) return null;
-    const mapa = await obtenerCategoriasEmpresa(empresaId);
     const clave = norm(nombre);
-    let resultado = mapa.get(clave);
+    const resultado = mapa.get(clave);
     if (resultado) return resultado.id;
     /* No existe: la insertamos */
     const [creada] = await db.query(
@@ -248,10 +247,15 @@ const plantilla = async () => {
 
 /**
  * Importa el inventario de un archivo .xlsx recibido como Buffer.
+ * P1.3: corre sobre UNA conexión con transacciones POR BLOQUES de 500
+ * filas. Si una fila falla, se revierte el bloque completo y sus filas se
+ * reprocesan una a una (transacción individual) para no perder ninguna.
  * @param {number} empresaId  empresa propietaria de los productos
  * @param {Buffer} buffer      contenido binario del archivo
  * @returns {Promise<object>}  resumen con creados, actualizados, omitidos y errores
  */
+const CHUNK_FILAS = 500;
+
 const importarInventario = async (empresaId, buffer) => {
     if (!Buffer.isBuffer(buffer) || !buffer.length) {
         throw new Error('No se recibio ningun archivo');
@@ -284,36 +288,64 @@ const importarInventario = async (empresaId, buffer) => {
         throw new Error('Falta la columna "nombre" del producto');
     }
 
-    /* Codigos y nombres ya usados: permiten decidir crear o actualizar */
-    const [actuales] = await conexion.query(
-        'SELECT id, codigo, nombre FROM productos_producto WHERE empresa_id = ?',
-        [empresaId]
-    );
-    const porCodigo = new Map(actuales.map((fila) => [norm(fila.codigo), fila.id]));
-    const porNombre = new Map(actuales.map((fila) => [norm(fila.nombre), fila.id]));
+    const connection = await conexion.getConnection();
+    try {
+        /* Codigos y nombres ya usados: permiten decidir crear o actualizar */
+        const [actuales] = await connection.query(
+            'SELECT id, codigo, nombre FROM productos_producto WHERE empresa_id = ?',
+            [empresaId]
+        );
+        const porCodigo = new Map(actuales.map((fila) => [norm(fila.codigo), fila.id]));
+        const porNombre = new Map(actuales.map((fila) => [norm(fila.nombre), fila.id]));
 
-    let codigoAutomatico = null;
-    const resumen = { creados: 0, actualizados: 0, omitidos: 0, errores: [], filas: 0 };
+        /* Categorias por peticion con la MISMA conexion (P1.3). */
+        const categorias = await categoriasEmpresa(connection, empresaId);
 
-    for (let numero = filaEncabezado + 1; numero <= hoja.rowCount; numero++) {
-        const fila = hoja.getRow(numero);
-        const celda = (clave) => (mapa[clave] ? fila.getCell(mapa[clave]).value : null);
-        const texto = (clave) => textoCelda(celda(clave));
+        let codigoAutomatico = null;
+        const resumen = { creados: 0, actualizados: 0, omitidos: 0, errores: [], filas: 0 };
+        let enTransaccion = false;
+        let filasEnBloque = 0;
+        let numerosBloque = [];
+        let puntoBloque = null;
 
-        const nombre = texto('nombre').trim();
-        const codigo = texto('codigo').trim();
+        /* Punto de control: todo lo hecho desde aqui se puede deshacer
+           restaurando estos valores. Los Map conservan el orden de
+           insercion, asi que recortar por tamano elimina exactamente las
+           claves agregadas despues del punto. */
+        const puntoSeguro = () => ({
+            creados: resumen.creados,
+            actualizados: resumen.actualizados,
+            omitidos: resumen.omitidos,
+            errores: resumen.errores.length,
+            porCodigo: porCodigo.size,
+            porNombre: porNombre.size,
+            categorias: categorias.size,
+            codigoAutomatico
+        });
+        const recortar = (map, tamano) => {
+            if (map.size <= tamano) return;
+            for (const clave of [...map.keys()].slice(tamano)) map.delete(clave);
+        };
+        const restaurar = (punto) => {
+            resumen.creados = punto.creados;
+            resumen.actualizados = punto.actualizados;
+            resumen.omitidos = punto.omitidos;
+            while (resumen.errores.length > punto.errores) resumen.errores.pop();
+            recortar(porCodigo, punto.porCodigo);
+            recortar(porNombre, punto.porNombre);
+            recortar(categorias, punto.categorias);
+            codigoAutomatico = punto.codigoAutomatico;
+        };
 
-        /* Fila vacia: se ignora */
-        if (!nombre && !codigo) continue;
-        resumen.filas++;
+        /* Procesa UNA fila usando la transaccion ya abierta. */
+        const procesarFila = async (numero) => {
+            const fila = hoja.getRow(numero);
+            const celda = (clave) => (mapa[clave] ? fila.getCell(mapa[clave]).value : null);
+            const texto = (clave) => textoCelda(celda(clave));
 
-        if (!nombre) {
-            resumen.omitidos++;
-            resumen.errores.push({ fila: numero, mensaje: 'Sin nombre' });
-            continue;
-        }
+            const nombre = texto('nombre').trim();
+            const codigo = texto('codigo').trim();
 
-        try {
             /* Categoria: por id si viene numerico, si no por nombre (creandola).
                El id numerico SE VALIDA contra la empresa (1.8): si no, un
                Excel con "categoria: 7" podria colgar el producto de una
@@ -323,14 +355,16 @@ const importarInventario = async (empresaId, buffer) => {
             if (textoCategoria) {
                 const posibleId = Number(textoCategoria);
                 if (Number.isInteger(posibleId) && posibleId > 0) {
-                    const [propia] = await conexion.query(
+                    const [propia] = await connection.query(
                         'SELECT id FROM categorias WHERE id = ? AND empresa_id = ? LIMIT 1',
                         [posibleId, empresaId]
                     );
                     categoriaId = propia.length ? posibleId : null;
                 }
             }
-            if (categoriaId === null) categoriaId = await categoriaPorNombreCache(empresaId, textoCategoria);
+            if (categoriaId === null) {
+                categoriaId = await categoriaPorNombre(empresaId, textoCategoria, categorias, connection);
+            }
 
             const precioCompra = numeroCelda(celda('precio_compra'));
             const precio = numeroCelda(celda('precio'));
@@ -345,7 +379,7 @@ const importarInventario = async (empresaId, buffer) => {
                 : porNombre.get(norm(nombre));
 
             if (idExistente) {
-                await conexion.query(
+                await connection.query(
                     `UPDATE productos_producto
                      SET categoria_id = ?, nombre = ?, descripcion = ?,
                          precio_compra = ?, precio = ?, stock = ?, activo = ?
@@ -353,18 +387,18 @@ const importarInventario = async (empresaId, buffer) => {
                     [categoriaId, nombre, descripcion, precioCompra, precio, stock, activo ? 1 : 0, idExistente, empresaId]
                 );
                 resumen.actualizados++;
-                continue;
+                return;
             }
 
             let codigoFinal = codigo;
             if (!codigoFinal) {
-                if (!codigoAutomatico) codigoAutomatico = await siguienteCodigo(empresaId);
+                if (!codigoAutomatico) codigoAutomatico = await siguienteCodigo(empresaId, connection);
                 const sufijo = codigoAutomatico.match(/(\d+)$/);
                 codigoFinal = codigoAutomatico;
                 codigoAutomatico = `PRD-${String(Number(sufijo[1]) + 1).padStart(5, '0')}`;
             }
 
-            const [resultadoInsert] = await conexion.query(
+            const [resultadoInsert] = await connection.query(
                 `INSERT INTO productos_producto
                  (empresa_id, categoria_id, codigo, nombre, descripcion, precio_compra, precio, stock, activo, fecha_creacion)
                  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, now())`,
@@ -380,16 +414,79 @@ const importarInventario = async (empresaId, buffer) => {
                 porNombre.set(norm(nombre), nuevoId);
             }
             resumen.creados++;
-        } catch (error) {
-            resumen.omitidos++;
-            resumen.errores.push({ fila: numero, mensaje: error.message || String(error) });
-        }
-    }
+        };
 
-    if (resumen.filas === 0) {
-        throw new Error('El archivo no tiene filas de datos debajo del encabezado');
+        for (let numero = filaEncabezado + 1; numero <= hoja.rowCount; numero++) {
+            const fila = hoja.getRow(numero);
+            const celda = (clave) => (mapa[clave] ? fila.getCell(mapa[clave]).value : null);
+            const nombre = textoCelda(celda('nombre')).trim();
+            const codigo = textoCelda(celda('codigo')).trim();
+
+            /* Fila vacia: se ignora */
+            if (!nombre && !codigo) continue;
+            resumen.filas++;
+
+            if (!nombre) {
+                resumen.omitidos++;
+                resumen.errores.push({ fila: numero, mensaje: 'Sin nombre' });
+                continue;
+            }
+
+            if (!enTransaccion) {
+                await connection.beginTransaction();
+                enTransaccion = true;
+                filasEnBloque = 0;
+                numerosBloque = [];
+                puntoBloque = puntoSeguro();
+            }
+            numerosBloque.push(numero);
+            filasEnBloque++;
+
+            try {
+                await procesarFila(numero);
+            } catch (errorFila) {
+                /* La fila revienta el bloque: se revierte COMPLETO (los
+                   contadores vuelven al inicio del bloque) y las filas del
+                   bloque se reprocesan una a una con transaccion propia:
+                   ninguna fila valida se pierde por el error de otra. */
+                await connection.rollback().catch(() => {});
+                enTransaccion = false;
+                restaurar(puntoBloque);
+                for (const numeroFila of numerosBloque) {
+                    const punto = puntoSeguro();
+                    await connection.beginTransaction();
+                    try {
+                        await procesarFila(numeroFila);
+                        await connection.commit();
+                    } catch (errorReintento) {
+                        await connection.rollback().catch(() => {});
+                        restaurar(punto);
+                        resumen.omitidos++;
+                        resumen.errores.push({ fila: numeroFila, mensaje: errorReintento.message || String(errorReintento) });
+                    }
+                }
+                numerosBloque = [];
+            }
+
+            /* Commit por bloques: la transaccion nunca vive mas de 500 filas. */
+            if (enTransaccion && filasEnBloque >= CHUNK_FILAS) {
+                await connection.commit();
+                enTransaccion = false;
+            }
+        }
+
+        if (enTransaccion) {
+            await connection.commit();
+            enTransaccion = false;
+        }
+
+        if (resumen.filas === 0) {
+            throw new Error('El archivo no tiene filas de datos debajo del encabezado');
+        }
+        return resumen;
+    } finally {
+        connection.release();
     }
-    return resumen;
 };
 
 module.exports = { importarInventario, plantilla };

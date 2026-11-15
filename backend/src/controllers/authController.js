@@ -83,6 +83,9 @@ const forgotPassword = async (req, res) => {
     const { usuario } = req.body || {};
     if (!usuario) return res.status(400).json({ mensaje: 'Usuario requerido' });
     const conexion = require('../config/conexion');
+    /* P1.5: limpieza de tokens vencidos en cada peticion (barata; el job
+       dedicado queda para P2). */
+    await conexion.query('DELETE FROM password_resets WHERE expira_en < now()').catch(() => {});
     const [rows] = await conexion.query('SELECT id, empresa_id FROM usuarios WHERE usuario = ? LIMIT 1', [String(usuario).trim()]);
     // Respuesta generica para no filtrar existencia de usuarios
     if (!rows.length) return res.json({ mensaje: 'Si el usuario existe, recibira instrucciones.' });
@@ -94,8 +97,14 @@ const forgotPassword = async (req, res) => {
       `INSERT INTO password_resets (usuario_id, empresa_id, token_hash, expira_en) VALUES (?, ?, ?, ?)`,
       [user.id, user.empresa_id, hash, expira.toISOString()]
     );
+    /* P1.5: el token NUNCA viaja en la respuesta HTTP (ni en desarrollo):
+       exponerlo en la respuesta permitia resetear la clave de cualquiera
+       que pudiera llamar al endpoint. Queda solo en el log del servidor
+       para pruebas manuales; el envio por correo real es item P2. */
     if (process.env.NODE_ENV !== 'production') {
-      return res.json({ mensaje: 'Token generado (solo dev).', token, expira: expira.toISOString() });
+      console.log(`[forgot-password] token para ${String(usuario).trim()}: ${token}`);
+    } else {
+      console.warn('[forgot-password] entrega por correo no implementada (P2): el token no se puede enviar al usuario');
     }
     return res.json({ mensaje: 'Si el usuario existe, recibira instrucciones.' });
   } catch (error) {
