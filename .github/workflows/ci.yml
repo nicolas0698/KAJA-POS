@@ -24,7 +24,10 @@ jobs:
       - name: Install
         run: pnpm install --frozen-lockfile
       - name: Check
+        # La CI no levanta Postgres: se valida el esquema completo en pg-mem.
         run: pnpm check
+        env:
+          USE_PG_MEM: 'true'
 
   web:
     runs-on: ubuntu-latest

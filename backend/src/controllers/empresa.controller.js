@@ -57,7 +57,15 @@ const crear = async (req, res) => {
         }
 
         const creada = await EmpresaService.crearConAdministrador({
-            empresa: { nombre: nombreEmpresa, nit: nitEmpresa },
+            empresa: {
+                nombre: nombreEmpresa,
+                nit: nitEmpresa,
+                direccion: empresa.direccion ? String(empresa.direccion).trim() : null,
+                telefono: empresa.telefono ? String(empresa.telefono).trim() : null,
+                regimen: empresa.regimen ? String(empresa.regimen).trim() : null,
+                resolucion: empresa.resolucion ? String(empresa.resolucion).trim() : null,
+                prefijo: empresa.prefijo ? String(empresa.prefijo).trim() : null
+            },
             administrador: {
                 nombre: nombreAdmin,
                 usuario: usuarioAdmin,
@@ -81,7 +89,7 @@ const crear = async (req, res) => {
 
 const actualizar = async (req, res) => {
     try {
-        const { nombre, nit, plan, plan_vence, limite_usuarios } = req.body || {};
+        const { nombre, nit, direccion, telefono, regimen, resolucion, prefijo, plan, plan_vence, limite_usuarios } = req.body || {};
         if (!nombre || !nit) return res.status(400).json({ mensaje: 'Nombre y NIT son obligatorios' });
 
         const rol = String(req.usuario?.rol || '').toUpperCase();
@@ -118,7 +126,15 @@ const actualizar = async (req, res) => {
             } catch (e) { /* no bloquear */ }
         }
 
-        const ok = await EmpresaService.actualizar(req.params.id, { nombre, nit });
+        const ok = await EmpresaService.actualizar(req.params.id, {
+            nombre,
+            nit,
+            ...(direccion !== undefined ? { direccion } : {}),
+            ...(telefono !== undefined ? { telefono } : {}),
+            ...(regimen !== undefined ? { regimen } : {}),
+            ...(resolucion !== undefined ? { resolucion } : {}),
+            ...(prefijo !== undefined ? { prefijo } : {})
+        });
         if (!ok) return res.status(404).json({ mensaje: 'Empresa no encontrada' });
         return res.json({ mensaje: 'Empresa actualizada correctamente' });
     } catch (error) {

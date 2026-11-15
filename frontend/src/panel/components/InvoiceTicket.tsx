@@ -30,7 +30,9 @@ export function InvoiceTicket({
   const subtotal = Number(factura.subtotal || 0);
   const iva = Number(factura.iva || 0);
   const total = Number(factura.total || 0);
-  const cufe = invoiceCufe(factura, empresa);
+  /* Solo se muestran datos/cufe DIAN si la empresa tiene resolucion real. */
+  const conResolucion = Boolean(fiscal.resolucion && fiscal.resolucion.trim());
+  const cufe = conResolucion ? invoiceCufe(factura, empresa) : '';
   const fecha = factura.fecha_creacion
     ? formatDateTime(factura.fecha_creacion)
     : formatDateTime(new Date().toISOString());
@@ -58,19 +60,24 @@ export function InvoiceTicket({
           </div>
           <div className="min-w-0">
             <h4 className="truncate text-[15px] font-bold text-white">{fiscal.nombre}</h4>
-            <small className="block text-[11px] text-slate-400">
-              NIT: {fiscal.nit} · {fiscal.regimen}
-            </small>
-            <small className="block text-[11px] text-slate-400">
-              {fiscal.direccion}
-              {fiscal.telefono ? ` · Tel ${fiscal.telefono}` : ''}
-            </small>
+            {fiscal.nit ? (
+              <small className="block text-[11px] text-slate-400">
+                NIT: {fiscal.nit}
+                {fiscal.regimen ? ` · ${fiscal.regimen}` : ''}
+              </small>
+            ) : null}
+            {fiscal.direccion || fiscal.telefono ? (
+              <small className="block text-[11px] text-slate-400">
+                {fiscal.direccion}
+                {fiscal.telefono ? `${fiscal.direccion ? ' · ' : ''}Tel ${fiscal.telefono}` : ''}
+              </small>
+            ) : null}
           </div>
         </div>
 
         <div className="text-right">
           <span className="text-[10px] font-bold uppercase tracking-[0.14em] text-kaja-yellow">
-            Factura electrónica
+            {conResolucion ? 'Factura electrónica' : 'Factura de venta'}
           </span>
           <strong className="block text-lg font-extrabold text-kaja-blue">{numero}</strong>
           <span
@@ -158,7 +165,7 @@ export function InvoiceTicket({
           <strong>{formatMoney(subtotal)}</strong>
         </div>
         <div className="flex justify-between">
-          <span>IVA discriminado (19%)</span>
+          <span>IVA (19%)</span>
           <strong>{formatMoney(iva)}</strong>
         </div>
         <div className="mt-1 flex justify-between border-t border-slate-600/60 pt-2 text-base font-extrabold text-kaja-yellow">
@@ -168,13 +175,17 @@ export function InvoiceTicket({
       </div>
 
       <div className="mt-3 space-y-1 border-t border-dashed border-slate-600/60 pt-2 text-[9.5px] leading-relaxed text-slate-500">
-        <p>{fiscal.resolucion}</p>
-        <p>
-          Autorización DIAN · Prefijo {fiscal.prefijo} · Régimen: {fiscal.regimen}
-        </p>
-        <p className="break-all">CUFE: {cufe}</p>
+        {conResolucion ? (
+          <>
+            <p>{fiscal.resolucion}</p>
+            <p>
+              Autorización DIAN · Prefijo {fiscal.prefijo} · Régimen: {fiscal.regimen}
+            </p>
+            <p className="break-all">CUFE: {cufe}</p>
+          </>
+        ) : null}
         <p className="font-semibold text-kaja-yellow/80">
-          Documento oficial de venta KAJA · Generado electrónicamente
+          Documento de venta generado por KAJA
         </p>
       </div>
     </div>

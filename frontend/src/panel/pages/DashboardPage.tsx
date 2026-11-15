@@ -17,7 +17,7 @@ import {
 } from 'chart.js';
 import { api } from '../../lib/api';
 import type { DashboardData, Producto, Venta } from '../../lib/types';
-import { formatDate, formatDateTime, formatMoney, formatNumber, todayISO, toNumber } from '../../lib/format';
+import { formatDate, formatDateTime, formatMoney, formatNumber, todayISO, toISODate, toNumber } from '../../lib/format';
 import { useAuth } from '../store/auth';
 import { Badge, Card, cn, EmptyState, Skeleton } from '../components/ui';
 import type { Section } from '../layout/Shell';
@@ -75,7 +75,9 @@ const TITULOS: Record<ChartType, { titulo: string; tag: string; desc: string }> 
 
 function ultimos30(): { desde: string; hasta: string } {
   const hasta = todayISO();
-  const desde = new Date(Date.now() - 29 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  /* Local, no UTC: con toISOString() a partir de ~19:00 COT el rango quedaba
+     invertido (desde > hasta) y el dashboard salia vacio por las tardes. */
+  const desde = toISODate(new Date(Date.now() - 29 * 24 * 60 * 60 * 1000));
   return { desde, hasta };
 }
 
@@ -368,7 +370,9 @@ export function DashboardPage({ onNavigate }: { onNavigate: (section: Section) =
                 const hasta = todayISO();
                 const d = new Date();
                 d.setDate(d.getDate() - p.dias);
-                const desde = d.toISOString().slice(0, 10);
+                /* Local (toISODate), nunca UTC: "Hoy" a las 19:00 COT debe
+                   seguir mostrando el dia de hoy. */
+                const desde = toISODate(d);
                 setDesde(desde);
                 setHasta(hasta);
                 setFiltro({ desde, hasta });

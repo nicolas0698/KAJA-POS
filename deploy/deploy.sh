@@ -14,9 +14,6 @@ pnpm install --frozen-lockfile
 echo "==> migrate"
 pnpm migrate
 
-echo "==> seed prod (idempotente)"
-pnpm seed:prod
-
 echo "==> build frontend"
 cd ../frontend
 pnpm install --frozen-lockfile

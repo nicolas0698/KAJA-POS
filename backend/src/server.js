@@ -1,12 +1,16 @@
 const env = require('./config/env');
 const { createApp } = require('./app');
-const { pool } = require('./db/pool');
+const { pool, ready } = require('./db/pool');
 const logger = require('./utils/logger');
 
 const app = createApp();
 
-const esperarListo = pool.ready
-  ? pool.ready.catch((error) => {
+/* `ready` es el export del MODULO pool (no pool.ready): resuelve cuando
+   terminan las migraciones y el seed en modo pg-mem. Antes se leia
+   pool.ready (undefined) y el servidor escuchaba mientras el seed aun
+   corria: los primeros logins fallaban con "credenciales incorrectas". */
+const esperarListo = ready
+  ? ready.catch((error) => {
       logger.error('error en migraciones/seed de desarrollo', { message: error.message });
     })
   : Promise.resolve();

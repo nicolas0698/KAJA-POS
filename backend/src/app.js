@@ -1,7 +1,6 @@
 const express = require('express');
 const helmet = require('helmet');
 const cors = require('cors');
-const rateLimit = require('express-rate-limit');
 const compression = require('compression');
 const env = require('./config/env');
 const { pool } = require('./db/pool');
@@ -74,14 +73,9 @@ function createApp() {
   app.use(cors(corsOptions));
   app.options(/.*/, cors(corsOptions));
 
-  /* Fuerza bruta contra los dos logins publicos (legacy: 10 / 15 min). */
-  const limitadorAuth = rateLimit({
-    windowMs: 15 * 60 * 1000,
-    limit: 10,
-    standardHeaders: 'draft-8',
-    legacyHeaders: false,
-    message: { mensaje: 'Demasiados intentos. Intenta de nuevo en unos minutos.' }
-  });
+  /* El cubo de fuerza bruta NO va aqui: se monta por ruta dentro de
+     authRoutes (login, company-login, forgot/reset). Aplicarlo a todo
+     /api/auth bloqueaba /me y /password (autenticados) por IP compartida. */
 
   app.use(express.json({ limit: '12mb' }));
   app.use(express.urlencoded({ extended: true, limit: '12mb' }));
@@ -98,11 +92,14 @@ function createApp() {
       );
       return res.json({ ...base, esquema: schema.rows[0]?.listo ? 'ok' : 'pendiente' });
     } catch (error) {
+      /* El detalle del error (host/credenciales de la BD) solo en desarrollo:
+         en produccion /api/health es publico y el mensaje crudo de node-pg
+         filtra infraestructura. */
       return res.status(503).json({
         ...base,
         ok: false,
         esquema: 'sin-conexion',
-        mensaje: error.message
+        ...(env.isProd ? {} : { mensaje: error.message })
       });
     }
   });
@@ -131,7 +128,7 @@ function createApp() {
   });
 
   /* API DEL PANEL (mismo contrato que el backend legacy). */
-  app.use('/api/auth', limitadorAuth, authRoutes);
+  app.use('/api/auth', authRoutes);
   app.use('/api/empresas', empresaRoutes);
   app.use('/api/usuarios', usuarioRoutes);
   app.use('/api/roles', rolRoutes);

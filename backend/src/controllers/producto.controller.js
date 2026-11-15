@@ -15,6 +15,32 @@ const empresaObjetivo = (req, fuente = {}) => {
     return req.usuario.empresa_id;
 };
 
+/* Gate del plan FREE sobre el limite de productos activos (12/7).
+   Lo usan crearProducto e importarInventario: antes el importador se lo
+   saltaba y un cliente FREE podia cargar 50.000 filas. */
+const verificarLimitePlan = async (req, empresaId) => {
+    if (esDesarrollador(req)) return;
+    const plan = await PlanService.obtenerPlan(empresaId);
+    if ((plan?.plan || 'FREE') !== 'FREE') return;
+    const limiteProductos = Math.max(1, Number(process.env.PLAN_FREE_MAX_PRODUCTOS || 50));
+    const [conteo] = await conexion.query(
+        'SELECT COUNT(*) AS total FROM productos_producto WHERE empresa_id = ? AND activo = 1',
+        [empresaId]
+    );
+    const actuales = Number(conteo[0]?.total || 0);
+    if (actuales >= limiteProductos) {
+        const error = new Error(
+            `Tu plan FREE permite hasta ${limiteProductos} producto(s) activos. Actualiza a PRO para agregar más.`
+        );
+        error.status = 403;
+        error.codigo = 'LIMITE_PRODUCTOS';
+        error.limite = limiteProductos;
+        error.actuales = actuales;
+        error.plan = 'FREE';
+        throw error;
+    }
+};
+
 const obtenerProductos = async (req, res) => {
     try {
         const empresaId = empresaObjetivo(req, req.query);
@@ -32,29 +58,7 @@ const crearProducto = async (req, res) => {
     try {
         const empresaId = empresaObjetivo(req, req.body || {});
         if (!empresaId) return res.status(400).json({ mensaje: 'Debes indicar una empresa válida' });
-        const rol = String(req.usuario?.rol || '').toUpperCase();
-        const esDev = esDesarrollador(req);
-
-        if (empresaId && !esDev) {
-            const plan = await PlanService.obtenerPlan(empresaId);
-            if ((plan?.plan || 'FREE') === 'FREE') {
-                const limiteProductos = Math.max(1, Number(process.env.PLAN_FREE_MAX_PRODUCTOS || 50));
-                const [conteo] = await conexion.query(
-                    'SELECT COUNT(*) AS total FROM productos_producto WHERE empresa_id = ? AND activo = 1',
-                    [empresaId]
-                );
-                const actuales = Number(conteo[0]?.total || 0);
-                if (actuales >= limiteProductos) {
-                    return res.status(403).json({
-                        codigo: 'LIMITE_PRODUCTOS',
-                        mensaje: `Tu plan FREE permite hasta ${limiteProductos} producto(s) activos. Actualiza a PRO para agregar más.`,
-                        limite: limiteProductos,
-                        actuales,
-                        plan: 'FREE'
-                    });
-                }
-            }
-        }
+        await verificarLimitePlan(req, empresaId);
 
         const payload = req.body || {};
         const codigo = String(payload.codigo || '').trim();
@@ -64,6 +68,14 @@ const crearProducto = async (req, res) => {
         const resultado = await ProductoService.crear({ ...payload, codigo }, empresaId);
         return res.status(201).json({ mensaje: 'Producto registrado correctamente', id: resultado.insertId, codigo: codigo || resultado.codigo || 'generado' });
     } catch (error) {
+        const status = Number(error.status) || 500;
+        if (status < 500) {
+            return res.status(status).json({
+                mensaje: error.message,
+                ...(error.codigo ? { codigo: error.codigo } : {}),
+                ...(error.limite !== undefined ? { limite: error.limite, actuales: error.actuales, plan: error.plan } : {})
+            });
+        }
         console.error('❌ Error al registrar el producto:', error.message || error);
         return res.status(500).json({ mensaje: 'Error al registrar el producto' });
     }
@@ -110,6 +122,9 @@ const importarInventario = async (req, res) => {
     try {
         const empresaId = empresaObjetivo(req, req.body || {});
         if (!empresaId) return res.status(400).json({ mensaje: 'Debes indicar una empresa válida' });
+        /* Mismo gate de plan que crearProducto: sin esto, el importador
+           era el bypass del limite FREE. */
+        await verificarLimitePlan(req, empresaId);
         let buffer = req.file ? req.file.buffer : null;
         if (!buffer && req.body && req.body.archivo) {
             const base64 = String(req.body.archivo);
@@ -125,7 +140,11 @@ const importarInventario = async (req, res) => {
             ...resumen
         });
     } catch (error) {
-        return res.status(400).json({ mensaje: error.message || 'No se pudo importar el archivo' });
+        const status = Number(error.status) || 400;
+        return res.status(status).json({
+            mensaje: error.message || 'No se pudo importar el archivo',
+            ...(error.codigo ? { codigo: error.codigo } : {})
+        });
     }
 };
 
@@ -142,11 +161,15 @@ const descargarPlantilla = async (req, res) => {
 
 const scannerCodigo = async (req, res) => {
     try {
-        const { codigo, empresa_id } = req.body || {};
+        const { codigo } = req.body || {};
         if (!codigo || typeof codigo !== 'string') {
             return res.status(400).json({ mensaje: 'Código de barras requerido' });
         }
-        const empresaId = empresa_id ? Number(empresa_id) : empresaObjetivo(req, req.body || {});
+        /* El empresa_id del body SE IGNORA para roles no desarrollador (3):
+           antes un CAJERO podia consultar el inventario de otra empresa
+           mandando { "empresa_id": 7 }. Solo el DESARROLLADOR puede mirar
+           otra empresa (via empresaObjetivo). */
+        const empresaId = empresaObjetivo(req, req.body || {});
         if (!empresaId) {
             return res.status(400).json({ mensaje: 'Empresa no definida' });
         }

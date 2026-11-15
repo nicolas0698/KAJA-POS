@@ -9,7 +9,8 @@ const Empresa = {
     async listar(empresaId = null) {
         const where = empresaId ? 'WHERE id = ?' : 'WHERE es_casa = 0';
         const [rows] = await conexion.query(
-            `SELECT id, nombre, nit, activo, plan, plan_vence, limite_usuarios, fecha_creacion
+            `SELECT id, nombre, nit, activo, plan, plan_vence, limite_usuarios,
+                    direccion, telefono, regimen, resolucion, prefijo, fecha_creacion
              FROM empresas
              ${where}
              ORDER BY nombre`,
@@ -20,7 +21,8 @@ const Empresa = {
 
     async obtenerPorId(id) {
         const [rows] = await conexion.query(
-            `SELECT id, nombre, nit, activo, plan, plan_vence, limite_usuarios, fecha_creacion
+            `SELECT id, nombre, nit, activo, plan, plan_vence, limite_usuarios,
+                    direccion, telefono, regimen, resolucion, prefijo, fecha_creacion
              FROM empresas WHERE id = ? LIMIT 1`,
             [id]
         );
@@ -28,11 +30,22 @@ const Empresa = {
     },
 
     async actualizar(id, data) {
+        /* Campos basicos + fiscales (0008): la factura de venta imprime lo
+           capturado; si un campo no viene, no se toca. */
+        const campos = ['nombre', 'nit', 'direccion', 'telefono', 'regimen', 'resolucion', 'prefijo'];
+        const sets = [];
+        const params = [];
+        for (const campo of campos) {
+            if (data[campo] !== undefined) {
+                sets.push(`${campo} = ?`);
+                params.push(data[campo] === '' ? null : String(data[campo]).trim());
+            }
+        }
+        if (!sets.length) return false;
+        params.push(id);
         const [result] = await conexion.query(
-            `UPDATE empresas
-             SET nombre = ?, nit = ?
-             WHERE id = ?`,
-            [data.nombre, data.nit, id]
+            `UPDATE empresas SET ${sets.join(', ')} WHERE id = ?`,
+            params
         );
         return result.affectedRows > 0;
     },

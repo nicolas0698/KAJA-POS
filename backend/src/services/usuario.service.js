@@ -34,7 +34,21 @@ const actualizar = async (empresaId, id, data) => {
 
 const cambiarPassword = async (empresaId, id, password) => {
     if (!password || String(password).length < 8) throw new Error('La contraseña debe tener al menos 8 caracteres');
-    return Usuario.actualizarPassword(id, empresaId, await bcrypt.hash(String(password), 12));
+    const hash = await bcrypt.hash(String(password), 12);
+    const result = await Usuario.actualizarPassword(id, empresaId, hash);
+    /* Si el target es el ADMINISTRADOR de su empresa, sincroniza la clave de
+       company-login (empresas.password_hash): era una copia congelada y la
+       clave antigua del admin seguia aceptandose en el paso 1 del login. */
+    const conexion = require('../config/conexion');
+    const [filas] = await conexion.query(
+        'SELECT rol, empresa_id FROM usuarios WHERE id = ? LIMIT 1',
+        [id]
+    );
+    const target = filas?.[0];
+    if (target && target.empresa_id && String(target.rol || '').toUpperCase() === 'ADMINISTRADOR') {
+        await conexion.query('UPDATE empresas SET password_hash = ? WHERE id = ?', [hash, target.empresa_id]);
+    }
+    return result;
 };
 
 module.exports = {

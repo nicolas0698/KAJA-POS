@@ -35,6 +35,11 @@ interface FormularioEmpresa {
   nombre: string;
   nit: string;
   telefono: string;
+  empresaDireccion: string;
+  empresaTelefono: string;
+  empresaRegimen: string;
+  empresaResolucion: string;
+  empresaPrefijo: string;
   adminNombre: string;
   adminUsuario: string;
   adminEmail: string;
@@ -49,6 +54,11 @@ function formularioInicial(): FormularioEmpresa {
     nombre: '',
     nit: '',
     telefono: '',
+    empresaDireccion: '',
+    empresaTelefono: '',
+    empresaRegimen: '',
+    empresaResolucion: '',
+    empresaPrefijo: '',
     adminNombre: '',
     adminUsuario: sugerencia,
     adminEmail: '',
@@ -148,7 +158,15 @@ export function CompaniesPage() {
     setCreando(true);
     try {
       const respuesta = await api.empresas.crear(
-        { nombre: form.nombre.trim(), nit: form.nit.trim() },
+        {
+          nombre: form.nombre.trim(),
+          nit: form.nit.trim(),
+          direccion: form.empresaDireccion.trim(),
+          telefono: form.empresaTelefono.trim(),
+          regimen: form.empresaRegimen.trim(),
+          resolucion: form.empresaResolucion.trim(),
+          prefijo: form.empresaPrefijo.trim()
+        },
         {
           nombre: form.adminNombre.trim(),
           usuario: form.adminUsuario.trim(),
@@ -196,6 +214,11 @@ export function CompaniesPage() {
   const [editando, setEditando] = useState<Empresa | null>(null);
   const [editNombre, setEditNombre] = useState('');
   const [editNit, setEditNit] = useState('');
+  const [editDireccion, setEditDireccion] = useState('');
+  const [editTelefono, setEditTelefono] = useState('');
+  const [editRegimen, setEditRegimen] = useState('');
+  const [editResolucion, setEditResolucion] = useState('');
+  const [editPrefijo, setEditPrefijo] = useState('');
   const [guardando, setGuardando] = useState(false);
   const [errorEditar, setErrorEditar] = useState<string | null>(null);
 
@@ -203,6 +226,11 @@ export function CompaniesPage() {
     setEditando(empresa);
     setEditNombre(empresa.nombre || '');
     setEditNit(empresa.nit || '');
+    setEditDireccion(empresa.direccion || '');
+    setEditTelefono(empresa.telefono || '');
+    setEditRegimen(empresa.regimen || '');
+    setEditResolucion(empresa.resolucion || '');
+    setEditPrefijo(empresa.prefijo || '');
     setErrorEditar(null);
   };
 
@@ -218,7 +246,12 @@ export function CompaniesPage() {
     try {
       await api.empresas.actualizar(editando.id, {
         nombre: editNombre.trim(),
-        nit: editNit.trim()
+        nit: editNit.trim(),
+        direccion: editDireccion.trim(),
+        telefono: editTelefono.trim(),
+        regimen: editRegimen.trim(),
+        resolucion: editResolucion.trim(),
+        prefijo: editPrefijo.trim()
       });
       await queryClient.invalidateQueries({ queryKey: ['admin', 'empresas'] });
       toast.ok('Empresa actualizada');
@@ -506,7 +539,37 @@ export function CompaniesPage() {
                 onChange={campo('nit').onChange}
               />
               <Input
-                label="Teléfono (opcional)"
+                label="Dirección (opcional)"
+                placeholder="Calle 10 #5-25, Bogotá"
+                value={form.empresaDireccion}
+                onChange={campo('empresaDireccion').onChange}
+              />
+              <Input
+                label="Teléfono de la empresa (opcional)"
+                placeholder="6010000000"
+                value={form.empresaTelefono}
+                onChange={campo('empresaTelefono').onChange}
+              />
+              <Input
+                label="Régimen (opcional)"
+                placeholder="Responsable de IVA"
+                value={form.empresaRegimen}
+                onChange={campo('empresaRegimen').onChange}
+              />
+              <Input
+                label="Resolución de facturación (opcional)"
+                placeholder="Resolución DIAN 18764000123456 del 2026-01-01"
+                value={form.empresaResolucion}
+                onChange={campo('empresaResolucion').onChange}
+              />
+              <Input
+                label="Prefijo de factura (opcional)"
+                placeholder="FAC"
+                value={form.empresaPrefijo}
+                onChange={campo('empresaPrefijo').onChange}
+              />
+              <Input
+                label="Teléfono del administrador (opcional)"
                 placeholder="3000000000"
                 value={form.telefono}
                 onChange={campo('telefono').onChange}
@@ -660,6 +723,40 @@ export function CompaniesPage() {
             value={editNit}
             onChange={(event) => setEditNit(event.target.value)}
           />
+          <Input
+            label="Dirección (opcional)"
+            placeholder="Calle 10 #5-25, Bogotá"
+            value={editDireccion}
+            onChange={(event) => setEditDireccion(event.target.value)}
+          />
+          <Input
+            label="Teléfono de la empresa (opcional)"
+            placeholder="6010000000"
+            value={editTelefono}
+            onChange={(event) => setEditTelefono(event.target.value)}
+          />
+          <Input
+            label="Régimen (opcional)"
+            placeholder="Responsable de IVA"
+            value={editRegimen}
+            onChange={(event) => setEditRegimen(event.target.value)}
+          />
+          <Input
+            label="Resolución de facturación (opcional)"
+            placeholder="Resolución DIAN 18764000123456 del 2026-01-01"
+            value={editResolucion}
+            onChange={(event) => setEditResolucion(event.target.value)}
+          />
+          <Input
+            label="Prefijo de factura (opcional)"
+            placeholder="FAC"
+            value={editPrefijo}
+            onChange={(event) => setEditPrefijo(event.target.value)}
+          />
+          <p className="text-[11px] text-slate-500">
+            La resolución activa el título «Factura electrónica» y el CUFE en la
+            factura. Sin resolución se imprime «Factura de venta».
+          </p>
           {errorEditar ? (
             <p className="rounded-kaja border border-red-400/40 bg-red-950/40 px-3 py-2 text-sm text-red-200">
               {errorEditar}

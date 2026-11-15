@@ -21,20 +21,23 @@ export interface EmpresaFiscal {
   prefijo: string;
 }
 
-const DEFAULT_NIT = '900000001-1';
 const LOGO_PATH = '/landing/assets/logo-kaja.png';
 
 export function getEmpresaFiscal(
   empresa: Empresa | null | undefined,
   fallbackName = 'Empresa activa'
 ): EmpresaFiscal {
+  /* Sin defaults falsos: antes toda empresa sin datos fiscales imprimia
+     NIT 900000001-1, direccion "Colombia" y una "Resolucion DIAN" inventada
+     (riesgo legal). Si la empresa no tiene resolucion capturada, la factura
+     se emite como "Factura de venta" y sin CUFE. */
   return {
     nombre: empresa?.nombre || fallbackName,
-    nit: empresa?.nit || DEFAULT_NIT,
-    direccion: empresa?.direccion || 'Colombia',
+    nit: empresa?.nit || '',
+    direccion: empresa?.direccion || '',
     telefono: empresa?.telefono || '',
-    regimen: empresa?.regimen || 'Responsable de IVA',
-    resolucion: empresa?.resolucion || 'Resolución DIAN de facturación vigente',
+    regimen: empresa?.regimen || '',
+    resolucion: empresa?.resolucion || '',
     prefijo: empresa?.prefijo || 'FAC'
   };
 }
@@ -99,7 +102,10 @@ export function buildInvoicePrintHtml(
   const subtotal = Number(factura.subtotal || 0);
   const iva = Number(factura.iva || 0);
   const total = Number(factura.total || 0);
-  const cufe = invoiceCufe(factura, empresa);
+  /* Solo se imprimen datos/cufes DIAN si la empresa tiene resolucion real
+     capturada (empresas.resolucion en BD). Sin ella: "Factura de venta". */
+  const conResolucion = Boolean(fiscal.resolucion && fiscal.resolucion.trim());
+  const cufe = conResolucion ? invoiceCufe(factura, empresa) : '';
   const fecha = factura.fecha_creacion
     ? formatDateTime(factura.fecha_creacion)
     : formatDateTime(new Date().toISOString());
@@ -162,12 +168,12 @@ export function buildInvoicePrintHtml(
           <img src="${logo}" alt="Logo KAJA" />
           <div>
             <h4>${esc(fiscal.nombre)}</h4>
-            <small>NIT: ${esc(fiscal.nit)} · ${esc(fiscal.regimen)}</small>
-            <small>${esc(fiscal.direccion)}${fiscal.telefono ? ` · Tel ${esc(fiscal.telefono)}` : ''}</small>
+            <small>${fiscal.nit ? `NIT: ${esc(fiscal.nit)}${fiscal.regimen ? ` · ${esc(fiscal.regimen)}` : ''}` : ''}</small>
+            <small>${esc(fiscal.direccion)}${fiscal.telefono ? `${fiscal.direccion ? ' · ' : ''}Tel ${esc(fiscal.telefono)}` : ''}</small>
           </div>
         </div>
         <div class="invoice-number-wrap">
-          <span class="invoice-tag">FACTURA ELECTRÓNICA</span>
+          <span class="invoice-tag">${conResolucion ? 'FACTURA ELECTRÓNICA' : 'FACTURA DE VENTA'}</span>
           <strong>${esc(numero)}</strong>
           <span class="badge ${estado === 'EMITIDA' ? 'ok' : 'no'}">${esc(estado)}</span>
         </div>
@@ -200,15 +206,17 @@ export function buildInvoicePrintHtml(
 
       <div class="ticket-summary">
         <div><span>Subtotal base gravable</span><strong>${formatMoney(subtotal)}</strong></div>
-        <div><span>IVA discriminado (19%)</span><strong>${formatMoney(iva)}</strong></div>
+        <div><span>IVA (19%)</span><strong>${formatMoney(iva)}</strong></div>
         <div class="total"><span>TOTAL A PAGAR</span><strong>${formatMoney(total)}</strong></div>
       </div>
 
       <div class="ticket-legal">
+        ${conResolucion ? `
         <span style="display:block;">${esc(fiscal.resolucion)}</span>
         <span style="display:block;">Autorización DIAN · Prefijo ${esc(fiscal.prefijo)} · Régimen: ${esc(fiscal.regimen)}</span>
         <span style="display:block; word-break:break-all;">CUFE: ${esc(cufe)}</span>
-        <span style="display:block; color:#b45309; margin-top:4px;">Documento oficial de venta KAJA · Generado electrónicamente</span>
+        ` : ''}
+        <span style="display:block; color:#b45309; margin-top:4px;">Documento de venta generado por KAJA</span>
       </div>
     </div>
   </body>

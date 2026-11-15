@@ -19,6 +19,10 @@
 const ExcelJS = require('exceljs');
 const conexion = require('../config/conexion');
 
+/* Tope de filas por importacion: evita que un XLSX gigante (posible
+   zip-bomb de 10 MB) sature memoria y deje la importacion a medias. */
+const MAX_FILAS_IMPORT = 10_000;
+
 /* Normaliza texto para comparar sin tildes, mayusculas ni espacios extra */
 const norm = (texto) => String(texto ?? '')
     .normalize('NFD')
@@ -257,6 +261,9 @@ const importarInventario = async (empresaId, buffer) => {
     await libro.xlsx.load(buffer);
     const hoja = libro.worksheets[0];
     if (!hoja) throw new Error('El archivo no tiene hojas de calculo');
+    if (hoja.rowCount > MAX_FILAS_IMPORT + 1) {
+        throw new Error(`El archivo supera el limite de ${MAX_FILAS_IMPORT} filas por importacion`);
+    }
 
     /* Se busca la fila que tenga encabezados reconocibles */
     let filaEncabezado = null;
@@ -357,14 +364,21 @@ const importarInventario = async (empresaId, buffer) => {
                 codigoAutomatico = `PRD-${String(Number(sufijo[1]) + 1).padStart(5, '0')}`;
             }
 
-            await conexion.query(
+            const [resultadoInsert] = await conexion.query(
                 `INSERT INTO productos_producto
                  (empresa_id, categoria_id, codigo, nombre, descripcion, precio_compra, precio, stock, activo, fecha_creacion)
                  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, now())`,
                 [empresaId, categoriaId, codigoFinal, nombre, descripcion, precioCompra, precio, stock, activo ? 1 : 0]
             );
-            porCodigo.set(norm(codigoFinal), true);
-            porNombre.set(norm(nombre), true);
+            /* Guardar el ID REAL del insert (el adaptador agrega RETURNING * a
+               los INSERT). Antes se guardaba `true`: si el archivo repetia el
+               codigo/nombre, la siguiente fila entraba por idExistente y
+               ejecutaba `UPDATE ... WHERE id = true` (error 42883). */
+            const nuevoId = Number(resultadoInsert?.rows?.[0]?.id ?? resultadoInsert?.insertId) || null;
+            if (nuevoId) {
+                porCodigo.set(norm(codigoFinal), nuevoId);
+                porNombre.set(norm(nombre), nuevoId);
+            }
             resumen.creados++;
         } catch (error) {
             resumen.omitidos++;

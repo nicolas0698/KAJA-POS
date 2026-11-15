@@ -54,7 +54,6 @@ backend/
 ├── src/
 │   ├── app.js            createApp() sin listen
 │   ├── server.js         listen + cierre limpio
-│   ├── serverless.js     handler para Vercel/Lambda
 │   ├── check.js          verificacion de conexion/esquema
 │   ├── config/env.js     variables de entorno
 │   └── db/

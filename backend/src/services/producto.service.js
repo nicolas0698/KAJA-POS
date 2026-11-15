@@ -38,19 +38,8 @@ const scannerCodigo = async (empresaId, codigo) => {
             codigo: producto[0].codigo || codigo
         };
     }
-    // Verificar si el código existe en otra empresa
-    const [otroProducto] = await conexion.query(
-        'SELECT id, nombre, empresa_id FROM productos_producto WHERE codigo = ? LIMIT 1',
-        [codigo]
-    );
-    if (otroProducto.length) {
-        return {
-            exito: false,
-            mensaje: `Código existe en empresa ID ${otroProducto[0].empresa_id}`,
-            codigo: codigo
-        };
-    }
-    // Código no encontrado - ofrecer crear nuevo
+    /* Sin consulta cross-tenant: decir a qué empresa ajena pertenece un
+       código filtra datos entre clientes (3). Respuesta genérica. */
     return {
         exito: false,
         mensaje: 'Código no encontrado en esta empresa',

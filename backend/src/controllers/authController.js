@@ -51,15 +51,24 @@ const me = async (req, res) => {
 
 const changePassword = async (req, res) => {
     try {
-        const { password } = req.body || {};
+        const { password, password_actual } = req.body || {};
         if (!password || String(password).length < 8) {
             return res.status(400).json({ mensaje: 'La contraseña debe tener al menos 8 caracteres' });
         }
+        if (!password_actual) {
+            return res.status(400).json({ mensaje: 'Debes indicar tu contraseña actual' });
+        }
 
-        const changed = await authService.changePassword(req.usuario.id, String(password));
-        if (!changed) return res.status(404).json({ mensaje: 'Usuario no encontrado' });
+        const resultado = await authService.changePassword(
+            req.usuario.id,
+            String(password),
+            String(password_actual)
+        );
+        if (!resultado.ok) return res.status(404).json({ mensaje: 'Usuario no encontrado' });
         return res.status(200).json({ mensaje: 'Contraseña actualizada correctamente' });
     } catch (error) {
+        const status = Number(error.status) || 500;
+        if (status < 500) return res.status(status).json({ mensaje: error.message });
         return res.status(500).json({ mensaje: 'No se pudo actualizar la contraseña' });
     }
 };

@@ -2,7 +2,6 @@
    Uso: pnpm -C backend seed:prod
    Requiere DEV_USER y DEV_PASSWORD en .env. */
 const { pool, ready } = require('../src/db/pool');
-const { runSeedDev } = require('../src/services/seedDev');
 
 // Reutilizamos runSeedDev pero sin crear ventas demo: en produccion no queremos
 // datos de prueba. Lo hacemos llamando a crearEmpresaCasa + usuario, sin ventas.
@@ -14,18 +13,25 @@ const main = async () => {
   // crear empresa casa + dev user sin ventas demo
   const { crearEmpresaCasa } = require('../src/services/seedDev');
   const empresaId = await crearEmpresaCasa(pool);
+  const usuario = env.devUser.trim();
+  const existe = await pool.query('SELECT id FROM usuarios WHERE usuario = $1 LIMIT 1', [usuario]);
+  if (existe.rows?.length) {
+    /* NO destructivo: si el usuario ya existe, su contraseña y su estado no
+       se tocan. Si se sobreescribieran aqui, cada reinicio del contenedor
+       restauraria la clave de DEV_PASSWORD (envenenada en el repo) aunque el
+       dev la haya cambiado o se haya desactivado la cuenta. */
+    console.log(`[seed:prod] El usuario ${usuario} ya existe: contrasena y estado sin cambios.`);
+    return;
+  }
   const rolResult = await pool.query("SELECT id FROM roles WHERE nombre = 'DESARROLLADOR'");
   const rolId = rolResult.rows?.[0]?.id ?? null;
   const hash = await bcrypt.hash(env.devPassword, 10);
-  const usuario = env.devUser.trim();
   await pool.query(
     `INSERT INTO usuarios (usuario, password, nombre, empresa_id, rol, rol_id, activo)
-     VALUES ($1, $2, $3, $4, 'DESARROLLADOR', $5, 1)
-     ON CONFLICT (usuario) DO UPDATE SET password = EXCLUDED.password, empresa_id = EXCLUDED.empresa_id, activo = 1`,
+     VALUES ($1, $2, $3, $4, 'DESARROLLADOR', $5, 1)`,
     [usuario, hash, 'Desarrollador KAJA', empresaId, rolId]
   );
-  console.log(`[seed:prod] Usuario desarrollador listo: ${usuario} (empresa ${empresaId})`);
-  console.log('[seed:prod] Sin datos demo. Crea empresas y usuarios desde el panel.');
+  console.log(`[seed:prod] Usuario desarrollador creado: ${usuario} (empresa ${empresaId})`);
 };
 
 main()

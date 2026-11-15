@@ -1,3 +1,8 @@
+# ==========================================================================
+# COMPOSE DE DESARROLLO LOCAL (NO es produccion).
+# Produccion: docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
+# con un .env.prod aparte (ver backend/.env.production.example).
+# ==========================================================================
 services:
   db:
     image: postgres:16-alpine
@@ -5,7 +10,7 @@ services:
     environment:
       POSTGRES_DB: kaja
       POSTGRES_USER: kaja
-      POSTGRES_PASSWORD: kaja
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-kaja}
     ports:
       - "5432:5432"
     volumes:
@@ -22,19 +27,20 @@ services:
       dockerfile: backend/Dockerfile
     container_name: kaja-api
     environment:
-      NODE_ENV: production
+      NODE_ENV: development
+      TZ: America/Bogota
       PORT: 3001
       HOST: 0.0.0.0
-      DATABASE_URL: postgres://kaja:kaja@db:5432/kaja
+      DATABASE_URL: postgres://kaja:${POSTGRES_PASSWORD:-kaja}@db:5432/kaja
       DATABASE_SSL: "false"
       PG_POOL_MAX: "10"
-      JWT_SECRET: cambia-este-secreto-en-produccion-por-uno-de-64-caracteres
+      JWT_SECRET: ${JWT_SECRET:-dev-secret-solo-para-desarrollo-local}
       JWT_EXPIRES_IN: 8h
       ALLOWED_ORIGINS: http://localhost:8080,http://localhost:5173
       PLAN_FREE_MAX_USUARIOS: "3"
       PLAN_FREE_MAX_PRODUCTOS: "50"
       DEV_USER: developer
-      DEV_PASSWORD: CambiaEstaClave123
+      DEV_PASSWORD: ${DEV_PASSWORD:-DevPassword123}
     depends_on:
       db:
         condition: service_healthy

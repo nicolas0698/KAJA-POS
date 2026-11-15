@@ -43,9 +43,13 @@ pnpm migrate    # migraciones de la base de datos
 ## Producción (Docker)
 
 ```bash
-docker compose up --build
-# Web: http://localhost:8080  ·  API: http://localhost:3001  ·  Postgres interno
+# Requiere .env.prod con los secretos (ver backend/.env.production.example):
+docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+# Web: http://localhost (nginx)  ·  API: solo 127.0.0.1:3001 (proxy nginx)
 ```
+
+> El compose base sin override es el entorno **local de desarrollo**
+> (`NODE_ENV=development`). Nunca lo uses para poner KAJA en producción.
 
 ## Estructura
 

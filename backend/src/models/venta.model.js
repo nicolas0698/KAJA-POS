@@ -4,7 +4,12 @@ const Notificacion = require('../models/notificacion.model');
 const roundMoney = (value) => Math.round((Number(value) + Number.EPSILON) * 100) / 100;
 
 const createInvoiceNumber = () => {
-    const stamp = new Date().toISOString().replace(/[-:TZ.]/g, '').slice(0, 14);
+    /* Fecha HORA LOCAL del servidor (con TZ=America/Bogota fijada en el
+       entorno). Antes usaba toISOString() (UTC): a partir de ~19:00 COT las
+       facturas de "hoy" llevaban fecha de mañana. */
+    const d = new Date();
+    const pad = (n) => String(n).padStart(2, '0');
+    const stamp = `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`;
     return `FAC-${stamp}-${Math.floor(Math.random() * 900 + 100)}`;
 };
 
@@ -94,7 +99,7 @@ const ajustarStock = async (connection, productoId, empresaId, delta) => {
     return nuevo;
 };
 
-const crear = async ({ empresaId, usuarioId, caja = 'Caja principal', items, metodo_pago = 'EFECTIVO' }) => {
+const crearInterno = async ({ empresaId, usuarioId, caja = 'Caja principal', items, metodo_pago = 'EFECTIVO' }) => {
     const normalizedItems = normalizeItems(items);
     const metodo = normalizarMetodo(metodo_pago);
     const connection = await conexion.getConnection();
@@ -262,6 +267,31 @@ const eliminar = async (id, empresaId, usuarioId) => {
     } finally {
         connection.release();
     }
+};
+
+/* Colision de numero de factura: el sufijo es aleatorio (100-999), asi que
+   dos ventas en el mismo segundo pueden chocar contra
+   uk_ventas_empresa_factura. Antes eso era un 500 y la venta se perdia:
+   se reintenta con un numero nuevo y, si persiste, 409 controlado. */
+const FACTURA_DUPLICADA_RE = /uk_ventas_empresa_factura|numero_factura/i;
+
+const crear = async (payload) => {
+    let ultimoError = null;
+    for (let intento = 0; intento < 3; intento += 1) {
+        try {
+            return await crearInterno(payload);
+        } catch (error) {
+            ultimoError = error;
+            const esColision = (error?.code || error?.codigo) === '23505'
+                && FACTURA_DUPLICADA_RE.test(String(error?.message || ''));
+            if (!esColision) throw error;
+        }
+    }
+    const error = new Error('No se pudo generar un número de factura único, reintenta la venta');
+    error.status = 409;
+    error.codigo = 'FACTURA_DUPLICADA';
+    error.causa = ultimoError?.message;
+    throw error;
 };
 
 module.exports = { crear, listar, getById, anular, eliminar };

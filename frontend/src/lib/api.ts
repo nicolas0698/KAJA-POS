@@ -201,8 +201,11 @@ export const api = {
     login: (usuario: string, password: string) =>
       request<LoginResponse>('/auth/login', { method: 'POST', body: { usuario, password } }),
     me: () => request<MeResponse>('/auth/me'),
-    changePassword: (password: string) =>
-      request<{ mensaje: string }>('/auth/password', { method: 'PATCH', body: { password } })
+    changePassword: (password: string, passwordActual: string) =>
+      request<{ mensaje: string }>('/auth/password', {
+        method: 'PATCH',
+        body: { password, password_actual: passwordActual }
+      })
   },
 
   dashboard: (desde?: string, hasta?: string, opts?: { comparar?: boolean }) =>
@@ -298,7 +301,18 @@ export const api = {
 
   empresas: {
     listar: () => request<Empresa[]>('/empresas'),
-    crear: (empresa: { nombre: string; nit: string }, administrador: Record<string, unknown>) =>
+    crear: (
+      empresa: {
+        nombre: string;
+        nit: string;
+        direccion?: string;
+        telefono?: string;
+        regimen?: string;
+        resolucion?: string;
+        prefijo?: string;
+      },
+      administrador: Record<string, unknown>
+    ) =>
       request<{
         mensaje: string;
         empresa: Empresa;

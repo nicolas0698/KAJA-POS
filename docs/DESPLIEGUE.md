@@ -65,7 +65,29 @@ pnpm dev
 ## Despliegue con Docker
 
 ```bash
-docker-compose up -d
+# Produccion: requiere .env.prod con los secretos (JWT_SECRET, POSTGRES_PASSWORD,
+# DEV_PASSWORD, ALLOWED_ORIGINS...). Ver backend/.env.production.example.
+docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+```
+
+> El compose base (`docker-compose.yml`) es el entorno LOCAL de desarrollo
+> (`NODE_ENV=development`): no sirve para poner en produccion.
+
+### Backups (obligatorio con datos de clientes)
+
+```bash
+# Manual
+bash backend/scripts/backup.sh
+
+# Cron: diario a las 02:00 (retencion 7 diarios + 4 semanales)
+0 2 * * * /opt/kaja/backend/scripts/backup.sh >> /var/log/kaja-backup.log 2>&1
+```
+
+Restaurar:
+
+```bash
+gunzip -c /opt/kaja/backups/kaja-AAAA-MM-DD_HHMM.sql.gz | \
+  docker exec -i kaja-db psql -U kaja -d kaja
 ```
 
 ## Despliegue en hosting general

@@ -10,6 +10,7 @@ const {
     scannerCodigo
 } = require('../controllers/producto.controller');
 const authMiddleware = require('../middlewares/authMiddleware');
+const requireEmpresa = require('../middlewares/empresaMiddleware');
 const requirePermission = require('../middlewares/permisoMiddleware');
 
 const storage = multer.memoryStorage();
@@ -22,10 +23,11 @@ const router = express.Router();
 router.use(authMiddleware);
 
 /* IMPORTACION Y PLANTILLA van ANTES de "/:id" para que Express no los
-   interprete como un id de producto. Accesibles a cualquier usuario autenticado
-   del panel (la ruta ya esta protegida por authMiddleware). */
-router.get('/plantilla', descargarPlantilla);
-router.post('/importar', upload.single('archivo'), importarInventario);
+   interprete como un id de producto. Exigen permisos de edicion e empresa:
+   antes quedaban al alcance de un CAJERO (escalada de privilegios) y sin
+   company/empresa asociada (7). */
+router.get('/plantilla', requireEmpresa, requirePermission('PRODUCTO_EDITAR'), descargarPlantilla);
+router.post('/importar', requireEmpresa, requirePermission('PRODUCTO_EDITAR'), upload.single('archivo'), importarInventario);
 
 router.get('/', requirePermission('PRODUCTO_VER'), obtenerProductos);
 router.post('/', requirePermission('PRODUCTO_CREAR'), crearProducto);

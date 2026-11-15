@@ -20,6 +20,16 @@ if (isProd && jwtSecret.length < 32) {
   throw new Error('JWT_SECRET debe tener al menos 32 caracteres en produccion');
 }
 
+const devPassword = required('DEV_PASSWORD') || 'CambiaEstaClave123';
+
+/* En produccion la clave del usuario desarrollador no puede ser una de las
+   de ejemplo del repositorio ni ser trivial: es una cuenta con acceso total
+   a la plataforma. */
+const CLAVES_DE_EJEMPLO = ['CambiaEstaClave123', 'DevPassword123', 'CambiaEstaClaveSegura123', 'kaja123'];
+if (isProd && (devPassword.length < 12 || CLAVES_DE_EJEMPLO.includes(devPassword))) {
+  throw new Error('DEV_PASSWORD debe tener al menos 12 caracteres y no ser una clave de ejemplo en produccion');
+}
+
 const env = {
   nodeEnv: NODE_ENV,
   isProd,
@@ -31,7 +41,6 @@ const env = {
   jwtSecret,
   jwtExpiresIn: process.env.JWT_EXPIRES_IN || '8h',
   devUser: process.env.DEV_USER || 'developer',
-  devPassword: process.env.DEV_PASSWORD || 'CambiaEstaClave123',
   allowedOrigins: String(process.env.ALLOWED_ORIGINS || 'http://localhost:5173,http://localhost:4173')
     .split(',')
     .map((origin) => origin.trim())
@@ -39,7 +48,14 @@ const env = {
   planFreeMaxUsuarios: Number(process.env.PLAN_FREE_MAX_USUARIOS || 3),
   planFreeMaxProductos: Number(process.env.PLAN_FREE_MAX_PRODUCTOS || 2000),
   migrateOnBoot: String(process.env.MIGRATE_ON_BOOT || (isProd ? 'false' : 'true')).toLowerCase() === 'true',
-  logLevel: process.env.LOG_LEVEL || (isProd ? 'info' : 'debug')
+  logLevel: process.env.LOG_LEVEL || (isProd ? 'info' : 'debug'),
+  devPassword
 };
+
+/* Sin TZ definida, Node usa UTC: los numeros de factura y los cierres de dia
+   quedarian desfasados (Colombia = UTC-5). Se advierte en produccion. */
+if (isProd && !process.env.TZ) {
+  console.warn('[env] AVISO: TZ no definida; los timestamps usaran UTC. Define TZ=America/Bogota.');
+}
 
 module.exports = env;

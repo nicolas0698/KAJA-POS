@@ -8,6 +8,7 @@ Type=simple
 User=kaja
 WorkingDirectory=/opt/kaja/backend
 EnvironmentFile=/opt/kaja/backend/.env
+Environment=TZ=America/Bogota
 ExecStart=/usr/bin/node src/server.js
 Restart=always
 RestartSec=5

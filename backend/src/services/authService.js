@@ -204,13 +204,44 @@ const validateCompany = async (nit, password) => {
     };
 };
 
-const changePassword = async (usuarioId, password) => {
+const changePassword = async (usuarioId, password, passwordActual) => {
+    const [rows] = await conexion.query(
+        'SELECT id, password, empresa_id, rol FROM usuarios WHERE id = ? LIMIT 1',
+        [usuarioId]
+    );
+    const user = rows[0];
+    if (!user) return { ok: false };
+
+    /* Sin la contraseña actual, un token robado permite cambiar la clave y
+       desplazar al dueño de su cuenta de forma permanente. */
+    if (!passwordActual) {
+        throw Object.assign(new Error('Debes indicar tu contraseña actual'), { status: 400 });
+    }
+    const actualValida = await verifyPassword(String(passwordActual), user.password);
+    if (!actualValida) {
+        throw Object.assign(new Error('La contraseña actual no es correcta'), { status: 400 });
+    }
+
     const passwordHash = await bcrypt.hash(String(password), 12);
     const [result] = await conexion.query(
         'UPDATE usuarios SET password = ? WHERE id = ?',
         [passwordHash, usuarioId]
     );
-    return result.affectedRows > 0;
+    if (!(result.affectedRows > 0)) return { ok: false };
+
+    /* company-login valida contra empresas.password_hash, que nacio como una
+       copia del hash del admin: si no se sincroniza, la contraseña ANTIGUA
+       del dueño sigue funcionando en el paso 1 del login para siempre. */
+    const rol = String(user.rol || '').toUpperCase();
+    const esDueno = ['ADMINISTRADOR', 'DESARROLLADOR', 'DEVELOPER'].includes(rol);
+    if (user.empresa_id && esDueno) {
+        await conexion.query(
+            'UPDATE empresas SET password_hash = ? WHERE id = ?',
+            [passwordHash, user.empresa_id]
+        );
+    }
+
+    return { ok: true };
 };
 
 module.exports = {

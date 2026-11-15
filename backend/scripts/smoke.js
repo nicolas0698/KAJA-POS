@@ -63,10 +63,15 @@ const request = async (method, path, { body, form, auth = true, raw = false } = 
 };
 
 const esperarApi = async () => {
-  for (let intento = 0; intento < 40; intento += 1) {
+  for (let intento = 0; intento < 60; intento += 1) {
     try {
       const res = await fetch(`${BASE}/api/health`);
-      if (res.ok) return true;
+      if (res.ok) {
+        const data = await res.json().catch(() => null);
+        /* Con pg-mem el health responde 200 mientras el seed aun corre:
+           esperar a que el esquema este listo, no solo a que responda. */
+        if (!data?.esquema || String(data.esquema).includes('ok')) return true;
+      }
     } catch {
       /* aun no */
     }

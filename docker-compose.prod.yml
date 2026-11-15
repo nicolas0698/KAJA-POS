@@ -16,6 +16,7 @@ services:
     restart: always
     environment:
       NODE_ENV: production
+      TZ: America/Bogota
       PORT: 3001
       HOST: 0.0.0.0
       DATABASE_URL: postgres://${POSTGRES_USER:-kaja}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-kaja}
@@ -31,7 +32,7 @@ services:
       MIGRATE_ON_BOOT: "true"
       LOG_LEVEL: info
       USE_PG_MEM: "false"
-    command: sh -c "node src/db/migrate.js up && node scripts/seed-prod.js && node src/check.js && node src/server.js"
+    command: sh -c "node src/db/migrate.js up && node src/check.js && node src/server.js"
     ports:
       - "127.0.0.1:3001:3001"  # solo localhost; nginx hace el proxy
 
