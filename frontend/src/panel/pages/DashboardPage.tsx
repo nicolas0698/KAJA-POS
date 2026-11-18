@@ -191,14 +191,7 @@ export function DashboardPage({ onNavigate }: { onNavigate: (section: Section) =
         </div>
       ) : null}
 
-      {/* CENTRO ESTADISTICO */}
-      <StatViewer
-        data={data}
-        productos={productos}
-        onOpenSales={() => onNavigate('ventas')}
-      />
-
-      {/* KPIs */}
+      {/* KPIs PRINCIPALES */}
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
         <KpiCard
           icono="fa-sack-dollar"
@@ -240,6 +233,13 @@ export function DashboardPage({ onNavigate }: { onNavigate: (section: Section) =
           onClick={() => onNavigate('ventas')}
         />
       </div>
+
+      {/* CENTRO ESTADISTICO */}
+      <StatViewer
+        data={data}
+        productos={productos}
+        onOpenSales={() => onNavigate('ventas')}
+      />
 
       {/* INVENTARIO - seccion prominente */}
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -574,38 +574,66 @@ function KpiCard({
   onClick: () => void;
 }) {
   const tonos = {
-    blue: 'bg-kaja-blue/15 text-kaja-blue',
-    gold: 'bg-kaja-yellow/15 text-kaja-yellow',
-    red: 'bg-red-400/15 text-red-300',
-    green: 'bg-emerald-400/15 text-emerald-300'
+    blue: {
+      badge: 'bg-kaja-blue/15 text-kaja-blue border border-kaja-blue/30',
+      borderTop: 'border-t-kaja-blue',
+      glow: 'hover:shadow-[0_8px_24px_rgba(56,189,248,0.18)]'
+    },
+    gold: {
+      badge: 'bg-kaja-yellow/15 text-kaja-yellow border border-kaja-yellow/30',
+      borderTop: 'border-t-kaja-yellow',
+      glow: 'hover:shadow-[0_8px_24px_rgba(250,204,21,0.18)]'
+    },
+    red: {
+      badge: 'bg-red-400/15 text-red-300 border border-red-400/30',
+      borderTop: 'border-t-red-400',
+      glow: 'hover:shadow-[0_8px_24px_rgba(248,113,113,0.18)]'
+    },
+    green: {
+      badge: 'bg-emerald-400/15 text-emerald-300 border border-emerald-400/30',
+      borderTop: 'border-t-emerald-400',
+      glow: 'hover:shadow-[0_8px_24px_rgba(52,211,153,0.18)]'
+    }
   } as const;
+
+  const config = tonos[tono];
 
   return (
     <button
       type="button"
       onClick={onClick}
-      className="kaja-panel flex items-center gap-3 p-4 text-left transition hover:-translate-y-0.5 hover:border-kaja-blue/60"
+      className={cn(
+        'group relative overflow-hidden rounded-xl border border-slate-700/60 border-t-2 bg-gradient-to-b from-slate-900/90 to-slate-950/90 p-4 text-left transition-all duration-300 hover:-translate-y-1',
+        config.borderTop,
+        config.glow
+      )}
     >
-      <span className={`grid h-11 w-11 shrink-0 place-items-center rounded-full ${tonos[tono]}`}>
-        <i className={`fa-solid ${icono}`} aria-hidden="true" />
-      </span>
-      <span className="min-w-0">
-        <span className="block text-[11px] font-bold uppercase tracking-wide text-slate-400">
-          {titulo}
+      <div className="flex items-center gap-3.5">
+        <span className={cn('grid h-12 w-12 shrink-0 place-items-center rounded-xl text-lg shadow-sm transition-transform duration-300 group-hover:scale-105', config.badge)}>
+          <i className={`fa-solid ${icono}`} aria-hidden="true" />
         </span>
-        <strong className="block truncate text-lg font-bold text-white">{valor}</strong>
-       {delta != null && Number.isFinite(delta) ? (
-         <span
-           className={cn(
-             'mt-1 inline-flex items-center gap-1 text-[11px] font-bold',
-             delta > 0 ? 'text-emerald-300' : delta < 0 ? 'text-red-300' : 'text-slate-400'
-           )}
-         >
-           <i className={`fa-solid ${delta > 0 ? 'fa-arrow-trend-up' : delta < 0 ? 'fa-arrow-trend-down' : 'fa-minus'}`} aria-hidden="true" />
-           {delta > 0 ? '+' : ''}{delta.toFixed(1)}%
-         </span>
-       ) : null}
-      </span>
+        <div className="min-w-0 flex-1">
+          <span className="block text-[10px] font-extrabold uppercase tracking-[0.15em] text-slate-400">
+            {titulo}
+          </span>
+          <strong className="mt-0.5 block truncate text-xl font-black text-white">{valor}</strong>
+          {delta != null && Number.isFinite(delta) ? (
+            <span
+              className={cn(
+                'mt-1 inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[10px] font-bold',
+                delta > 0
+                  ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30'
+                  : delta < 0
+                    ? 'bg-rose-500/15 text-rose-300 border border-rose-500/30'
+                    : 'bg-slate-800 text-slate-400'
+              )}
+            >
+              <i className={`fa-solid ${delta > 0 ? 'fa-arrow-trend-up' : delta < 0 ? 'fa-arrow-trend-down' : 'fa-minus'}`} aria-hidden="true" />
+              {delta > 0 ? '+' : ''}{delta.toFixed(1)}%
+            </span>
+          ) : null}
+        </div>
+      </div>
     </button>
   );
 }
@@ -720,30 +748,33 @@ function StatViewer({
     const ctx = canvasRef.current.getContext('2d');
     if (!ctx) return;
 
-    const opciones: any = {
+const opciones: any = {
       responsive: true,
       maintainAspectRatio: false,
       animation: { duration: 400 },
       plugins: {
         legend: {
           display: tipo === 'pastel',
-          labels: { color: '#cbd5e1', boxWidth: 12, font: { size: 11 } }
+          labels: { color: '#cbd5e1', boxWidth: 12, font: { size: 11 }, padding: 12 }
         },
         tooltip: {
-          backgroundColor: 'rgba(15,23,42,0.95)',
+          backgroundColor: 'rgba(15,23,42,0.96)',
           titleColor: '#f8fafc',
-          bodyColor: '#cbd5e1',
+          bodyColor: '#e2e8f0',
           borderColor: 'rgba(148,163,184,0.25)',
           borderWidth: 1,
-          padding: 10,
-          cornerRadius: 8,
+          padding: 12,
+          cornerRadius: 10,
           displayColors: tipo === 'pastel',
           callbacks: {
             label: (ctx: any) => {
               const v = ctx.parsed?.y ?? ctx.parsed?.x ?? ctx.parsed;
               const num = Number(v);
               if (!Number.isFinite(num)) return ctx.label ?? '';
-              return `${ctx.dataset?.label ?? ctx.label ?? ''}: ${formatNumber(num)}`;
+              const label = ctx.dataset?.label ?? ctx.label ?? '';
+              const esMoneda = /vendid|total|ventas|valor|precio/i.test(String(label));
+              const valor = esMoneda ? formatMoney(num) : formatNumber(num);
+              return `${label}: ${valor}`;
             }
           }
         }
@@ -754,13 +785,13 @@ function StatViewer({
           : {
               x: {
                 ticks: { color: '#94a3b8', font: { size: 11 } },
-                grid: { color: 'rgba(148,163,184,0.08)' },
-                border: { color: 'rgba(148,163,184,0.15)' }
+                grid: { color: 'rgba(148,163,184,0.10)' },
+                border: { color: 'rgba(148,163,184,0.18)' }
               },
               y: {
                 ticks: { color: '#94a3b8', font: { size: 11 } },
-                grid: { color: 'rgba(148,163,184,0.08)' },
-                border: { color: 'rgba(148,163,184,0.15)' }
+                grid: { color: 'rgba(148,163,184,0.10)' },
+                border: { color: 'rgba(148,163,184,0.18)' }
               }
             }
     };
@@ -774,8 +805,9 @@ function StatViewer({
             {
               label: 'Ventas',
               data: categorias.map((c) => toNumber(c.total)),
-              backgroundColor: '#facc15',
-              borderRadius: 6
+              backgroundColor: '#38bdf8',
+              borderRadius: 8,
+              maxBarThickness: 40
             }
           ]
         },
@@ -795,8 +827,11 @@ function StatViewer({
               borderColor: '#38bdf8',
               backgroundColor: 'rgba(56,189,248,0.18)',
               fill: true,
-              tension: 0.35,
-              pointRadius: 3
+              tension: 0.4,
+              borderWidth: 2.5,
+              pointRadius: 4,
+              pointHoverRadius: 6,
+              pointBackgroundColor: '#38bdf8'
             }
           ]
         },
@@ -831,8 +866,9 @@ function StatViewer({
             {
               label: 'Productos',
               data: [toNumber(niveles?.alto), toNumber(niveles?.medio), toNumber(niveles?.bajo)],
-              backgroundColor: ['#38bdf8', '#facc15', '#f43f5e'],
-              borderRadius: 6
+              backgroundColor: ['#22c55e', '#facc15', '#f43f5e'],
+              borderRadius: 8,
+              maxBarThickness: 50
             }
           ]
         },
@@ -852,7 +888,7 @@ function StatViewer({
               data: top.map((p) => toNumber(p.unidades)),
               backgroundColor: '#38bdf8',
               borderRadius: 6,
-              barThickness: 14
+              barThickness: 12
             }
           ]
         },
@@ -888,71 +924,79 @@ function StatViewer({
   const info = TITULOS[tipo];
 
   return (
-    <div className="kaja-panel p-4">
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-lg font-semibold text-white">Centro estadistico KAJA</h2>
-        <span className="text-xs text-slate-400">
-          Stock {formatNumber(productos.reduce((s, p) => s + toNumber(p.stock), 0))} · Valor{' '}
-          {formatMoney(productos.reduce((s, p) => s + toNumber(p.precio) * toNumber(p.stock), 0))} ·{' '}
-          {productos.length} productos
-        </span>
-      </div>
-
-      <div className="mb-3 flex flex-wrap gap-2">
-        {TIPOS.map((t) => (
-          <button
-            key={t}
-            type="button"
-            onClick={() => {
-              setAuto(false);
-              setTipo(t);
-            }}
-            className={`rounded-full border px-3 py-1 text-xs font-semibold capitalize transition ${
-              tipo === t
-                ? 'border-kaja-yellow bg-kaja-yellow text-kaja-bg'
-                : 'border-slate-700 text-slate-300 hover:border-kaja-blue/60'
-            }`}
-          >
-            {t}
-          </button>
-        ))}
+    <div className="kaja-panel overflow-hidden rounded-xl border border-slate-700/60 bg-slate-900/40 p-0 shadow-[0_8px_30px_rgba(0,0,0,0.25)]">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-700/60 bg-slate-950/40 px-5 py-4">
+        <div>
+          <h2 className="text-lg font-bold text-white">Centro estadístico KAJA</h2>
+          <p className="text-xs text-slate-400">
+            Stock {formatNumber(productos.reduce((s, p) => s + toNumber(p.stock), 0))} · Valor {formatMoney(productos.reduce((s, p) => s + toNumber(p.precio) * toNumber(p.stock), 0))} · {productos.length} productos
+          </p>
+        </div>
         <button
           type="button"
           onClick={() => setAuto((v) => !v)}
-          className={`rounded-full border px-3 py-1 text-xs font-semibold transition ${
+          className={`inline-flex items-center gap-2 rounded-xl border px-3 py-1.5 text-xs font-bold transition ${
             auto
-              ? 'border-kaja-blue bg-kaja-blue/15 text-kaja-blue'
-              : 'border-slate-700 text-slate-300 hover:border-kaja-blue/60'
+              ? 'border-kaja-blue bg-kaja-blue/20 text-kaja-blue shadow-[0_0_12px_rgba(56,189,248,0.25)]'
+              : 'border-slate-700 bg-slate-900/60 text-slate-400 hover:text-white hover:border-slate-600'
           }`}
         >
-          {auto ? 'Auto ■' : 'Auto ▶'}
+          <i className={`fa-solid ${auto ? 'fa-pause text-kaja-blue' : 'fa-play text-slate-400'} text-[10px]`} aria-hidden="true" />
+          <span>{auto ? 'Rotación activa' : 'Auto rotar'}</span>
         </button>
       </div>
 
-      <div className="rounded-kaja border border-slate-800/80 bg-slate-950/40 p-3">
-        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-          <h3 className="text-sm font-semibold text-white">{info.titulo}</h3>
-          <span className="text-[10px] uppercase tracking-wide text-slate-500">{info.tag}</span>
+      <div className="border-b border-slate-800/80 bg-slate-950/30 px-5 py-3">
+        <div className="flex flex-wrap items-center gap-1.5 rounded-xl border border-slate-800 bg-slate-900/80 p-1">
+          {TIPOS.map((t) => (
+            <button
+              key={t}
+              type="button"
+              onClick={() => {
+                setAuto(false);
+                setTipo(t);
+              }}
+              className={`rounded-lg px-3 py-1 text-xs font-semibold capitalize transition-all ${
+                tipo === t
+                  ? 'bg-kaja-yellow text-kaja-bg font-bold shadow-sm'
+                  : 'text-slate-400 hover:text-white hover:bg-slate-800/60'
+              }`}
+            >
+              {t}
+            </button>
+          ))}
         </div>
+      </div>
 
-        {sinDatos && tipo !== 'caja' ? (
-          <EmptyState title="Sin datos para graficar" description="Registra ventas y productos para ver el analisis." />
-        ) : tipo === 'caja' ? (
-          <BoxPlot values={boxplot} />
-        ) : (
-          <button type="button" onClick={onOpenSales} className="block h-[280px] w-full cursor-pointer">
-            <canvas ref={canvasRef} />
-          </button>
-        )}
+      <div className="p-5">
+        <div className="rounded-xl border border-slate-800/80 bg-slate-950/50 p-4 backdrop-blur-sm">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-slate-800/60 pb-2.5">
+            <div>
+              <h3 className="text-sm font-bold text-white">{info.titulo}</h3>
+              <p className="text-[11px] text-slate-400">{info.desc}</p>
+            </div>
+            <span className="rounded-md border border-kaja-blue/30 bg-kaja-blue/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-kaja-blue">
+              {info.tag}
+            </span>
+          </div>
 
-        <p className="mt-2 text-[11px] text-slate-500">{info.desc}</p>
+          {sinDatos && tipo !== 'caja' ? (
+            <EmptyState title="Sin datos para graficar" description="Registra ventas y productos para ver el analisis." />
+          ) : tipo === 'caja' ? (
+            <BoxPlot values={boxplot} />
+          ) : (
+            <button type="button" onClick={onOpenSales} className="block h-[320px] w-full cursor-pointer">
+              <canvas ref={canvasRef} />
+            </button>
+          )}
 
-        <div className="mt-2 h-1 overflow-hidden rounded-full bg-slate-800">
-          <div
-            key={`${tipo}-${auto}`}
-            className="h-full bg-kaja-blue"
-            style={auto ? { animation: 'kajaProgress 6s linear' } : { width: '100%', opacity: 0.25 }}
-          />
+          <div className="mt-3 h-1 overflow-hidden rounded-full bg-slate-800">
+            <div
+              key={`${tipo}-${auto}`}
+              className="h-full bg-kaja-blue"
+              style={auto ? { animation: 'kajaProgress 6s linear' } : { width: '100%', opacity: 0.25 }}
+            />
+          </div>
         </div>
       </div>
     </div>

@@ -4,8 +4,8 @@ const NAV = [
   { label: 'Inicio', href: '#inicio' },
   { label: 'Modulos', href: '#modulos' },
   { label: 'Como funciona', href: '#como-funciona' },
-  { label: 'Tecnologias', href: '#skills' },
-  { label: 'Ventajas', href: '#ventajas' },
+  { label: 'Roles', href: '#roles' },
+  { label: 'Planes', href: '#planes' },
   { label: 'FAQ', href: '#faq' }
 ];
 
@@ -89,63 +89,26 @@ const ADVANTAGES = [
   }
 ];
 
-const SLIDES = [
-  {
-    title: 'Panel KAJA',
-    subtitle: 'Control central de operacion',
-    icon: 'fa-chart-pie',
-    items: ['Ventas', 'Inventario', 'Turnos', 'Usuarios'],
-    kpis: [
-      { label: 'Ventas del dia', value: '$1.248.000', tone: 'blue' },
-      { label: 'Facturas', value: '32', tone: 'gold' },
-      { label: 'Ticket prom.', value: '$39.000', tone: 'gold' },
-      { label: 'Valor inventario', value: '$8.4M', tone: 'red' }
-    ]
-  },
-  {
-    title: 'Ventas',
-    subtitle: 'Punto de venta y facturacion',
-    icon: 'fa-cash-register',
-    items: ['Caja', 'Facturas', 'Cajeros', 'Reportes'],
-    kpis: [
-      { label: 'Total vendido', value: '$4.860.000', tone: 'blue' },
-      { label: 'Comprobantes', value: '128', tone: 'gold' },
-      { label: 'Cajeros', value: '4', tone: 'blue' },
-      { label: 'Crecimiento', value: '+12%', tone: 'green' }
-    ]
-  },
-  {
-    title: 'Inventario',
-    subtitle: 'Productos y existencias',
-    icon: 'fa-boxes-stacked',
-    items: ['Productos', 'Categorias', 'Stock', 'Reportes'],
-    kpis: [
-      { label: 'Productos', value: '486', tone: 'blue' },
-      { label: 'Stock critico', value: '14', tone: 'red' },
-      { label: 'Entradas mes', value: '320', tone: 'green' },
-      { label: 'Salidas mes', value: '298', tone: 'red' }
-    ]
-  }
+const HERO_IMAGES = [
+  { src: '/landing/assets/kaja-hero-01.webp', alt: 'Dashboard de KAJA con KPIs y gráficos' },
+  { src: '/landing/assets/kaja-hero-02.webp', alt: 'Inventario de KAJA con productos y stock' },
+  { src: '/landing/assets/kaja-hero-03.webp', alt: 'Ventas y facturación en KAJA' }
 ];
+// SLIDES ya no se usa (mockup reemplazado por slider de imagenes reales)
 
-const TONOS: Record<string, string> = {
-  blue: 'text-kaja-blue bg-kaja-blue/10',
-  gold: 'text-kaja-yellow bg-kaja-yellow/10',
-  red: 'text-red-300 bg-red-400/10',
-  green: 'text-emerald-300 bg-emerald-400/10'
-};
+// TONOS ya no se usa (mockup reemplazado por slider de imagenes reales)
 
 export function LandingPage() {
-  const [slide, setSlide] = useState(0);
+  const [heroSlide, setHeroSlide] = useState(0);
   const [menu, setMenu] = useState(false);
   const [moduloActivo, setModuloActivo] = useState<(typeof MODULES)[number] | null>(null);
 
   useEffect(() => {
-    const timer = window.setInterval(() => setSlide((s) => (s + 1) % SLIDES.length), 6000);
+    const timer = window.setInterval(() => setHeroSlide((s) => (s + 1) % HERO_IMAGES.length), 4500);
     return () => window.clearInterval(timer);
   }, []);
 
-  const actual = SLIDES[slide];
+  // actual ya no se usa (mockup reemplazado por slider de imagenes reales)
 
   return (
     <div className="min-h-screen">
@@ -216,7 +179,7 @@ export function LandingPage() {
       </header>
 
       {/* HERO */}
-      <section id="inicio" className="mx-auto grid max-w-6xl items-center gap-10 px-4 py-14 lg:grid-cols-2 lg:py-20">
+      <section id="inicio" className="mx-auto grid max-w-6xl items-center gap-10 px-4 py-14 lg:grid-cols-2 lg:py-20 kaja-fade-in">
         <div>
           <span className="inline-flex items-center gap-2 rounded-full border border-kaja-blue/40 bg-kaja-blue/10 px-3 py-1 text-xs font-bold uppercase tracking-wide text-kaja-blue">
             <i className="fa-solid fa-bolt" aria-hidden="true" /> Sistema de gestion empresarial
@@ -225,96 +188,151 @@ export function LandingPage() {
             <span className="kaja-titulo-animado">KAJA</span>
           </h1>
           <p className="mt-3 font-display text-2xl font-semibold text-kaja-yellow sm:text-3xl">
-            Gestiona tu negocio con orden
+            Gestiona tu negocio con orden y control
           </p>
           <p className="mt-4 max-w-xl text-base text-slate-300 sm:text-lg">
-            Centraliza inventario, facturacion, usuarios, empresas y reportes en una plataforma clara
-            para operar tu negocio con orden.
+            Vende mas rapido, evita quiebres de stock y toma decisiones con reportes claros.
+            Diseñado para comercios y distribuidores que quieren operar con orden.
           </p>
 
           <div className="mt-6 flex flex-wrap gap-3">
             <a
               href="/panel/"
-              className="inline-flex h-12 items-center gap-2 rounded-kaja bg-kaja-yellow px-6 font-bold text-kaja-bg transition hover:bg-kaja-yellow-strong"
+              className="inline-flex h-12 items-center gap-2 rounded-kaja bg-kaja-yellow px-6 font-bold text-kaja-bg transition hover:bg-kaja-yellow-strong shadow-[0_4px_18px_rgba(250,204,21,0.25)] hover:shadow-[0_6px_24px_rgba(250,204,21,0.4)]"
             >
               <i className="fa-solid fa-arrow-right-to-bracket" aria-hidden="true" /> Entrar al panel
             </a>
             <a
               href="#modulos"
-              className="inline-flex h-12 items-center gap-2 rounded-kaja border border-slate-600/70 px-6 font-semibold text-slate-200 transition hover:border-kaja-blue/60"
+              className="inline-flex h-12 items-center gap-2 rounded-kaja border border-slate-600/70 bg-slate-900/40 px-6 font-semibold text-slate-200 transition hover:border-kaja-blue/60 hover:text-white"
             >
               Ver modulos
             </a>
           </div>
+
+          <div className="mt-8 flex flex-wrap items-center gap-6 border-t border-slate-800/80 pt-6 text-xs text-slate-400">
+            <div className="flex items-center gap-2">
+              <i className="fa-solid fa-circle-check text-emerald-400" aria-hidden="true" />
+              <span>Multi-empresa (Tenants)</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <i className="fa-solid fa-shield-halved text-kaja-blue" aria-hidden="true" />
+              <span>6 Roles & Permisos</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <i className="fa-solid fa-cloud text-kaja-yellow" aria-hidden="true" />
+              <span>Acceso en la nube</span>
+            </div>
+          </div>
         </div>
 
-        {/* Mockup del panel */}
-        <div className="kaja-panel overflow-hidden p-0">
-          <div className="flex items-center justify-between border-b border-slate-800/80 px-4 py-3">
-            <div className="flex items-center gap-2">
-              <span className="grid h-8 w-8 place-items-center rounded-full bg-kaja-blue/15 text-xs text-kaja-blue">
-                <i className={`fa-solid ${actual.icon}`} aria-hidden="true" />
-              </span>
-              <div>
-                <strong className="block text-sm text-white">{actual.title}</strong>
-                <small className="block text-[11px] text-slate-500">{actual.subtitle}</small>
+        {/* Slider de imagenes reales del sistema en marco tipo app */}
+        <div className="relative group">
+          {/* Ambient glow behind preview */}
+          <div className="absolute -inset-2 rounded-2xl bg-gradient-to-r from-kaja-blue/20 via-kaja-yellow/15 to-emerald-500/20 blur-xl opacity-60 transition duration-700 group-hover:opacity-90 pointer-events-none" />
+
+          {/* Floating badge 1: Stock en tiempo real */}
+          <div className="hidden sm:flex absolute -top-4 -left-4 z-20 items-center gap-2 rounded-full border border-emerald-500/40 bg-slate-900/90 px-3.5 py-1.5 shadow-xl backdrop-blur-md kaja-float">
+            <span className="relative flex h-2 w-2">
+              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
+              <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500" />
+            </span>
+            <span className="text-xs font-semibold text-slate-200">Stock sincronizado</span>
+            <span className="text-[10px] font-bold text-emerald-400 uppercase tracking-wider">En vivo</span>
+          </div>
+
+          {/* Floating badge 2: Facturación DIAN / Ventas */}
+          <div className="hidden sm:flex absolute -bottom-4 -right-3 z-20 items-center gap-2 rounded-full border border-kaja-yellow/40 bg-slate-900/90 px-3.5 py-1.5 shadow-xl backdrop-blur-md kaja-float-delayed">
+            <i className="fa-solid fa-receipt text-kaja-yellow text-xs" aria-hidden="true" />
+            <span className="text-xs font-semibold text-slate-200">Facturación & IVA</span>
+            <span className="rounded bg-kaja-yellow/20 px-1.5 py-0.5 text-[10px] font-bold text-kaja-yellow">19% Auto</span>
+          </div>
+
+          <div className="relative overflow-hidden rounded-2xl border border-slate-700/80 bg-slate-950/90 shadow-2xl backdrop-blur-xl">
+            {/* Window title bar mockup */}
+            <div className="flex items-center justify-between border-b border-slate-800/80 bg-slate-900/80 px-4 py-2.5">
+              <div className="flex items-center gap-1.5">
+                <span className="h-2.5 w-2.5 rounded-full bg-rose-500/80" />
+                <span className="h-2.5 w-2.5 rounded-full bg-amber-500/80" />
+                <span className="h-2.5 w-2.5 rounded-full bg-emerald-500/80" />
+              </div>
+              <div className="flex items-center gap-1.5 rounded-md border border-slate-800 bg-slate-950/70 px-3 py-0.5 text-[11px] font-medium text-slate-400">
+                <i className="fa-solid fa-lock text-[10px] text-emerald-400" aria-hidden="true" />
+                <span>app.kaja.com/panel</span>
+              </div>
+              <div className="flex items-center gap-1 text-[11px] text-slate-500">
+                <span className="inline-block h-1.5 w-1.5 rounded-full bg-kaja-blue" />
+                <span>v2.0</span>
               </div>
             </div>
-            <span className="rounded-full bg-kaja-yellow/15 px-2 py-0.5 text-[10px] font-bold text-kaja-yellow">
-              DEMO
-            </span>
-          </div>
 
-          <div className="flex gap-2 border-b border-slate-800/80 px-4 py-2">
-            {actual.items.map((item, index) => (
-              <span
-                key={item}
-                className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${
-                  index === 0 ? 'bg-kaja-blue/15 text-kaja-blue' : 'text-slate-500'
-                }`}
-              >
-                {item}
-              </span>
-            ))}
-          </div>
-
-          <div className="grid grid-cols-2 gap-2 p-4">
-            {actual.kpis.map((kpi) => (
-              <div key={kpi.label} className="rounded-kaja border border-slate-800/80 bg-slate-950/50 p-3">
-                <span className="block text-[10px] font-bold uppercase tracking-wide text-slate-500">
-                  {kpi.label}
+            <div className="relative aspect-[16/9] w-full bg-slate-950">
+              <div className="absolute inset-0 flex flex-col items-center justify-center bg-gradient-to-br from-slate-900 via-slate-950 to-slate-900 p-6 text-center">
+                <span className="grid h-16 w-16 place-items-center rounded-2xl bg-kaja-blue/15 text-3xl text-kaja-blue shadow-inner">
+                  <i className="fa-solid fa-desktop" aria-hidden="true" />
                 </span>
-                <strong className={`mt-1 inline-block rounded px-1.5 py-0.5 text-lg ${TONOS[kpi.tone]}`}>
-                  {kpi.value}
-                </strong>
+                <h3 className="mt-4 text-lg font-semibold text-white">Vista previa del sistema</h3>
+                <p className="mt-2 max-w-md text-sm text-slate-400">
+                  Coloca capturas en <span className="font-mono text-xs text-kaja-yellow">frontend/public/landing/assets/</span> como <span className="font-mono text-xs">kaja-hero-01.webp</span>.
+                </p>
               </div>
-            ))}
-          </div>
+              {HERO_IMAGES.map((img, index) => (
+                <img
+                  key={img.src}
+                  src={img.src}
+                  alt={img.alt}
+                  loading={index === 0 ? 'eager' : 'lazy'}
+                  decoding="async"
+                  className={`absolute inset-0 h-full w-full object-cover object-top transition-opacity duration-500 ${
+                    index === heroSlide ? 'opacity-100' : 'opacity-0 pointer-events-none'
+                  }`}
+                  onError={(e) => {
+                    (e.currentTarget as HTMLImageElement).style.display = 'none';
+                  }}
+                />
+              ))}
+              <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-slate-950/40 to-transparent" />
+            </div>
 
-          <div className="px-4 pb-3">
-            <div className="flex h-24 items-end gap-1.5 rounded-kaja border border-slate-800/80 bg-slate-950/40 p-3">
-              {[35, 55, 40, 70, 52, 88, 64, 78, 48, 92, 66, 74].map((altura, index) => (
-                <span
-                  key={index}
-                  className="flex-1 rounded-t bg-kaja-yellow/80"
-                  style={{ height: `${altura}%` }}
+            <div className="flex items-center justify-center gap-2 border-t border-slate-800/80 bg-slate-900/50 px-4 py-2.5">
+              {HERO_IMAGES.map((img, index) => (
+                <button
+                  key={img.src}
+                  type="button"
+                  aria-label={`Ver ${img.alt}`}
+                  onClick={() => setHeroSlide(index)}
+                  className={`h-1.5 rounded-full transition-all ${
+                    index === heroSlide ? 'w-6 bg-kaja-yellow' : 'w-2 bg-slate-600 hover:bg-slate-400'
+                  }`}
                 />
               ))}
             </div>
           </div>
+        </div>
+      </section>
 
-          <div className="flex items-center justify-center gap-2 border-t border-slate-800/80 px-4 py-3">
-            {SLIDES.map((s, index) => (
-              <button
-                key={s.title}
-                type="button"
-                aria-label={`Ver ${s.title}`}
-                onClick={() => setSlide(index)}
-                className={`h-1.5 rounded-full transition-all ${
-                  index === slide ? 'w-6 bg-kaja-yellow' : 'w-2 bg-slate-600'
-                }`}
-              />
-            ))}
+      {/* PROBLEMA -> SOLUCION */}
+      <section className="mx-auto max-w-6xl px-4 py-14">
+        <div className="grid gap-6 md:grid-cols-2">
+          <div className="kaja-panel p-6">
+            <span className="text-xs font-bold uppercase tracking-[0.2em] text-red-300">El problema</span>
+            <h2 className="mt-2 font-display text-2xl font-semibold text-white">¿Te suena familiar?</h2>
+            <ul className="mt-4 space-y-2 text-sm text-slate-300">
+              <li className="flex items-start gap-2"><i className="fa-solid fa-xmark mt-0.5 text-red-300" aria-hidden="true" /> Inventario desordenado y mermas sin control</li>
+              <li className="flex items-start gap-2"><i className="fa-solid fa-xmark mt-0.5 text-red-300" aria-hidden="true" /> Cierres de caja lentos y sin trazabilidad</li>
+              <li className="flex items-start gap-2"><i className="fa-solid fa-xmark mt-0.5 text-red-300" aria-hidden="true" /> Sin reportes confiables para decidir</li>
+              <li className="flex items-start gap-2"><i className="fa-solid fa-xmark mt-0.5 text-red-300" aria-hidden="true" /> Accesos sin control por rol</li>
+            </ul>
+          </div>
+          <div className="kaja-panel border-kaja-blue/40 p-6">
+            <span className="text-xs font-bold uppercase tracking-[0.2em] text-kaja-blue">La solucion</span>
+            <h2 className="mt-2 font-display text-2xl font-semibold text-white">KAJA unifica tu operacion</h2>
+            <ul className="mt-4 space-y-2 text-sm text-slate-300">
+              <li className="flex items-start gap-2"><i className="fa-solid fa-check mt-0.5 text-kaja-blue" aria-hidden="true" /> Inventario y alertas de stock en tiempo real</li>
+              <li className="flex items-start gap-2"><i className="fa-solid fa-check mt-0.5 text-kaja-blue" aria-hidden="true" /> Ventas rapidas con facturacion e IVA automatico</li>
+              <li className="flex items-start gap-2"><i className="fa-solid fa-check mt-0.5 text-kaja-blue" aria-hidden="true" /> Reportes, top productos y exportacion a Excel</li>
+              <li className="flex items-start gap-2"><i className="fa-solid fa-check mt-0.5 text-kaja-blue" aria-hidden="true" /> Roles y permisos por usuario y empresa</li>
+            </ul>
           </div>
         </div>
       </section>
@@ -334,17 +352,53 @@ export function LandingPage() {
               key={modulo.title}
               type="button"
               onClick={() => setModuloActivo(modulo)}
-              className="kaja-panel group p-5 text-left transition hover:-translate-y-1 hover:border-kaja-blue/60"
+              className="kaja-card-interactive group relative flex flex-col justify-between overflow-hidden rounded-xl border border-slate-800/80 bg-slate-900/40 p-5 text-left backdrop-blur-sm"
             >
-              <span className="grid h-11 w-11 place-items-center rounded-full bg-kaja-blue/15 text-kaja-blue">
-                <i className={`fa-solid ${modulo.icon}`} aria-hidden="true" />
-              </span>
-              <h3 className="mt-3 text-lg font-semibold text-white">{modulo.title}</h3>
-              <p className="mt-1 text-sm text-slate-400">{modulo.text}</p>
-              <span className="mt-3 inline-flex items-center gap-1 text-xs font-bold text-kaja-blue opacity-0 transition group-hover:opacity-100">
-                Ver mas <i className="fa-solid fa-arrow-right" aria-hidden="true" />
-              </span>
+              <div>
+                <span className="grid h-12 w-12 place-items-center rounded-xl bg-gradient-to-br from-kaja-blue/20 to-kaja-blue/5 border border-kaja-blue/25 text-kaja-blue transition-transform duration-300 group-hover:scale-110 group-hover:border-kaja-blue/50">
+                  <i className={`fa-solid ${modulo.icon} text-lg`} aria-hidden="true" />
+                </span>
+                <h3 className="mt-3.5 text-lg font-bold text-white group-hover:text-kaja-blue transition-colors">
+                  {modulo.title}
+                </h3>
+                <p className="mt-1.5 text-sm leading-relaxed text-slate-400">{modulo.text}</p>
+              </div>
+              <div className="mt-4 flex items-center justify-between border-t border-slate-800/60 pt-3">
+                <span className="text-[11px] font-semibold text-slate-500">Módulo integrado</span>
+                <span className="inline-flex items-center gap-1.5 text-xs font-bold text-kaja-yellow transition-transform duration-300 group-hover:translate-x-1">
+                  Ver detalles <i className="fa-solid fa-arrow-right text-[10px]" aria-hidden="true" />
+                </span>
+              </div>
             </button>
+          ))}
+        </div>
+      </section>
+
+      {/* BENEFICIOS POR ROL */}
+      <section id="roles" className="mx-auto max-w-6xl px-4 py-14">
+        <div className="mb-8 text-center">
+          <span className="text-xs font-bold uppercase tracking-[0.2em] text-kaja-blue">Roles</span>
+          <h2 className="mt-2 font-display text-3xl font-semibold text-white">Cada quien ve lo que necesita</h2>
+          <p className="mx-auto mt-2 max-w-2xl text-sm text-slate-400">
+            Permisos configurables por rol para proteger la informacion y agilizar la operacion.
+          </p>
+        </div>
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {[
+            { icon: 'fa-user-tie', titulo: 'Administrador', texto: 'Configura la empresa, usuarios, productos y revisa reportes y auditoria.' },
+            { icon: 'fa-cash-register', titulo: 'Cajero', texto: 'Vende rapido, consulta stock y cierra turnos desde el POS.' },
+            { icon: 'fa-boxes-stacked', titulo: 'Inventario', texto: 'Gestiona productos, categorias y alertas de stock critico.' },
+            { icon: 'fa-pen-to-square', titulo: 'Editor', texto: 'Edita catalogo, ventas y reportes sin acceder a empresas.' },
+            { icon: 'fa-code', titulo: 'Desarrollador', texto: 'Administra empresas, planes y configuracion de plataforma.' },
+            { icon: 'fa-eye', titulo: 'Invitado', texto: 'Consulta en modo lectura sin modificar datos.' }
+          ].map((r) => (
+            <article key={r.titulo} className="kaja-panel p-5">
+              <span className="grid h-11 w-11 place-items-center rounded-full bg-kaja-blue/15 text-kaja-blue">
+                <i className={`fa-solid ${r.icon}`} aria-hidden="true" />
+              </span>
+              <h3 className="mt-3 text-base font-semibold text-white">{r.titulo}</h3>
+              <p className="mt-1 text-sm text-slate-400">{r.texto}</p>
+            </article>
           ))}
         </div>
       </section>
@@ -411,6 +465,84 @@ export function LandingPage() {
         </div>
       </section>
 
+      {/* PLANES */}
+      <section id="planes" className="mx-auto max-w-6xl px-4 py-14">
+        <div className="mb-8 text-center">
+          <span className="text-xs font-bold uppercase tracking-[0.2em] text-kaja-blue">Planes</span>
+          <h2 className="mt-2 font-display text-3xl font-semibold text-white">Elige el plan que se adapta a ti</h2>
+          <p className="mx-auto mt-2 max-w-2xl text-sm text-slate-400">
+            Empieza con FREE y escala a PRO cuando tu operacion lo requiera.
+          </p>
+        </div>
+        <div className="grid gap-4 md:grid-cols-2">
+          <div className="kaja-panel p-6">
+            <h3 className="text-xl font-semibold text-white">FREE</h3>
+            <p className="mt-1 text-sm text-slate-400">Para empezar a operar con orden.</p>
+            <ul className="mt-4 space-y-2 text-sm text-slate-300">
+              <li className="flex items-start gap-2"><i className="fa-solid fa-check mt-0.5 text-kaja-blue" aria-hidden="true" /> Hasta 3 usuarios</li>
+              <li className="flex items-start gap-2"><i className="fa-solid fa-check mt-0.5 text-kaja-blue" aria-hidden="true" /> Hasta 50 productos activos</li>
+              <li className="flex items-start gap-2"><i className="fa-solid fa-check mt-0.5 text-kaja-blue" aria-hidden="true" /> Reportes basicos</li>
+              <li className="flex items-start gap-2"><i className="fa-solid fa-check mt-0.5 text-kaja-blue" aria-hidden="true" /> Inventario y ventas</li>
+            </ul>
+          </div>
+          <div className="kaja-panel border-kaja-yellow/40 bg-kaja-yellow/5 p-6">
+            <div className="flex items-center justify-between">
+              <h3 className="text-xl font-semibold text-white">PRO</h3>
+              <span className="rounded-full bg-kaja-yellow/20 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-kaja-yellow">Recomendado</span>
+            </div>
+            <p className="mt-1 text-sm text-slate-400">Para negocios que quieren escalar.</p>
+            <ul className="mt-4 space-y-2 text-sm text-slate-300">
+              <li className="flex items-start gap-2"><i className="fa-solid fa-check mt-0.5 text-kaja-yellow" aria-hidden="true" /> Usuarios ilimitados (segun plan)</li>
+              <li className="flex items-start gap-2"><i className="fa-solid fa-check mt-0.5 text-kaja-yellow" aria-hidden="true" /> Productos ilimitados</li>
+              <li className="flex items-start gap-2"><i className="fa-solid fa-check mt-0.5 text-kaja-yellow" aria-hidden="true" /> Turnos y exportaciones</li>
+              <li className="flex items-start gap-2"><i className="fa-solid fa-check mt-0.5 text-kaja-yellow" aria-hidden="true" /> Soporte prioritario</li>
+            </ul>
+          </div>
+        </div>
+        <p className="mt-4 text-center text-xs text-slate-500">
+          La disponibilidad puede variar segun tu plan y configuracion. Contactanos para mas detalles.
+        </p>
+      </section>
+
+      {/* VISTA PREVIA */}
+      <section className="mx-auto max-w-6xl px-4 py-14">
+        <div className="mb-8 text-center">
+          <span className="text-xs font-bold uppercase tracking-[0.2em] text-kaja-blue">Vista previa</span>
+          <h2 className="mt-2 font-display text-3xl font-semibold text-white">Así se ve KAJA en acción</h2>
+          <p className="mx-auto mt-2 max-w-2xl text-sm text-slate-400">
+            Capturas reales del panel: dashboard, inventario y más.
+          </p>
+        </div>
+        <div className="grid gap-4 md:grid-cols-2">
+          <div className="kaja-panel overflow-hidden p-0 transition-transform duration-300 hover:-translate-y-1">
+            <img
+              src="/landing/assets/preview-dashboard.webp"
+              alt="Dashboard de KAJA con KPIs y gráficos"
+              loading="lazy"
+              className="h-64 w-full object-cover object-top"
+              onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }}
+            />
+            <div className="p-4">
+              <h3 className="text-base font-semibold text-white">Dashboard</h3>
+              <p className="text-xs text-slate-400">KPIs, gráficos y alertas en tiempo real.</p>
+            </div>
+          </div>
+          <div className="kaja-panel overflow-hidden p-0 transition-transform duration-300 hover:-translate-y-1">
+            <img
+              src="/landing/assets/preview-inventory.webp"
+              alt="Tabla de inventario de KAJA"
+              loading="lazy"
+              className="h-64 w-full object-cover object-top"
+              onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }}
+            />
+            <div className="p-4">
+              <h3 className="text-base font-semibold text-white">Inventario</h3>
+              <p className="text-xs text-slate-400">Productos, stock y precios ordenados.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
       {/* CONTACTO */}
       <section className="mx-auto max-w-6xl px-4 py-14">
         <div className="kaja-panel bg-gradient-to-r from-kaja-blue/12 to-kaja-yellow/10 p-8 text-center">
@@ -419,6 +551,12 @@ export function LandingPage() {
             Contactanos para conocer como KAJA se adapta a tu empresa.
           </p>
           <div className="mt-5 flex flex-wrap justify-center gap-3">
+            <a
+              href="/panel/"
+              className="inline-flex h-11 items-center gap-2 rounded-kaja bg-kaja-yellow px-5 font-bold text-kaja-bg transition hover:bg-kaja-yellow-strong"
+            >
+              <i className="fa-solid fa-arrow-right-to-bracket" aria-hidden="true" /> Entrar al panel
+            </a>
             <a
               href={BOTON_WSP}
               target="_blank"
@@ -449,7 +587,8 @@ export function LandingPage() {
             { q: '¿Puedo tener varias empresas?', a: 'Si. El desarrollador crea cada empresa y su administrador; cada una opera aislada con sus propios datos.' },
             { q: '¿Qué incluye el plan FREE?', a: 'Hasta 3 usuarios, 50 productos activos y reportes básicos. El plan PRO desbloquea turnos, exportaciones y más.' },
             { q: '¿Se pueden importar productos desde Excel?', a: 'Si. El panel acepta archivos .xlsx con columnas codigo, nombre, precio y stock; crea categorías automáticamente.' },
-            { q: '¿Hay soporte?', a: 'Contacto directo por WhatsApp (321 377 5435) o correo jnvillalba98@gmail.com.' }
+            { q: '¿Hay soporte?', a: 'Contacto directo por WhatsApp (321 377 5435) o correo jnvillalba98@gmail.com.' },
+            { q: '¿Cómo recupero mi contraseña?', a: 'Desde la pantalla de login con "Olvidé mi contraseña", o contactando al administrador de tu empresa.' }
           ].map((item, i) => (
             <details key={i} className="kaja-panel group p-4 open:border-kaja-blue/60">
               <summary className="flex cursor-pointer items-center justify-between text-sm font-semibold text-white">
@@ -498,16 +637,10 @@ export function LandingPage() {
               ))}
             </ul>
             <div className="mt-6 flex gap-3">
-              <a
-                href="/panel/"
-                className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-kaja bg-kaja-yellow font-bold text-kaja-bg hover:bg-kaja-yellow-strong"
-              >
-                <i className="fa-solid fa-arrow-right-to-bracket" aria-hidden="true" /> Probar en el panel
-              </a>
               <button
                 type="button"
                 onClick={() => setModuloActivo(null)}
-                className="inline-flex h-11 items-center justify-center rounded-kaja border border-slate-600/70 px-4 text-sm font-semibold text-slate-200 hover:border-kaja-blue/60"
+                className="inline-flex h-11 flex-1 items-center justify-center rounded-kaja bg-kaja-yellow font-bold text-kaja-bg hover:bg-kaja-yellow-strong"
               >
                 Cerrar
               </button>

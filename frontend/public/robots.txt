@@ -1,0 +1,9 @@
+# KAJA — robots.txt
+User-agent: *
+Allow: /
+Allow: /landing/
+Disallow: /panel/
+Disallow: /api/
+
+# Sitemap
+Sitemap: https://kaja-app.com/sitemap.xml

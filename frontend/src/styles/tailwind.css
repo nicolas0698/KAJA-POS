@@ -183,3 +183,60 @@
   color: transparent;
   animation: kajaGradiente 6s ease-in-out infinite;
 }
+
+/* Fade-in suave para secciones del landing */
+@keyframes kajaFadeIn {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@utility kaja-fade-in {
+  animation: kajaFadeIn 0.6s ease-out both;
+}
+
+/* Animaciones flotantes para badges del hero y elementos interactivos */
+@keyframes kajaFloat {
+  0%, 100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-8px);
+  }
+}
+@utility kaja-float {
+  animation: kajaFloat 4.5s ease-in-out infinite;
+}
+@utility kaja-float-delayed {
+  animation: kajaFloat 5.2s ease-in-out 1.8s infinite;
+}
+
+/* Efecto de shimmer continuo */
+@keyframes kajaShimmer {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+@utility kaja-shimmer {
+  background: linear-gradient(90deg, transparent 20%, rgba(255, 255, 255, 0.12) 50%, transparent 80%);
+  background-size: 200% 100%;
+  animation: kajaShimmer 3s infinite;
+}
+
+/* Borde con gradiente y resplandor al hover */
+@utility kaja-card-interactive {
+  position: relative;
+  transition: all 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+  &:hover {
+    transform: translateY(-4px);
+    border-color: rgba(56, 189, 248, 0.5);
+    box-shadow: 0 16px 36px rgba(2, 6, 23, 0.6), 0 0 20px rgba(56, 189, 248, 0.12);
+  }
+}
+
+/* Borde tipo recibo térmico perforado */
+@utility kaja-ticket-teeth {
+  background-image: radial-gradient(circle at 10px -5px, transparent 12px, var(--color-kaja-panel-soft) 13px);
+}
+

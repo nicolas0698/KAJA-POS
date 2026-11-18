@@ -773,23 +773,24 @@ export function InventoryPage() {
         </div>
 
         {/* TABLA */}
-        <div className="mt-4 max-h-[calc(100vh-360px)] overflow-auto rounded-kaja border border-kaja-yellow/25">
-          <table className="w-full min-w-[1000px] border-collapse text-sm">
-            <thead className="sticky top-0 z-10 bg-slate-900">
-              <tr className="text-[11px] uppercase tracking-wide text-slate-200">
+        <div className="mt-4 overflow-hidden rounded-kaja border border-slate-700/60 bg-slate-900/40 shadow-[0_8px_30px_rgba(0,0,0,0.25)]">
+          <div className="max-h-[calc(100vh-380px)] overflow-auto">
+          <table className="w-full min-w-[980px] border-collapse text-sm">
+            <thead className="sticky top-0 z-10 bg-slate-900/95 backdrop-blur">
+              <tr className="text-[11px] uppercase tracking-wide text-slate-300">
                 {['ID', 'Código', 'Producto', 'Categoría', 'Stock', 'Precio', 'Estado', 'Acciones'].map(
                   (titulo) => (
                     <th
                       key={titulo}
-                      className="border border-kaja-yellow/20 px-3 py-2 text-left font-bold"
+                      className="border-b border-slate-700/60 px-3 py-2.5 text-left font-semibold"
                     >
                       {titulo}
                     </th>
                   )
                 )}
               </tr>
-              <tr className="bg-slate-950/80">
-                <th className="border border-slate-700/60 px-2 py-1" />
+              <tr className="bg-slate-950/70">
+                <th className="border-b border-slate-800/60 px-2 py-1.5" />
                 {(
                   [
                     ['codigo', 'filtrar código...'],
@@ -799,29 +800,29 @@ export function InventoryPage() {
                     ['precio', 'filtrar precio...']
                   ] as Array<[ColumnaFiltro, string]>
                 ).map(([columna, placeholder]) => (
-                  <th key={columna} className="border border-slate-700/60 px-2 py-1">
+                  <th key={columna} className="border-b border-slate-800/60 px-2 py-1.5">
                     <input
                       value={filtros[columna] || ''}
                       onChange={(event) => setFiltro(columna, event.target.value)}
                       placeholder={placeholder}
                       aria-label={placeholder}
-                      className="w-full min-w-[80px] rounded border border-slate-700 bg-slate-900 px-2 py-1 text-xs text-white placeholder:text-slate-500 focus:border-kaja-blue focus:outline-none"
+                      className="w-full min-w-[80px] rounded-kaja border border-slate-700/60 bg-slate-900/80 px-2 py-1 text-xs text-white placeholder:text-slate-500 focus:border-kaja-blue focus:outline-none focus:ring-1 focus:ring-kaja-blue/40"
                     />
                   </th>
                 ))}
-                <th className="border border-slate-700/60 px-2 py-1">
+                <th className="border-b border-slate-800/60 px-2 py-1.5">
                   <select
                     value={filtros.estado || ''}
                     onChange={(event) => setFiltro('estado', event.target.value)}
                     aria-label="Filtrar estado"
-                    className="w-full rounded border border-slate-700 bg-slate-900 px-2 py-1 text-xs text-white focus:border-kaja-blue focus:outline-none"
+                    className="w-full rounded-kaja border border-slate-700/60 bg-slate-900/80 px-2 py-1 text-xs text-white focus:border-kaja-blue focus:outline-none"
                   >
                     <option value="">Estado</option>
                     <option value="Activo">Activo</option>
                     <option value="Inactivo">Inactivo</option>
                   </select>
                 </th>
-                <th className="border border-slate-700/60 px-2 py-1" />
+                <th className="border-b border-slate-800/60 px-2 py-1.5" />
               </tr>
             </thead>
             <tbody>
@@ -851,26 +852,27 @@ export function InventoryPage() {
                   const activo = Number(producto.activo ?? 1) === 1;
                   const stock = toNumber(producto.stock);
                   const icono = producto.categoria_icono || inferCategoryIcon(producto.categoria);
+                  const stockBajo = stock <= 5;
                   return (
                     <tr
                       key={producto.id ?? `${producto.codigo}-${indice}`}
-                      className="border-b border-slate-800/70 odd:bg-slate-950/40 hover:bg-slate-900/70"
+                      className={`border-b border-slate-800/60 transition-colors hover:bg-slate-800/50 ${indice % 2 === 0 ? 'bg-slate-950/30' : 'bg-transparent'} ${!activo ? 'opacity-60' : ''}`}
                     >
-                      <td className="px-3 py-2 text-slate-300">{producto.id ?? '-'}</td>
-                      <td className="px-3 py-2 font-mono text-xs text-slate-200">
+                      <td className="px-3 py-2.5 text-slate-400 tabular-nums">{producto.id ?? '-'}</td>
+                      <td className="px-3 py-2.5 font-mono text-xs text-slate-200">
                         {producto.codigo || 'Sin código'}
                       </td>
-                      <td className="px-3 py-2">
+                      <td className="px-3 py-2.5">
                         <div className="flex min-w-0 flex-col gap-0.5">
                           <strong className="block truncate text-slate-100">
                             {producto.nombre || 'Sin nombre'}
                           </strong>
-                          <small className="block truncate text-xs text-slate-400">
+                          <small className="block truncate text-xs text-slate-500">
                             {producto.descripcion || 'Sin descripción'}
                           </small>
                         </div>
                       </td>
-                      <td className="px-3 py-2">
+                      <td className="px-3 py-2.5">
                         <div className="flex items-center gap-2">
                           <span
                             className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-kaja-blue/10 text-xs text-kaja-blue"
@@ -885,37 +887,41 @@ export function InventoryPage() {
                           <span className="text-slate-200">{producto.categoria || 'General'}</span>
                         </div>
                       </td>
-                      <td className="px-3 py-2">
+                      <td className="px-3 py-2.5 text-right">
                         <span
-                          className={
-                            stock <= 5 ? 'font-bold text-red-300' : 'font-semibold text-slate-100'
-                          }
+                          className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-bold tabular-nums ${
+                            stockBajo
+                              ? 'bg-red-400/15 text-red-300 ring-1 ring-red-400/30'
+                              : 'text-slate-100'
+                          }`}
                         >
+                          {stockBajo ? <i className="fa-solid fa-triangle-exclamation" aria-hidden="true" /> : null}
                           {formatNumber(stock)}
                         </span>
                       </td>
-                      <td className="px-3 py-2 font-semibold text-kaja-yellow">
+                      <td className="px-3 py-2.5 text-right font-semibold tabular-nums text-kaja-yellow">
                         {formatMoney(producto.precio)}
                       </td>
-                      <td className="px-3 py-2">
+                      <td className="px-3 py-2.5">
                         <Badge tone={activo ? 'green' : 'red'}>{activo ? 'Activo' : 'Inactivo'}</Badge>
                       </td>
-                      <td className="px-3 py-2">
+                      <td className="px-3 py-2.5">
                         {puedeEditar ? (
                           <div className="flex flex-wrap gap-1.5">
                             <button
                               type="button"
                               onClick={() => abrirEditar(producto)}
-                              className="rounded-kaja border border-slate-300/40 bg-white/90 px-2.5 py-1 text-xs font-bold text-slate-900 transition hover:-translate-y-px hover:shadow-lg"
+                              className="inline-flex items-center gap-1 rounded-kaja border border-slate-600/60 bg-slate-800/60 px-2.5 py-1 text-xs font-semibold text-slate-100 transition hover:border-kaja-blue/60 hover:bg-slate-700/60"
                             >
-                              Editar
+                              <i className="fa-solid fa-pen" aria-hidden="true" /> Editar
                             </button>
                             {puedeDesactivar ? (
                               <button
                                 type="button"
                                 onClick={() => void eliminarProducto(producto)}
-                                className="rounded-kaja border border-red-400/50 bg-red-50/90 px-2.5 py-1 text-xs font-bold text-red-700 transition hover:-translate-y-px hover:shadow-lg"
+                                className="inline-flex items-center gap-1 rounded-kaja border border-red-400/40 bg-red-950/40 px-2.5 py-1 text-xs font-semibold text-red-300 transition hover:border-red-300/60 hover:bg-red-900/40"
                               >
+                                <i className={`fa-solid ${activo ? 'fa-ban' : 'fa-trash'}`} aria-hidden="true" />
                                 {activo ? 'Desactivar' : 'Eliminar'}
                               </button>
                             ) : null}
@@ -960,6 +966,7 @@ export function InventoryPage() {
             </Button>
           </div>
         </div>
+      </div>
       </div>
 
       {/* MODAL PRODUCTO */}

@@ -160,17 +160,24 @@ export function Shell({
         />
       </div>
 
-      <div className="mx-4 mb-4 rounded-kaja border border-slate-700/60 bg-slate-900/50 px-3 py-2">
-        <div className="flex items-center gap-2">
-          <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-slate-700/50 text-white">
-            <i className="fa-solid fa-building" aria-hidden="true" />
+      <div className="mx-4 mb-4 rounded-xl border border-slate-700/60 bg-gradient-to-b from-slate-900/80 to-slate-950/80 p-2.5 shadow-sm">
+        <div className="flex items-center gap-2.5">
+          <span className="relative grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-kaja-blue/15 text-kaja-blue border border-kaja-blue/30">
+            <i className="fa-solid fa-building text-xs" aria-hidden="true" />
+            <span className="absolute -bottom-0.5 -right-0.5 h-2 w-2 rounded-full bg-emerald-400 ring-2 ring-slate-950" />
           </span>
-          <strong className="min-w-0 truncate text-xs text-white" title={empresaLabel}>
-            {empresaLabel}
-          </strong>
+          <div className="min-w-0 flex-1">
+            <strong className="block truncate text-xs font-semibold text-white" title={empresaLabel}>
+              {empresaLabel}
+            </strong>
+            <span className="flex items-center gap-1 text-[10px] text-emerald-400 font-medium">
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
+              <span>Conectado</span>
+            </span>
+          </div>
           {simulandoPro ? (
-            <span className="rounded-full bg-kaja-yellow/20 px-1.5 py-0.5 text-[9px] font-bold text-kaja-yellow">
-              PRO (sim)
+            <span className="shrink-0 rounded-full bg-kaja-yellow/20 border border-kaja-yellow/40 px-1.5 py-0.5 text-[9px] font-bold text-kaja-yellow">
+              PRO
             </span>
           ) : null}
         </div>
@@ -242,11 +249,11 @@ export function Shell({
                         aria-selected={activo}
                         onClick={() => navegar(item.section)}
                         className={cn(
-                          'menu-item flex w-full items-center gap-3 rounded-kaja px-3 py-2.5 text-left text-sm font-semibold transition',
+                          'menu-item group flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm font-semibold transition-all duration-200',
                           'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-kaja-yellow/60',
                           activo
-                            ? 'bg-kaja-blue/15 text-kaja-blue shadow-[inset_3px_0_0_0_#38bdf8]'
-                            : 'text-slate-400 hover:bg-white/5 hover:text-white'
+                            ? 'bg-gradient-to-r from-kaja-blue/20 via-kaja-blue/10 to-transparent text-kaja-blue font-bold shadow-[inset_3px_0_0_0_#38bdf8]'
+                            : 'text-slate-400 hover:bg-slate-800/40 hover:text-white'
                         )}
                       >
                         <i className={`fa-solid ${item.icono} w-4 text-center`} aria-hidden="true" />
@@ -324,12 +331,13 @@ export function Shell({
             )}
           </div>
 
-          <div className="flex items-center gap-2 rounded-kaja border border-slate-700/60 bg-slate-900/50 px-3 py-1.5">
-            <span className="grid h-8 w-8 place-items-center rounded-full bg-kaja-blue/15 text-xs font-bold text-kaja-blue">
+          <div className="flex items-center gap-2.5 rounded-xl border border-slate-700/60 bg-slate-900/60 px-3 py-1.5 backdrop-blur-md shadow-sm">
+            <span className="relative grid h-8 w-8 place-items-center rounded-lg bg-gradient-to-br from-kaja-blue/25 to-kaja-blue/10 border border-kaja-blue/30 text-xs font-bold text-kaja-blue">
               {initials(usuarioLabel)}
+              <span className="absolute -bottom-0.5 -right-0.5 h-2 w-2 rounded-full bg-emerald-400 ring-2 ring-slate-900" />
             </span>
             <div className="hidden text-right sm:block">
-              <span className="block text-[10px] font-bold uppercase tracking-wide text-slate-400">
+              <span className="block text-[9px] font-extrabold uppercase tracking-wider text-kaja-yellow">
                 {rolLabel}
               </span>
               <strong className="block max-w-[160px] truncate text-xs text-white">{usuarioLabel}</strong>

@@ -713,20 +713,24 @@ export function SalesPage() {
             </span>
           </div>
 
-          <div className="rounded-kaja-lg border border-kaja-yellow/35 bg-gradient-to-br from-slate-950/90 to-slate-900/70 p-3 text-center shadow-[inset_0_0_28px_rgba(56,189,248,0.07)]">
-            <div className="text-[10px] font-bold uppercase tracking-[0.16em] text-slate-400">
+          <div className="relative overflow-hidden rounded-xl border border-kaja-yellow/50 bg-gradient-to-br from-slate-950 via-slate-900 to-slate-950 p-4 text-center shadow-[0_4px_20px_rgba(250,204,21,0.12)]">
+            <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-kaja-blue via-kaja-yellow to-emerald-400" />
+            <div className="text-[10px] font-extrabold uppercase tracking-[0.2em] text-kaja-yellow">
               Total a pagar
             </div>
-            <div className="mt-0.5 text-3xl font-extrabold text-white">{formatMoney(total)}</div>
-            <div className="mt-1 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-[11px] text-slate-400">
-              <span>
-                {itemsCount} {itemsCount === 1 ? 'artículo' : 'artículos'}
+            <div className="mt-1 font-mono text-4xl font-black tracking-tight text-white drop-shadow-[0_2px_10px_rgba(250,204,21,0.25)]">
+              {formatMoney(total)}
+            </div>
+            <div className="mt-2 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 border-t border-slate-800/80 pt-2 text-[11px] text-slate-400">
+              <span className="inline-flex items-center gap-1">
+                <i className="fa-solid fa-cart-shopping text-kaja-blue text-[10px]" aria-hidden="true" />
+                <span>{itemsCount} {itemsCount === 1 ? 'artículo' : 'artículos'}</span>
               </span>
               <span>
                 Subtotal <strong className="text-slate-200">{formatMoney(subtotal)}</strong>
               </span>
               <span>
-                IVA <strong className="text-slate-200">{formatMoney(iva)}</strong>
+                IVA (19%) <strong className="text-slate-200">{formatMoney(iva)}</strong>
               </span>
             </div>
           </div>

@@ -132,7 +132,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [state.token]);
 
   const companyLogin = useCallback(async (nit: string, password: string) => {
-    const res = await api.auth.companyLogin(nit, password);
+    let res;
+    try {
+      res = await api.auth.companyLogin(nit, password);
+    } catch (error) {
+      const status = (error as { status?: number })?.status;
+      if (status === 401) throw new Error('NIT o contraseña de empresa incorrectos.');
+      if (status === 403) throw new Error('La empresa está desactivada. Contacta al desarrollador.');
+      if (error instanceof Error && error.message) throw error;
+      throw new Error('No se pudo validar la empresa. Intenta de nuevo.');
+    }
     const empresa = res.empresa;
     localStorage.setItem('empresaSession', JSON.stringify(empresa));
     setCompanyValidated(true);
@@ -142,7 +151,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const login = useCallback(
     async (usuario: string, password: string, rolSeleccionado?: string) => {
-      const res = await api.auth.login(usuario, password);
+      let res;
+      try {
+        res = await api.auth.login(usuario, password);
+      } catch (error) {
+        const status = (error as { status?: number })?.status;
+        if (status === 401) throw new Error('Usuario o contraseña incorrectos.');
+        if (status === 403) throw new Error('Tu acceso está desactivado. Contacta al administrador.');
+        if (error instanceof Error && error.message) throw error;
+        throw new Error('No se pudo iniciar sesión. Intenta de nuevo.');
+      }
       const loggedUser = res.usuario || ({} as SessionUser);
       const userRole = String(loggedUser.rol || '').toUpperCase();
       const selected = String(rolSeleccionado || '').toUpperCase();
