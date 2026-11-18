@@ -7,7 +7,6 @@ const NAV = [
   { label: 'Calculadora', href: '#calculadora' },
   { label: 'Roles', href: '#roles' },
   { label: 'Planes', href: '#planes' },
-  { label: 'Pantallas', href: '#pantallas' },
   { label: 'FAQ', href: '#faq' }
 ];
 
@@ -135,9 +134,6 @@ export function LandingPage() {
   // Calculadora interactiva de ahorro
   const [ventasDia, setVentasDia] = useState(65);
   const [productosCount, setProductosCount] = useState(150);
-
-  // Tab de vista previa detallada
-  const [previewTab, setPreviewTab] = useState<'dashboard' | 'pos' | 'inventario' | 'factura'>('dashboard');
 
   useEffect(() => {
     if (isPaused) return;
@@ -270,40 +266,30 @@ export function LandingPage() {
           {/* Ambient glow behind preview */}
           <div className="absolute -inset-2 rounded-2xl bg-gradient-to-r from-kaja-blue/20 via-kaja-yellow/15 to-emerald-500/20 blur-xl opacity-60 transition duration-700 group-hover:opacity-90 pointer-events-none" />
 
-          {/* Floating badge 1: Stock en tiempo real */}
-          <div className="hidden sm:flex absolute -top-4 -left-4 z-20 items-center gap-2 rounded-full border border-emerald-500/40 bg-slate-900/90 px-3.5 py-1.5 shadow-xl backdrop-blur-md kaja-float">
-            <span className="relative flex h-2 w-2">
-              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
-              <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500" />
+          {/* Barra superior de pestañas con indicador en línea (sin traslapes ni letreros flotantes) */}
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <div className="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar">
+              {SCREENS.map((screen, idx) => (
+                <button
+                  key={screen.id}
+                  type="button"
+                  onClick={() => setHeroSlide(idx)}
+                  className={`flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold transition-all ${
+                    heroSlide === idx
+                      ? 'bg-kaja-blue text-slate-950 shadow-[0_0_15px_rgba(56,189,248,0.35)] scale-102 font-black'
+                      : 'bg-slate-900/80 border border-slate-800 text-slate-400 hover:text-white hover:border-slate-700'
+                  }`}
+                >
+                  <i className={`fa-solid ${screen.icon} text-xs`} />
+                  <span>{screen.label}</span>
+                </button>
+              ))}
+            </div>
+
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-emerald-400 bg-emerald-950/40 border border-emerald-500/30 px-2.5 py-1 rounded-full">
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
+              <span>Demostración en vivo</span>
             </span>
-            <span className="text-xs font-semibold text-slate-200">Stock sincronizado</span>
-            <span className="text-[10px] font-bold text-emerald-400 uppercase tracking-wider">En vivo</span>
-          </div>
-
-          {/* Floating badge 2: Facturación DIAN / Ventas */}
-          <div className="hidden sm:flex absolute -bottom-4 -right-3 z-20 items-center gap-2 rounded-full border border-kaja-yellow/40 bg-slate-900/90 px-3.5 py-1.5 shadow-xl backdrop-blur-md kaja-float-delayed">
-            <i className="fa-solid fa-receipt text-kaja-yellow text-xs" aria-hidden="true" />
-            <span className="text-xs font-semibold text-slate-200">Facturación & IVA</span>
-            <span className="rounded bg-kaja-yellow/20 px-1.5 py-0.5 text-[10px] font-bold text-kaja-yellow">19% Auto</span>
-          </div>
-
-          {/* Pestañas de pantallas arriba del marco */}
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-2 mb-2 no-scrollbar">
-            {SCREENS.map((screen, idx) => (
-              <button
-                key={screen.id}
-                type="button"
-                onClick={() => setHeroSlide(idx)}
-                className={`flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold transition-all ${
-                  heroSlide === idx
-                    ? 'bg-kaja-blue text-slate-950 shadow-[0_0_15px_rgba(56,189,248,0.35)] scale-102 font-black'
-                    : 'bg-slate-900/80 border border-slate-800 text-slate-400 hover:text-white hover:border-slate-700'
-                }`}
-              >
-                <i className={`fa-solid ${screen.icon} text-xs`} />
-                <span>{screen.label}</span>
-              </button>
-            ))}
           </div>
 
           <div
@@ -331,7 +317,6 @@ export function LandingPage() {
                 >
                   <i className={`fa-solid ${isPaused ? 'fa-play text-emerald-400' : 'fa-pause'}`} />
                 </button>
-                <span className="text-[10px] font-bold text-slate-500">v2.0</span>
               </div>
             </div>
 
@@ -699,54 +684,6 @@ export function LandingPage() {
         <p className="mt-4 text-center text-xs text-slate-500">
           La disponibilidad puede variar segun tu plan y configuracion. Contactanos para mas detalles.
         </p>
-      </section>
-
-      {/* VISTA PREVIA DETALLADA / PANTALLAS */}
-      <section id="pantallas" className="mx-auto max-w-6xl px-4 py-14">
-        <div className="mb-8 text-center">
-          <span className="text-xs font-bold uppercase tracking-[0.2em] text-kaja-blue">Demostración interactiva</span>
-          <h2 className="mt-2 font-display text-3xl font-semibold text-white">Así opera KAJA en vivo</h2>
-          <p className="mx-auto mt-2 max-w-2xl text-sm text-slate-400">
-            Explora las pantallas reales del sistema con datos de ejemplo navegables.
-          </p>
-
-          <div className="mt-5 inline-flex flex-wrap justify-center gap-1.5 rounded-2xl border border-slate-800 bg-slate-900/80 p-1.5 backdrop-blur-md">
-            {[
-              { id: 'dashboard', label: 'Dashboard & Reportes', icon: 'fa-chart-pie' },
-              { id: 'pos', label: 'Punto de Venta (POS)', icon: 'fa-cash-register' },
-              { id: 'inventario', label: 'Inventario & Stock', icon: 'fa-boxes-stacked' },
-              { id: 'factura', label: 'Factura Fiscal DIAN', icon: 'fa-receipt' }
-            ].map((tab) => (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setPreviewTab(tab.id as any)}
-                className={`rounded-xl px-4 py-2 text-xs font-bold transition-all flex items-center gap-2 ${
-                  previewTab === tab.id
-                    ? 'bg-kaja-yellow text-slate-950 font-black shadow-md scale-102'
-                    : 'text-slate-400 hover:text-white hover:bg-slate-800/60'
-                }`}
-              >
-                <i className={`fa-solid ${tab.icon}`} />
-                <span>{tab.label}</span>
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <div className="rounded-2xl border border-slate-700/80 bg-slate-950 shadow-2xl overflow-hidden p-2 sm:p-5">
-          <div className="h-[360px] sm:h-[440px] w-full">
-            {previewTab === 'dashboard' ? (
-              <DashboardScreen />
-            ) : previewTab === 'pos' ? (
-              <PosScreen />
-            ) : previewTab === 'inventario' ? (
-              <InventoryScreen />
-            ) : (
-              <InvoiceScreen />
-            )}
-          </div>
-        </div>
       </section>
 
       {/* CONTACTO */}

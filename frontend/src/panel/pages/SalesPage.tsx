@@ -687,7 +687,7 @@ export function SalesPage() {
                         <span>
                           {producto.codigo || 'Sin código'} · Stock {formatNumber(stock)}
                         </span>
-                        <span className="font-bold text-kaja-yellow">
+                        <span className="font-mono text-sm sm:text-base font-black text-kaja-yellow">
                           {formatMoney(producto.precio)}
                         </span>
                       </span>
@@ -713,24 +713,34 @@ export function SalesPage() {
             </span>
           </div>
 
-          <div className="relative overflow-hidden rounded-xl border border-kaja-yellow/50 bg-gradient-to-br from-slate-950 via-slate-900 to-slate-950 p-4 text-center shadow-[0_4px_20px_rgba(250,204,21,0.12)]">
-            <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-kaja-blue via-kaja-yellow to-emerald-400" />
-            <div className="text-[10px] font-extrabold uppercase tracking-[0.2em] text-kaja-yellow">
-              Total a pagar
+          {/* PANTALLA CLIENTE / TOTAL A PAGAR EN FORMATO GIGANTE */}
+          <div className="relative overflow-hidden rounded-2xl border-2 border-kaja-yellow/60 bg-gradient-to-br from-slate-950 via-slate-900 to-slate-950 p-5 text-center shadow-[0_8px_32px_rgba(250,204,21,0.22)]">
+            <div className="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-kaja-blue via-kaja-yellow to-emerald-400" />
+            <div className="flex items-center justify-between text-xs font-black uppercase tracking-[0.2em] text-kaja-yellow mb-1">
+              <span className="flex items-center gap-1.5">
+                <i className="fa-solid fa-desktop text-kaja-blue text-xs" aria-hidden="true" />
+                <span>PANTALLA CLIENTE</span>
+              </span>
+              <span className="rounded-full bg-kaja-yellow/20 border border-kaja-yellow/40 px-2 py-0.5 text-[10px] text-kaja-yellow font-extrabold">
+                TOTAL A PAGAR
+              </span>
             </div>
-            <div className="mt-1 font-mono text-4xl font-black tracking-tight text-white drop-shadow-[0_2px_10px_rgba(250,204,21,0.25)]">
+
+            {/* NÚMERO GIGANTE VISIBLE PARA EL CLIENTE Y EL CAJERO */}
+            <div className="my-2 font-mono text-5xl sm:text-6xl font-black tracking-tight text-white drop-shadow-[0_4px_22px_rgba(250,204,21,0.4)]">
               {formatMoney(total)}
             </div>
-            <div className="mt-2 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 border-t border-slate-800/80 pt-2 text-[11px] text-slate-400">
-              <span className="inline-flex items-center gap-1">
-                <i className="fa-solid fa-cart-shopping text-kaja-blue text-[10px]" aria-hidden="true" />
+
+            <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-1.5 border-t border-slate-800/80 pt-2.5 text-xs sm:text-sm text-slate-300">
+              <span className="inline-flex items-center gap-1.5 font-bold text-white">
+                <i className="fa-solid fa-cart-shopping text-kaja-blue text-xs" aria-hidden="true" />
                 <span>{itemsCount} {itemsCount === 1 ? 'artículo' : 'artículos'}</span>
               </span>
               <span>
-                Subtotal <strong className="text-slate-200">{formatMoney(subtotal)}</strong>
+                Subtotal: <strong className="text-white font-mono font-bold">{formatMoney(subtotal)}</strong>
               </span>
               <span>
-                IVA (19%) <strong className="text-slate-200">{formatMoney(iva)}</strong>
+                IVA (19%): <strong className="text-emerald-400 font-mono font-bold">{formatMoney(iva)}</strong>
               </span>
             </div>
           </div>
@@ -762,21 +772,36 @@ export function SalesPage() {
                 onChange={(event) => setRecibido(event.target.value)}
                 placeholder="$0"
                 disabled={!puedeCrear}
-                className="h-11 w-full rounded-kaja border border-slate-600/70 bg-slate-950/60 px-3 text-sm text-white placeholder:text-slate-500 focus:border-kaja-blue focus:outline-none focus:ring-2 focus:ring-kaja-blue/25 disabled:opacity-60"
+                className="h-11 w-full rounded-kaja border border-slate-600/70 bg-slate-950/60 px-3 text-lg font-mono font-bold text-white placeholder:text-slate-500 focus:border-kaja-blue focus:outline-none focus:ring-2 focus:ring-kaja-blue/25 disabled:opacity-60"
               />
-              <small
-                className={`mt-1 block text-[11px] font-bold ${
-                  cambio.tono === 'ok'
-                    ? 'text-emerald-300'
-                    : cambio.tono === 'falta'
-                      ? 'text-amber-300'
-                      : 'text-slate-500'
+            </label>
+          </div>
+
+          {/* VUELTO / CAMBIO EN FORMATO GIGANTE CUANDO SE INGRESA EFECTIVO */}
+          {recibidoNumero > 0 ? (
+            <div
+              className={`mt-2.5 rounded-xl border-2 p-3 text-center transition-all ${
+                cambio.tono === 'ok'
+                  ? 'border-emerald-500/70 bg-emerald-950/60 shadow-[0_0_24px_rgba(16,185,129,0.2)]'
+                  : 'border-amber-500/70 bg-amber-950/60 shadow-[0_0_24px_rgba(245,158,11,0.2)]'
+              }`}
+            >
+              <span
+                className={`text-[11px] font-black uppercase tracking-wider block ${
+                  cambio.tono === 'ok' ? 'text-emerald-300' : 'text-amber-300'
+                }`}
+              >
+                {cambio.tono === 'ok' ? 'Vuelto / Cambio a entregar' : 'Dinero faltante'}
+              </span>
+              <div
+                className={`mt-0.5 font-mono text-3xl sm:text-4xl font-black ${
+                  cambio.tono === 'ok' ? 'text-emerald-400 drop-shadow-[0_2px_12px_rgba(16,185,129,0.4)]' : 'text-amber-400'
                 }`}
               >
                 {cambio.texto}
-              </small>
-            </label>
-          </div>
+              </div>
+            </div>
+          ) : null}
 
           <div className="mt-3 flex-1 overflow-y-auto" style={{ maxHeight: '30vh' }}>
             {cart.length === 0 ? (
@@ -790,14 +815,15 @@ export function SalesPage() {
                     key={item.id}
                     className="flex items-center justify-between gap-2 rounded-kaja border border-slate-700/70 bg-slate-950/50 px-3 py-2"
                   >
-                    <div className="min-w-0">
-                      <strong className="block truncate text-[13px] text-slate-100">
+                    <div className="min-w-0 flex-1">
+                      <strong className="block truncate text-sm font-bold text-white">
                         {item.nombre}
                       </strong>
-                      <small className="text-[11px] text-slate-400">
-                        {item.cantidad} × {formatMoney(item.precio)} ={' '}
-                        <b className="text-slate-200">{formatMoney(item.precio * item.cantidad)}</b>
-                      </small>
+                      <div className="text-xs text-slate-300 font-mono mt-0.5 flex items-baseline gap-2">
+                        <span className="text-slate-400">{item.cantidad} × {formatMoney(item.precio)}</span>
+                        <span className="text-slate-500">=</span>
+                        <b className="text-kaja-yellow font-black text-sm sm:text-base">{formatMoney(item.precio * item.cantidad)}</b>
+                      </div>
                     </div>
                     <div className="flex shrink-0 items-center gap-1.5">
                       <button

@@ -131,7 +131,7 @@ export function LoginPage() {
             />
           </div>
           <span className="rounded-full border border-kaja-blue/40 bg-kaja-blue/10 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-kaja-blue backdrop-blur-md">
-            v2.0 Producción
+            Acceso Corporativo
           </span>
         </div>
 
@@ -344,6 +344,19 @@ export function LoginPage() {
                   onChange={(e) => setCompanyPassword(e.target.value)}
                   autoComplete="current-password"
                 />
+                <div className="flex items-center justify-between text-xs pt-1">
+                  <span className="text-slate-400">¿Deseas probar el sistema?</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setNit('900123456');
+                      setCompanyPassword('empresa123');
+                    }}
+                    className="text-kaja-blue hover:text-kaja-yellow hover:underline transition font-semibold"
+                  >
+                    Cargar NIT de prueba
+                  </button>
+                </div>
                 <Button type="submit" fullWidth loading={companyLoading} className="mt-2">
                   <i className="fa-solid fa-key text-xs mr-1" aria-hidden="true" /> Validar Empresa
                 </Button>

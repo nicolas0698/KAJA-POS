@@ -168,9 +168,9 @@ export function InvoiceTicket({
           <span>IVA (19%)</span>
           <strong>{formatMoney(iva)}</strong>
         </div>
-        <div className="mt-1 flex justify-between border-t border-slate-600/60 pt-2 text-base font-extrabold text-kaja-yellow">
-          <span>TOTAL A PAGAR</span>
-          <strong>{formatMoney(total)}</strong>
+        <div className="mt-2 flex items-baseline justify-between border-t-2 border-slate-600/80 pt-2 text-lg sm:text-2xl font-black text-kaja-yellow font-mono">
+          <span className="text-sm sm:text-base font-sans font-bold">TOTAL A PAGAR</span>
+          <span>{formatMoney(total)}</span>
         </div>
       </div>
 

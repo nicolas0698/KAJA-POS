@@ -277,8 +277,8 @@ export function PosScreen() {
             </div>
 
             <div className="flex items-baseline justify-between mt-1 pt-1 border-t border-slate-800">
-              <span className="text-xs font-bold text-kaja-yellow">TOTAL</span>
-              <span className="text-lg font-black text-white font-mono drop-shadow-[0_2px_8px_rgba(250,204,21,0.3)]">
+              <span className="text-xs font-bold text-kaja-yellow">TOTAL A PAGAR</span>
+              <span className="text-xl sm:text-2xl font-black text-white font-mono drop-shadow-[0_2px_8px_rgba(250,204,21,0.35)]">
                 ${total.toLocaleString('es-CO')}
               </span>
             </div>
