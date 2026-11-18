@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react';
+import { DashboardScreen, PosScreen, InventoryScreen, InvoiceScreen } from './AppScreens';
 
 const NAV = [
   { label: 'Inicio', href: '#inicio' },
-  { label: 'Modulos', href: '#modulos' },
-  { label: 'Como funciona', href: '#como-funciona' },
+  { label: 'Módulos', href: '#modulos' },
+  { label: 'Calculadora', href: '#calculadora' },
   { label: 'Roles', href: '#roles' },
   { label: 'Planes', href: '#planes' },
+  { label: 'Pantallas', href: '#pantallas' },
   { label: 'FAQ', href: '#faq' }
 ];
 
@@ -17,6 +19,41 @@ function BotonWhatsApp() {
   ...
 }
 */
+
+const SCREENS = [
+  {
+    id: 'dashboard',
+    label: 'Dashboard',
+    badge: 'En vivo',
+    icon: 'fa-chart-pie',
+    desc: 'Métricas, ventas por día y utilidades en tiempo real',
+    component: DashboardScreen
+  },
+  {
+    id: 'pos',
+    label: 'Punto de Venta',
+    badge: 'POS & Caja',
+    icon: 'fa-cash-register',
+    desc: 'Búsqueda, escáner, carrito y múltiples medios de pago',
+    component: PosScreen
+  },
+  {
+    id: 'inventario',
+    label: 'Inventario',
+    badge: 'Control Stock',
+    icon: 'fa-boxes-stacked',
+    desc: 'Alertas de nivel crítico, precios y márgenes comerciales',
+    component: InventoryScreen
+  },
+  {
+    id: 'factura',
+    label: 'Factura DIAN',
+    badge: 'Ticket Fiscal',
+    icon: 'fa-receipt',
+    desc: 'Ticket térmico, cálculo automático de IVA (19%) y CUFE',
+    component: InvoiceScreen
+  }
+];
 
 const MODULES = [
   {
@@ -89,24 +126,26 @@ const ADVANTAGES = [
   }
 ];
 
-const HERO_IMAGES = [
-  { src: '/landing/assets/kaja-hero-01.webp', alt: 'Dashboard de KAJA con KPIs y gráficos' },
-  { src: '/landing/assets/kaja-hero-02.webp', alt: 'Inventario de KAJA con productos y stock' },
-  { src: '/landing/assets/kaja-hero-03.webp', alt: 'Ventas y facturación en KAJA' }
-];
-// SLIDES ya no se usa (mockup reemplazado por slider de imagenes reales)
-
-// TONOS ya no se usa (mockup reemplazado por slider de imagenes reales)
-
 export function LandingPage() {
   const [heroSlide, setHeroSlide] = useState(0);
+  const [isPaused, setIsPaused] = useState(false);
   const [menu, setMenu] = useState(false);
   const [moduloActivo, setModuloActivo] = useState<(typeof MODULES)[number] | null>(null);
 
+  // Calculadora interactiva de ahorro
+  const [ventasDia, setVentasDia] = useState(65);
+  const [productosCount, setProductosCount] = useState(150);
+
+  // Tab de vista previa detallada
+  const [previewTab, setPreviewTab] = useState<'dashboard' | 'pos' | 'inventario' | 'factura'>('dashboard');
+
   useEffect(() => {
-    const timer = window.setInterval(() => setHeroSlide((s) => (s + 1) % HERO_IMAGES.length), 4500);
+    if (isPaused) return;
+    const timer = window.setInterval(() => {
+      setHeroSlide((s) => (s + 1) % SCREENS.length);
+    }, 5000);
     return () => window.clearInterval(timer);
-  }, []);
+  }, [isPaused]);
 
   // actual ya no se usa (mockup reemplazado por slider de imagenes reales)
 
@@ -226,7 +265,7 @@ export function LandingPage() {
           </div>
         </div>
 
-        {/* Slider de imagenes reales del sistema en marco tipo app */}
+        {/* Slider interactivo con pantallas reales de la app */}
         <div className="relative group">
           {/* Ambient glow behind preview */}
           <div className="absolute -inset-2 rounded-2xl bg-gradient-to-r from-kaja-blue/20 via-kaja-yellow/15 to-emerald-500/20 blur-xl opacity-60 transition duration-700 group-hover:opacity-90 pointer-events-none" />
@@ -248,9 +287,32 @@ export function LandingPage() {
             <span className="rounded bg-kaja-yellow/20 px-1.5 py-0.5 text-[10px] font-bold text-kaja-yellow">19% Auto</span>
           </div>
 
-          <div className="relative overflow-hidden rounded-2xl border border-slate-700/80 bg-slate-950/90 shadow-2xl backdrop-blur-xl">
+          {/* Pestañas de pantallas arriba del marco */}
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-2 mb-2 no-scrollbar">
+            {SCREENS.map((screen, idx) => (
+              <button
+                key={screen.id}
+                type="button"
+                onClick={() => setHeroSlide(idx)}
+                className={`flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold transition-all ${
+                  heroSlide === idx
+                    ? 'bg-kaja-blue text-slate-950 shadow-[0_0_15px_rgba(56,189,248,0.35)] scale-102 font-black'
+                    : 'bg-slate-900/80 border border-slate-800 text-slate-400 hover:text-white hover:border-slate-700'
+                }`}
+              >
+                <i className={`fa-solid ${screen.icon} text-xs`} />
+                <span>{screen.label}</span>
+              </button>
+            ))}
+          </div>
+
+          <div
+            className="relative overflow-hidden rounded-2xl border border-slate-700/80 bg-slate-950 shadow-2xl backdrop-blur-xl"
+            onMouseEnter={() => setIsPaused(true)}
+            onMouseLeave={() => setIsPaused(false)}
+          >
             {/* Window title bar mockup */}
-            <div className="flex items-center justify-between border-b border-slate-800/80 bg-slate-900/80 px-4 py-2.5">
+            <div className="flex items-center justify-between border-b border-slate-800/80 bg-slate-900/90 px-4 py-2.5">
               <div className="flex items-center gap-1.5">
                 <span className="h-2.5 w-2.5 rounded-full bg-rose-500/80" />
                 <span className="h-2.5 w-2.5 rounded-full bg-amber-500/80" />
@@ -258,54 +320,75 @@ export function LandingPage() {
               </div>
               <div className="flex items-center gap-1.5 rounded-md border border-slate-800 bg-slate-950/70 px-3 py-0.5 text-[11px] font-medium text-slate-400">
                 <i className="fa-solid fa-lock text-[10px] text-emerald-400" aria-hidden="true" />
-                <span>app.kaja.com/panel</span>
+                <span>app.kaja.com/panel · {SCREENS[heroSlide].label}</span>
               </div>
-              <div className="flex items-center gap-1 text-[11px] text-slate-500">
-                <span className="inline-block h-1.5 w-1.5 rounded-full bg-kaja-blue" />
-                <span>v2.0</span>
-              </div>
-            </div>
-
-            <div className="relative aspect-[16/9] w-full bg-slate-950">
-              <div className="absolute inset-0 flex flex-col items-center justify-center bg-gradient-to-br from-slate-900 via-slate-950 to-slate-900 p-6 text-center">
-                <span className="grid h-16 w-16 place-items-center rounded-2xl bg-kaja-blue/15 text-3xl text-kaja-blue shadow-inner">
-                  <i className="fa-solid fa-desktop" aria-hidden="true" />
-                </span>
-                <h3 className="mt-4 text-lg font-semibold text-white">Vista previa del sistema</h3>
-                <p className="mt-2 max-w-md text-sm text-slate-400">
-                  Coloca capturas en <span className="font-mono text-xs text-kaja-yellow">frontend/public/landing/assets/</span> como <span className="font-mono text-xs">kaja-hero-01.webp</span>.
-                </p>
-              </div>
-              {HERO_IMAGES.map((img, index) => (
-                <img
-                  key={img.src}
-                  src={img.src}
-                  alt={img.alt}
-                  loading={index === 0 ? 'eager' : 'lazy'}
-                  decoding="async"
-                  className={`absolute inset-0 h-full w-full object-cover object-top transition-opacity duration-500 ${
-                    index === heroSlide ? 'opacity-100' : 'opacity-0 pointer-events-none'
-                  }`}
-                  onError={(e) => {
-                    (e.currentTarget as HTMLImageElement).style.display = 'none';
-                  }}
-                />
-              ))}
-              <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-slate-950/40 to-transparent" />
-            </div>
-
-            <div className="flex items-center justify-center gap-2 border-t border-slate-800/80 bg-slate-900/50 px-4 py-2.5">
-              {HERO_IMAGES.map((img, index) => (
+              <div className="flex items-center gap-2">
                 <button
-                  key={img.src}
                   type="button"
-                  aria-label={`Ver ${img.alt}`}
-                  onClick={() => setHeroSlide(index)}
-                  className={`h-1.5 rounded-full transition-all ${
-                    index === heroSlide ? 'w-6 bg-kaja-yellow' : 'w-2 bg-slate-600 hover:bg-slate-400'
-                  }`}
-                />
-              ))}
+                  onClick={() => setIsPaused(!isPaused)}
+                  title={isPaused ? "Reanudar rotación" : "Pausar rotación"}
+                  className="text-slate-400 hover:text-kaja-yellow text-xs transition"
+                >
+                  <i className={`fa-solid ${isPaused ? 'fa-play text-emerald-400' : 'fa-pause'}`} />
+                </button>
+                <span className="text-[10px] font-bold text-slate-500">v2.0</span>
+              </div>
+            </div>
+
+            {/* Pantallas reales activas */}
+            <div className="relative aspect-[16/11] sm:aspect-[16/10] w-full bg-slate-950 overflow-hidden">
+              {SCREENS.map((screen, idx) => {
+                const ScreenComp = screen.component;
+                const isActive = heroSlide === idx;
+                return (
+                  <div
+                    key={screen.id}
+                    className={`absolute inset-0 h-full w-full transition-opacity duration-300 ${
+                      isActive ? 'opacity-100 z-10' : 'opacity-0 pointer-events-none z-0'
+                    }`}
+                  >
+                    <ScreenComp />
+                  </div>
+                );
+              })}
+
+              {/* Controles de navegación laterales < y > */}
+              <button
+                type="button"
+                onClick={() => setHeroSlide((s) => (s - 1 + SCREENS.length) % SCREENS.length)}
+                aria-label="Pantalla anterior"
+                className="absolute left-2 top-1/2 -translate-y-1/2 z-20 grid h-8 w-8 place-items-center rounded-full bg-slate-950/80 border border-slate-700/80 text-white hover:bg-kaja-blue hover:text-slate-950 hover:border-kaja-blue transition shadow-lg"
+              >
+                <i className="fa-solid fa-chevron-left text-xs" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setHeroSlide((s) => (s + 1) % SCREENS.length)}
+                aria-label="Pantalla siguiente"
+                className="absolute right-2 top-1/2 -translate-y-1/2 z-20 grid h-8 w-8 place-items-center rounded-full bg-slate-950/80 border border-slate-700/80 text-white hover:bg-kaja-blue hover:text-slate-950 hover:border-kaja-blue transition shadow-lg"
+              >
+                <i className="fa-solid fa-chevron-right text-xs" />
+              </button>
+            </div>
+
+            {/* Footer mockup con temporizador e indicadores */}
+            <div className="flex items-center justify-between border-t border-slate-800/80 bg-slate-900/60 px-4 py-2">
+              <span className="text-[10px] text-slate-400">
+                {isPaused ? '⏸ Pausado (mueve el mouse fuera para continuar)' : '▶ Rotación en vivo cada 5s'}
+              </span>
+              <div className="flex items-center gap-1.5">
+                {SCREENS.map((_, index) => (
+                  <button
+                    key={index}
+                    type="button"
+                    aria-label={`Ver ${SCREENS[index].label}`}
+                    onClick={() => setHeroSlide(index)}
+                    className={`h-1.5 rounded-full transition-all ${
+                      index === heroSlide ? 'w-6 bg-kaja-yellow' : 'w-2 bg-slate-600 hover:bg-slate-400'
+                    }`}
+                  />
+                ))}
+              </div>
             </div>
           </div>
         </div>
@@ -465,6 +548,120 @@ export function LandingPage() {
         </div>
       </section>
 
+      {/* CALCULADORA INTERACTIVA DE AHORRO Y ROI */}
+      <section id="calculadora" className="mx-auto max-w-6xl px-4 py-14">
+        <div className="kaja-panel border-kaja-blue/40 bg-gradient-to-b from-slate-900/90 to-slate-950/90 p-6 sm:p-10 shadow-[0_8px_32px_rgba(56,189,248,0.08)]">
+          <div className="mb-8 text-center">
+            <span className="text-xs font-bold uppercase tracking-[0.2em] text-kaja-blue">
+              Diagnóstico en tiempo real
+            </span>
+            <h2 className="mt-2 font-display text-3xl font-semibold text-white sm:text-4xl">
+              Calcula cuánto tiempo y dinero ahorras con KAJA
+            </h2>
+            <p className="mx-auto mt-2 max-w-2xl text-sm text-slate-400">
+              Ajusta el volumen diario de tu negocio para estimar el impacto en horas de cuadre y control de stock.
+            </p>
+          </div>
+
+          <div className="grid gap-8 lg:grid-cols-12 items-center">
+            {/* Controles / Sliders */}
+            <div className="lg:col-span-7 space-y-6">
+              <div>
+                <div className="flex items-center justify-between text-sm mb-2">
+                  <span className="font-bold text-white flex items-center gap-2">
+                    <i className="fa-solid fa-cash-register text-kaja-yellow" /> Ventas promedio al día:
+                  </span>
+                  <span className="font-mono text-base font-black text-kaja-yellow bg-kaja-yellow/10 border border-kaja-yellow/30 px-2.5 py-0.5 rounded-lg">
+                    {ventasDia} ventas/día
+                  </span>
+                </div>
+                <input
+                  type="range"
+                  min="10"
+                  max="400"
+                  step="5"
+                  value={ventasDia}
+                  onChange={(e) => setVentasDia(Number(e.target.value))}
+                  className="w-full accent-kaja-yellow cursor-pointer h-2 bg-slate-800 rounded-lg"
+                />
+                <div className="flex justify-between text-[10px] text-slate-500 mt-1">
+                  <span>10 (Comercio pequeño)</span>
+                  <span>150 (Mediano)</span>
+                  <span>400+ (Alto flujo)</span>
+                </div>
+              </div>
+
+              <div>
+                <div className="flex items-center justify-between text-sm mb-2">
+                  <span className="font-bold text-white flex items-center gap-2">
+                    <i className="fa-solid fa-boxes-stacked text-kaja-blue" /> Productos activos en catálogo:
+                  </span>
+                  <span className="font-mono text-base font-black text-kaja-blue bg-kaja-blue/10 border border-kaja-blue/30 px-2.5 py-0.5 rounded-lg">
+                    {productosCount} referencias
+                  </span>
+                </div>
+                <input
+                  type="range"
+                  min="20"
+                  max="1500"
+                  step="20"
+                  value={productosCount}
+                  onChange={(e) => setProductosCount(Number(e.target.value))}
+                  className="w-full accent-kaja-blue cursor-pointer h-2 bg-slate-800 rounded-lg"
+                />
+                <div className="flex justify-between text-[10px] text-slate-500 mt-1">
+                  <span>20 productos</span>
+                  <span>500 productos</span>
+                  <span>1.500+ referencias</span>
+                </div>
+              </div>
+            </div>
+
+            {/* Resultados / Métricas calculadas */}
+            <div className="lg:col-span-5 rounded-xl border border-slate-700/80 bg-slate-950/80 p-5 space-y-4">
+              <div>
+                <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">
+                  Tiempo ahorrado en cuadres y cierre
+                </span>
+                <div className="text-2xl sm:text-3xl font-black text-emerald-400 mt-0.5">
+                  ~{Math.round(ventasDia * 0.12 + 10)} horas / mes
+                </div>
+                <p className="text-[11px] text-slate-400 mt-1">
+                  Cierres de turno automáticos y cálculo de base sin hojas de papel.
+                </p>
+              </div>
+
+              <div className="border-t border-slate-800/80 pt-3">
+                <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">
+                  Pérdidas y quiebres prevenidos
+                </span>
+                <div className="text-xl sm:text-2xl font-black text-kaja-yellow mt-0.5">
+                  ~${Math.round(ventasDia * 30 * 650).toLocaleString('es-CO')} COP / mes
+                </div>
+                <p className="text-[11px] text-slate-400 mt-1">
+                  Alertas tempranas de stock mínimo y control de mermas por producto.
+                </p>
+              </div>
+
+              <div className="border-t border-slate-800/80 pt-3 flex items-center justify-between">
+                <div>
+                  <span className="text-[10px] text-slate-400 uppercase font-bold block">Plan recomendado:</span>
+                  <strong className="text-sm font-black text-white">
+                    {productosCount > 50 || ventasDia > 60 ? 'Plan PRO (Ilimitado)' : 'Plan FREE (Inicial)'}
+                  </strong>
+                </div>
+                <a
+                  href="/panel/"
+                  className="rounded-kaja bg-kaja-yellow px-4 py-2 text-xs font-bold text-slate-950 hover:bg-kaja-yellow-strong transition shadow-sm"
+                >
+                  Probar ahora
+                </a>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
       {/* PLANES */}
       <section id="planes" className="mx-auto max-w-6xl px-4 py-14">
         <div className="mb-8 text-center">
@@ -504,41 +701,50 @@ export function LandingPage() {
         </p>
       </section>
 
-      {/* VISTA PREVIA */}
-      <section className="mx-auto max-w-6xl px-4 py-14">
+      {/* VISTA PREVIA DETALLADA / PANTALLAS */}
+      <section id="pantallas" className="mx-auto max-w-6xl px-4 py-14">
         <div className="mb-8 text-center">
-          <span className="text-xs font-bold uppercase tracking-[0.2em] text-kaja-blue">Vista previa</span>
-          <h2 className="mt-2 font-display text-3xl font-semibold text-white">Así se ve KAJA en acción</h2>
+          <span className="text-xs font-bold uppercase tracking-[0.2em] text-kaja-blue">Demostración interactiva</span>
+          <h2 className="mt-2 font-display text-3xl font-semibold text-white">Así opera KAJA en vivo</h2>
           <p className="mx-auto mt-2 max-w-2xl text-sm text-slate-400">
-            Capturas reales del panel: dashboard, inventario y más.
+            Explora las pantallas reales del sistema con datos de ejemplo navegables.
           </p>
-        </div>
-        <div className="grid gap-4 md:grid-cols-2">
-          <div className="kaja-panel overflow-hidden p-0 transition-transform duration-300 hover:-translate-y-1">
-            <img
-              src="/landing/assets/preview-dashboard.webp"
-              alt="Dashboard de KAJA con KPIs y gráficos"
-              loading="lazy"
-              className="h-64 w-full object-cover object-top"
-              onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }}
-            />
-            <div className="p-4">
-              <h3 className="text-base font-semibold text-white">Dashboard</h3>
-              <p className="text-xs text-slate-400">KPIs, gráficos y alertas en tiempo real.</p>
-            </div>
+
+          <div className="mt-5 inline-flex flex-wrap justify-center gap-1.5 rounded-2xl border border-slate-800 bg-slate-900/80 p-1.5 backdrop-blur-md">
+            {[
+              { id: 'dashboard', label: 'Dashboard & Reportes', icon: 'fa-chart-pie' },
+              { id: 'pos', label: 'Punto de Venta (POS)', icon: 'fa-cash-register' },
+              { id: 'inventario', label: 'Inventario & Stock', icon: 'fa-boxes-stacked' },
+              { id: 'factura', label: 'Factura Fiscal DIAN', icon: 'fa-receipt' }
+            ].map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setPreviewTab(tab.id as any)}
+                className={`rounded-xl px-4 py-2 text-xs font-bold transition-all flex items-center gap-2 ${
+                  previewTab === tab.id
+                    ? 'bg-kaja-yellow text-slate-950 font-black shadow-md scale-102'
+                    : 'text-slate-400 hover:text-white hover:bg-slate-800/60'
+                }`}
+              >
+                <i className={`fa-solid ${tab.icon}`} />
+                <span>{tab.label}</span>
+              </button>
+            ))}
           </div>
-          <div className="kaja-panel overflow-hidden p-0 transition-transform duration-300 hover:-translate-y-1">
-            <img
-              src="/landing/assets/preview-inventory.webp"
-              alt="Tabla de inventario de KAJA"
-              loading="lazy"
-              className="h-64 w-full object-cover object-top"
-              onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }}
-            />
-            <div className="p-4">
-              <h3 className="text-base font-semibold text-white">Inventario</h3>
-              <p className="text-xs text-slate-400">Productos, stock y precios ordenados.</p>
-            </div>
+        </div>
+
+        <div className="rounded-2xl border border-slate-700/80 bg-slate-950 shadow-2xl overflow-hidden p-2 sm:p-5">
+          <div className="h-[360px] sm:h-[440px] w-full">
+            {previewTab === 'dashboard' ? (
+              <DashboardScreen />
+            ) : previewTab === 'pos' ? (
+              <PosScreen />
+            ) : previewTab === 'inventario' ? (
+              <InventoryScreen />
+            ) : (
+              <InvoiceScreen />
+            )}
           </div>
         </div>
       </section>
