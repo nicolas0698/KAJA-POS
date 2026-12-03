@@ -151,8 +151,8 @@ const asignar = async (empresaId, { desde, hasta, celdas }) => {
     const conn = await conexion.getConnection();
     try {
         /* LOTE 1: de una sola vez, que usuarios del lote pertenecen a la empresa.
-           Expandimos manualmente el IN (?) porque mysql2/promise no lo
-           aplanza automático cuando pasamos un array como parámetro único. */
+           Expandimos manualmente el IN (?) porque el adaptador pg no
+           aplana automáticamente cuando pasamos un array como parámetro único. */
         const placeholders = usuarioIds.map(() => '?').join(', ');
         const [usuarios] = await conn.query(
             `SELECT id FROM usuarios WHERE empresa_id = ? AND id IN (${placeholders})`,

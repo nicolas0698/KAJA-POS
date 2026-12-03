@@ -1,6 +1,6 @@
 const express = require('express');
 const rateLimit = require('express-rate-limit');
-const { login, companyLogin, me, changePassword, forgotPassword, resetPassword } = require('../controllers/authController');
+const { login, companyLogin, me, changePassword, forgotPassword, resetPassword, mfaSetup, mfaVerify, mfaDisable, mfaStatus } = require('../controllers/authController');
 const authMiddleware = require('../middlewares/authMiddleware');
 const { validate, z } = require('../middlewares/validate');
 
@@ -19,7 +19,12 @@ const limitadorCredenciales = rateLimit({
 
 const loginSchema = z.object({
   usuario: z.string().min(1).max(80),
-  password: z.string().min(1).max(200)
+  password: z.string().min(1).max(200),
+  mfa_code: z.string().min(6).max(20).optional()
+});
+
+const mfaCodeSchema = z.object({
+  code: z.string().min(6).max(20)
 });
 
 const companyLoginSchema = z.object({
@@ -50,5 +55,11 @@ router.post('/reset-password', limitadorCredenciales, validate({ body: resetSche
 /* SESION ACTIVA Y CAMBIO DE CONTRASENA PROPIA */
 router.get('/me', authMiddleware, me);
 router.patch('/password', authMiddleware, validate({ body: changePasswordSchema }), changePassword);
+
+/* MFA TOTP */
+router.get('/mfa/status', authMiddleware, mfaStatus);
+router.post('/mfa/setup', authMiddleware, mfaSetup);
+router.post('/mfa/verify', authMiddleware, validate({ body: mfaCodeSchema }), mfaVerify);
+router.post('/mfa/disable', authMiddleware, validate({ body: mfaCodeSchema }), mfaDisable);
 
 module.exports = router;

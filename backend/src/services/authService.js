@@ -76,8 +76,6 @@ const verifyPassword = async (password, storedHash) => {
 };
 
 /* OBTIENE LOS PERMISOS DEL ROL PARA QUE permisoMiddleware PUEDA VALIDARLOS */
-/* Roles cuyos permisos por defecto ya se re-sembraron en este proceso (5.4). */
-const rolesSembrados = new Set();
 const obtenerPermisos = async (rolId, rolNombre) => {
     const roleName = String(rolNombre || '').trim().toUpperCase();
     const [rows] = await conexion.query(
@@ -99,10 +97,12 @@ const obtenerPermisos = async (rolId, rolNombre) => {
 
 };
 
-const login = async (usuario, password) => {
+const totp = require('../utils/totp');
+
+const login = async (usuario, password, mfaCode) => {
     const [rows] = await conexion.query(
         `SELECT u.id, u.usuario, u.password, u.rol, u.rol_id, u.empresa_id, u.activo,
-                u.nombre, u.email,
+                u.nombre, u.email, u.mfa_secret, u.mfa_enabled, u.mfa_recovery_codes,
                 e.nombre AS empresa_nombre, e.nit AS empresa_nit, e.activo AS empresa_activa
          FROM usuarios u
          LEFT JOIN empresas e ON e.id = u.empresa_id
@@ -125,6 +125,25 @@ const login = async (usuario, password) => {
 
     const passwordValida = await verifyPassword(password, user.password);
     if (!passwordValida) throw new Error(CREDENCIALES_INVALIDAS);
+
+    /* MFA: si está activo, exigir código TOTP o código de recuperación. */
+    if (Number(user.mfa_enabled) === 1 && user.mfa_secret) {
+        const codigo = String(mfaCode || '').trim();
+        if (!codigo) {
+            throw Object.assign(new Error('MFA_REQUERIDO'), { status: 401, codigo: 'MFA_REQUERIDO' });
+        }
+        const validoTotp = totp.verificarCodigo(user.mfa_secret, codigo);
+        let usadoRecuperacion = false;
+        const hashes = String(user.mfa_recovery_codes || '').split(',').filter(Boolean);
+        if (!validoTotp && totp.verificarRecuperacion(hashes, codigo)) {
+            usadoRecuperacion = true;
+            const restantes = hashes.filter((h) => h !== totp.hashCodigo(codigo.toUpperCase()));
+            await conexion.query('UPDATE usuarios SET mfa_recovery_codes = ? WHERE id = ?', [restantes.join(','), user.id]);
+        }
+        if (!validoTotp && !usadoRecuperacion) {
+            throw new Error(CREDENCIALES_INVALIDAS);
+        }
+    }
 
     const rol = String(user.rol || '').toUpperCase();
     const permisos = await obtenerPermisos(user.rol_id, rol);
@@ -254,8 +273,50 @@ const changePassword = async (usuarioId, password, passwordActual) => {
     return { ok: true };
 };
 
+const mfaSetup = async (usuarioId) => {
+    const secret = totp.generarSecreto();
+    await conexion.query(
+        'UPDATE usuarios SET mfa_secret = ?, mfa_enabled = 0, mfa_recovery_codes = NULL WHERE id = ?',
+        [secret, usuarioId]
+    );
+    const [rows] = await conexion.query('SELECT usuario FROM usuarios WHERE id = ? LIMIT 1', [usuarioId]);
+    return { secret, otpauth_url: totp.otpauthUrl(secret, rows[0]?.usuario || 'usuario') };
+};
+
+const mfaVerify = async (usuarioId, code) => {
+    const [rows] = await conexion.query('SELECT mfa_secret FROM usuarios WHERE id = ? LIMIT 1', [usuarioId]);
+    if (!rows.length || !rows[0].mfa_secret) throw new Error('MFA no iniciado');
+    if (!totp.verificarCodigo(rows[0].mfa_secret, code)) throw new Error('Código inválido');
+    const codigos = totp.generarCodigos();
+    const hashes = codigos.map(totp.hashCodigo);
+    await conexion.query('UPDATE usuarios SET mfa_enabled = 1, mfa_recovery_codes = ? WHERE id = ?', [hashes.join(','), usuarioId]);
+    return { recovery_codes: codigos };
+};
+
+const mfaDisable = async (usuarioId, code) => {
+    const [rows] = await conexion.query('SELECT mfa_secret, mfa_enabled, mfa_recovery_codes FROM usuarios WHERE id = ? LIMIT 1', [usuarioId]);
+    if (!rows.length) throw new Error('Usuario no encontrado');
+    const user = rows[0];
+    const hashes = String(user.mfa_recovery_codes || '').split(',').filter(Boolean);
+    const valido = Number(user.mfa_enabled) === 1 && (
+        totp.verificarCodigo(user.mfa_secret, code) || totp.verificarRecuperacion(hashes, code)
+    );
+    if (!valido) throw new Error('Código inválido');
+    await conexion.query('UPDATE usuarios SET mfa_enabled = 0, mfa_secret = NULL, mfa_recovery_codes = NULL WHERE id = ?', [usuarioId]);
+    return { ok: true };
+};
+
+const mfaStatus = async (usuarioId) => {
+    const [rows] = await conexion.query('SELECT mfa_enabled FROM usuarios WHERE id = ? LIMIT 1', [usuarioId]);
+    return { enabled: Number(rows[0]?.mfa_enabled || 0) === 1 };
+};
+
 module.exports = {
     login,
     validateCompany,
-    changePassword
+    changePassword,
+    mfaSetup,
+    mfaVerify,
+    mfaDisable,
+    mfaStatus
 };

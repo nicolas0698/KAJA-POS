@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { api, ApiError } from '../../lib/api';
-import type { Categoria, Producto } from '../../lib/types';
-import { formatMoney, formatNumber, toNumber } from '../../lib/format';
+import type { Categoria, MovimientoInventario, Producto } from '../../lib/types';
+import { formatDateTime, formatMoney, formatNumber, toNumber } from '../../lib/format';
 import { inferCategoryIcon, isFaClass } from '../../lib/categories';
 import { useProducts, useCategories } from '../hooks/useInventario';
 import { useAuth } from '../store/auth';
@@ -17,6 +17,7 @@ import {
   Textarea,
   useToast
 } from '../components/ui';
+import { CameraScanner } from '../components/CameraScanner';
 
 /* =========================================================================
    INVENTARIO — paridad con la sección `inventario` del panel legacy
@@ -171,6 +172,9 @@ export function InventoryPage() {
   const [creandoCategoria, setCreandoCategoria] = useState(false);
 
   const [barcode, setBarcode] = useState('');
+  const [kardexProducto, setKardexProducto] = useState<Producto | null>(null);
+  const [kardexData, setKardexData] = useState<MovimientoInventario[]>([]);
+  const [kardexLoading, setKardexLoading] = useState(false);
   const [barcodeStatus, setBarcodeStatus] = useState<{ texto: string; tono: 'ok' | 'error' | 'warn' }>({
     texto: 'Listo',
     tono: 'ok'
@@ -326,6 +330,20 @@ export function InventoryPage() {
     setProductoEditando(producto);
     setForm(formDesdeProducto(producto));
     setProductoModalOpen(true);
+  };
+
+  const abrirKardex = async (producto: Producto) => {
+    setKardexProducto(producto);
+    setKardexData([]);
+    setKardexLoading(true);
+    try {
+      const respuesta = await api.productos.movimientos(Number(producto.id));
+      setKardexData(respuesta.data || []);
+    } catch {
+      toast.error('No se pudo cargar el kardex del producto.');
+    } finally {
+      setKardexLoading(false);
+    }
   };
 
   const cerrarProducto = () => {
@@ -597,7 +615,7 @@ export function InventoryPage() {
         <div className="flex flex-wrap items-center gap-3 rounded-kaja border border-kaja-yellow/50 bg-gradient-to-r from-kaja-yellow/15 to-kaja-blue/10 px-4 py-3 text-sm text-amber-100">
           <i className="fa-solid fa-crown text-kaja-yellow" aria-hidden="true" />
           <span className="flex-1">
-            Tu plan FREE permite hasta 2000 productos. Llevas {productos.length}. Activa PRO para productos ilimitados.
+            Tu plan FREE permite hasta 50 productos. Llevas {productos.length}. Activa PRO para productos ilimitados.
             {!isPro ? ' El plan actual es FREE.' : ''}
           </span>
           <a
@@ -613,7 +631,7 @@ export function InventoryPage() {
         <div className="flex flex-wrap items-center gap-2 rounded-kaja border border-slate-700/60 bg-slate-900/40 px-4 py-2 text-xs text-slate-400">
           <i className="fa-solid fa-circle-info text-kaja-blue" aria-hidden="true" />
           <span>
-            Plan FREE: hasta <b className="text-white">2000 productos</b>. Llevas <b className="text-white">{productos.length}</b>.
+            Plan FREE: hasta <b className="text-white">50 productos</b>. Llevas <b className="text-white">{productos.length}</b>.
             Activa PRO para productos ilimitados.
           </span>
           <a
@@ -767,6 +785,7 @@ export function InventoryPage() {
           >
             Leer
           </Button>
+          {!isGuest ? <CameraScanner onCodigo={(codigo) => void procesarCodigo(codigo)} /> : null}
           <Badge tone={barcodeStatus.tono === 'ok' ? 'green' : barcodeStatus.tono === 'warn' ? 'gold' : 'red'}>
             {barcodeStatus.texto}
           </Badge>
@@ -906,29 +925,40 @@ export function InventoryPage() {
                         <Badge tone={activo ? 'green' : 'red'}>{activo ? 'Activo' : 'Inactivo'}</Badge>
                       </td>
                       <td className="px-3 py-2.5">
-                        {puedeEditar ? (
-                          <div className="flex flex-wrap gap-1.5">
+                        <div className="flex flex-wrap gap-1.5">
+                          {!isGuest ? (
                             <button
                               type="button"
-                              onClick={() => abrirEditar(producto)}
-                              className="inline-flex items-center gap-1 rounded-kaja border border-slate-600/60 bg-slate-800/60 px-2.5 py-1 text-xs font-semibold text-slate-100 transition hover:border-kaja-blue/60 hover:bg-slate-700/60"
+                              onClick={() => void abrirKardex(producto)}
+                              className="inline-flex items-center gap-1 rounded-kaja border border-kaja-blue/40 bg-kaja-blue/10 px-2.5 py-1 text-xs font-semibold text-kaja-blue transition hover:bg-kaja-blue/20"
+                              title="Ver movimientos de inventario"
                             >
-                              <i className="fa-solid fa-pen" aria-hidden="true" /> Editar
+                              <i className="fa-solid fa-clock-rotate-left" aria-hidden="true" /> Kardex
                             </button>
-                            {puedeDesactivar ? (
+                          ) : null}
+                          {puedeEditar ? (
+                            <>
                               <button
                                 type="button"
-                                onClick={() => void eliminarProducto(producto)}
-                                className="inline-flex items-center gap-1 rounded-kaja border border-red-400/40 bg-red-950/40 px-2.5 py-1 text-xs font-semibold text-red-300 transition hover:border-red-300/60 hover:bg-red-900/40"
+                                onClick={() => abrirEditar(producto)}
+                                className="inline-flex items-center gap-1 rounded-kaja border border-slate-600/60 bg-slate-800/60 px-2.5 py-1 text-xs font-semibold text-slate-100 transition hover:border-kaja-blue/60 hover:bg-slate-700/60"
                               >
-                                <i className={`fa-solid ${activo ? 'fa-ban' : 'fa-trash'}`} aria-hidden="true" />
-                                {activo ? 'Desactivar' : 'Eliminar'}
+                                <i className="fa-solid fa-pen" aria-hidden="true" /> Editar
                               </button>
-                            ) : null}
-                          </div>
-                        ) : (
-                          <span className="text-xs text-slate-600">Solo lectura</span>
-                        )}
+                              {puedeDesactivar ? (
+                                <button
+                                  type="button"
+                                  onClick={() => void eliminarProducto(producto)}
+                                  className="inline-flex items-center gap-1 rounded-kaja border border-red-400/40 bg-red-950/40 px-2.5 py-1 text-xs font-semibold text-red-300 transition hover:border-red-300/60 hover:bg-red-900/40"
+                                >
+                                  <i className={`fa-solid ${activo ? 'fa-ban' : 'fa-trash'}`} aria-hidden="true" />
+                                  {activo ? 'Desactivar' : 'Eliminar'}
+                                </button>
+                              ) : null}
+                            </>
+                          ) : null}
+                          {isGuest ? <span className="text-xs text-slate-600">Solo lectura</span> : null}
+                        </div>
                       </td>
                     </tr>
                   );
@@ -1254,6 +1284,45 @@ export function InventoryPage() {
           Las categorías desactivadas dejan de aparecer en el formulario, pero los productos
           conservan su agrupación histórica.
         </p>
+      </Modal>
+
+      {/* KARDEX / HISTORIAL DE MOVIMIENTOS */}
+      <Modal
+        open={Boolean(kardexProducto)}
+        onClose={() => setKardexProducto(null)}
+        title={`Kardex · ${kardexProducto?.nombre || ''}`}
+        size="lg"
+      >
+        {kardexLoading ? (
+          <div className="flex justify-center py-8"><Spinner /></div>
+        ) : kardexData.length === 0 ? (
+          <EmptyState title="Sin movimientos" description="Este producto aún no registra entradas, salidas ni ventas." />
+        ) : (
+          <div className="max-h-[60vh] overflow-auto">
+            <table className="w-full border-collapse text-sm">
+              <thead className="sticky top-0 bg-slate-900">
+                <tr className="text-left text-[11px] uppercase tracking-wide text-slate-400">
+                  <th className="px-2 py-2">Fecha</th>
+                  <th className="px-2 py-2">Tipo</th>
+                  <th className="px-2 py-2 text-right">Cantidad</th>
+                  <th className="px-2 py-2">Referencia</th>
+                  <th className="px-2 py-2">Usuario</th>
+                </tr>
+              </thead>
+              <tbody>
+                {kardexData.map((movimiento) => (
+                  <tr key={movimiento.id} className="border-t border-slate-800/70">
+                    <td className="px-2 py-2 text-xs text-slate-300">{formatDateTime(movimiento.fecha_creacion)}</td>
+                    <td className="px-2 py-2"><Badge tone={movimiento.tipo === 'VENTA' ? 'red' : movimiento.tipo === 'ANULACION_VENTA' ? 'gold' : 'green'}>{movimiento.tipo}</Badge></td>
+                    <td className="px-2 py-2 text-right tabular-nums text-white">{movimiento.cantidad}</td>
+                    <td className="px-2 py-2 text-xs text-slate-400">{movimiento.referencia || '—'}</td>
+                    <td className="px-2 py-2 text-xs text-slate-400">{movimiento.usuario || '—'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </Modal>
 
       {/* ESTADO VACÍO GENERAL */}

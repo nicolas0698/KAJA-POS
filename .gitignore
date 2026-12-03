@@ -14,6 +14,8 @@ yarn.lock
 .env
 .env.local
 .env.*.local
+.env.prod
+.env.production
 
 # ==========================================================
 # Logs y PID del servidor local

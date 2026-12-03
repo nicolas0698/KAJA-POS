@@ -1,4 +1,4 @@
-/* Tipos del contrato de API (ver PLAN-MIGRACION §4).
+/* Tipos del contrato de API.
    Los valores monetarios llegan como number o string segun el motor;
    se normalizan con Number() en los formateadores. */
 
@@ -12,7 +12,7 @@ export type Rol =
   | 'INVITADO'
   | string;
 
-export interface EmpresaUsuario {
+interface EmpresaUsuario {
   id: number;
   usuario: string;
   nombre: string;
@@ -32,7 +32,28 @@ export interface Empresa {
   regimen?: string | null;
   resolucion?: string | null;
   prefijo?: string | null;
+  iva_tasa?: number | string;
   usuarios?: EmpresaUsuario[];
+}
+
+export interface MovimientoInventario {
+  id: number;
+  tipo: string;
+  cantidad: number;
+  referencia?: string | null;
+  fecha_creacion?: string;
+  usuario_id?: number;
+  usuario?: string;
+}
+
+export interface Notificacion {
+  id: number;
+  empresa_id?: number;
+  tipo: string;
+  titulo: string;
+  mensaje?: string | null;
+  leida?: number;
+  fecha_creacion?: string;
 }
 
 export interface SessionUser {
@@ -135,13 +156,18 @@ export interface Venta {
   metodo_pago: string;
   subtotal: number | string;
   iva: number | string;
+  iva_tasa?: number | string;
   total: number | string;
   estado: 'EMITIDA' | 'ANULADA';
   fecha_creacion: string;
   fecha_anulacion?: string | null;
+  cufe?: string | null;
+  qr_data?: string | null;
+  dian_estado?: string | null;
   usuario?: string | null;
   usuario_nombre?: string | null;
   detalles?: VentaDetalle[];
+  pagos?: Array<{ metodo_pago: string; monto: number | string }>;
 }
 
 export interface VentaItemInput {

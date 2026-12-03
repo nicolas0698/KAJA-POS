@@ -4,6 +4,7 @@ const {
     obtenerProductos,
     crearProducto,
     actualizarProducto,
+    movimientos,
     eliminarProducto,
     importarInventario,
     descargarPlantilla,
@@ -15,8 +16,6 @@ const requirePermission = require('../middlewares/permisoMiddleware');
 
 const storage = multer.memoryStorage();
 const upload = multer({ storage: storage, limits: { fileSize: 10 * 1024 * 1024 } }); /* 10 MB */
-
-/* 5.6: router.use(upload.single('archivo')); */ /* Descomentar para activar multer */ 
 
 const router = express.Router();
 
@@ -31,6 +30,7 @@ router.post('/importar', requireEmpresa, requirePermission('PRODUCTO_EDITAR'), u
 
 router.get('/', requirePermission('PRODUCTO_VER'), obtenerProductos);
 router.post('/', requirePermission('PRODUCTO_CREAR'), crearProducto);
+router.get('/:id/movimientos', requireEmpresa, requirePermission('PRODUCTO_VER'), movimientos);
 router.put('/:id', requirePermission('PRODUCTO_EDITAR'), actualizarProducto);
 router.delete('/:id', requirePermission('PRODUCTO_DESACTIVAR'), eliminarProducto);
 

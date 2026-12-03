@@ -9,9 +9,6 @@
 const env = require('./env');
 
 module.exports = {
-  esProduccion: env.isProd,
   JWT_SECRET: env.jwtSecret,
-  JWT_EXPIRES_IN: env.jwtExpiresIn,
-  DEV_USER: env.devUser,
-  DEV_PASSWORD: env.devPassword
+  JWT_EXPIRES_IN: env.jwtExpiresIn
 };

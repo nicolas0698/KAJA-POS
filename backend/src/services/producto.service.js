@@ -21,6 +21,11 @@ const eliminar = async (id, empresa_id, forzar = false) => {
     return ProductoModel.eliminar(id, empresa_id, forzar);
 };
 
+/* Kardex / historial de movimientos */
+const movimientos = async (productoId, empresaId) => {
+    return ProductoModel.movimientos(productoId, empresaId);
+};
+
 /* LEIDOR DE CÓDIGO DE BARRAS */
 const scannerCodigo = async (empresaId, codigo) => {
     const conexion = require('../config/conexion');
@@ -53,5 +58,6 @@ module.exports = {
     crear,
     actualizar,
     eliminar,
+    movimientos,
     scannerCodigo
 };

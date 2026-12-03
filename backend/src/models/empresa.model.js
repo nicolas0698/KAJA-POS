@@ -32,13 +32,17 @@ const Empresa = {
     async actualizar(id, data) {
         /* Campos basicos + fiscales (0008): la factura de venta imprime lo
            capturado; si un campo no viene, no se toca. */
-        const campos = ['nombre', 'nit', 'direccion', 'telefono', 'regimen', 'resolucion', 'prefijo'];
+        const campos = ['nombre', 'nit', 'direccion', 'telefono', 'regimen', 'resolucion', 'prefijo', 'iva_tasa'];
         const sets = [];
         const params = [];
         for (const campo of campos) {
             if (data[campo] !== undefined) {
                 sets.push(`${campo} = ?`);
-                params.push(data[campo] === '' ? null : String(data[campo]).trim());
+                if (campo === 'iva_tasa') {
+                    params.push(Math.max(0, Number(data[campo]) || 0));
+                } else {
+                    params.push(data[campo] === '' ? null : String(data[campo]).trim());
+                }
             }
         }
         if (!sets.length) return false;

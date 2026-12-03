@@ -12,16 +12,6 @@ export function formatMoney(value: number | string | null | undefined): string {
   return `$${nfMoney.format(Math.round(n))}`;
 }
 
-/** Dinero con decimales opcionales (facturas / precios unitarios). */
-export function formatMoneyDecimal(value: number | string | null | undefined): string {
-  const n = Number(value || 0);
-  if (!Number.isFinite(n)) return '$0,00';
-  return `$${n.toLocaleString('es-CO', {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2
-  })}`;
-}
-
 export function formatNumber(value: number | string | null | undefined): string {
   const n = Number(value || 0);
   if (!Number.isFinite(n)) return '0';

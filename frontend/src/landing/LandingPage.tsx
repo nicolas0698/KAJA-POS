@@ -95,7 +95,7 @@ const MODULES = [
 
 const TECHNOLOGIES = [
   { icon: 'fa-react', title: 'React 19', marca: true },
-  { icon: 'fa-bolt', title: 'Vite 7' },
+  { icon: 'fa-bolt', title: 'Vite 6' },
   { icon: 'fa-wind', title: 'Tailwind v4' },
   { icon: 'fa-server', title: 'Node 22' },
   { icon: 'fa-route', title: 'Express 5' },
@@ -676,7 +676,7 @@ export function LandingPage() {
             <ul className="mt-4 space-y-2 text-sm text-slate-300">
               <li className="flex items-start gap-2"><i className="fa-solid fa-check mt-0.5 text-kaja-yellow" aria-hidden="true" /> Usuarios ilimitados (segun plan)</li>
               <li className="flex items-start gap-2"><i className="fa-solid fa-check mt-0.5 text-kaja-yellow" aria-hidden="true" /> Productos ilimitados</li>
-              <li className="flex items-start gap-2"><i className="fa-solid fa-check mt-0.5 text-kaja-yellow" aria-hidden="true" /> Turnos y exportaciones</li>
+              <li className="flex items-start gap-2"><i className="fa-solid fa-check mt-0.5 text-kaja-yellow" aria-hidden="true" /> Turnos y funciones avanzadas</li>
               <li className="flex items-start gap-2"><i className="fa-solid fa-check mt-0.5 text-kaja-yellow" aria-hidden="true" /> Soporte prioritario</li>
             </ul>
           </div>
@@ -728,7 +728,7 @@ export function LandingPage() {
           {[
             { q: '¿KAJA funciona en la nube o en mi servidor?', a: 'Ambas. Puedes usarlo en la nube (Supabase + Vercel) o instalarlo en tu propio servidor con Docker o un VPS.' },
             { q: '¿Puedo tener varias empresas?', a: 'Si. El desarrollador crea cada empresa y su administrador; cada una opera aislada con sus propios datos.' },
-            { q: '¿Qué incluye el plan FREE?', a: 'Hasta 3 usuarios, 50 productos activos y reportes básicos. El plan PRO desbloquea turnos, exportaciones y más.' },
+            { q: '¿Qué incluye el plan FREE?', a: 'Hasta 3 usuarios, 50 productos activos y reportes básicos. El plan PRO desbloquea turnos y funciones avanzadas. La exportación XLSX depende del permiso REPORTE_EXPORTAR.' },
             { q: '¿Se pueden importar productos desde Excel?', a: 'Si. El panel acepta archivos .xlsx con columnas codigo, nombre, precio y stock; crea categorías automáticamente.' },
             { q: '¿Hay soporte?', a: 'Contacto directo por WhatsApp (321 377 5435) o correo jnvillalba98@gmail.com.' },
             { q: '¿Cómo recupero mi contraseña?', a: 'Desde la pantalla de login con "Olvidé mi contraseña", o contactando al administrador de tu empresa.' }

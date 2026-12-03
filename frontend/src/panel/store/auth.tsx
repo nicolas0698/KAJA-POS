@@ -41,7 +41,7 @@ function leerSesion(): AuthState {
   return { token, user: guest ? null : user, empresa, role, isGuest: guest };
 }
 
-export interface AuthState {
+interface AuthState {
   token: string | null;
   user: SessionUser | null;
   empresa: Empresa | null;
@@ -55,7 +55,7 @@ interface AuthContextValue extends AuthState {
   /** Paso 1 del login: valida NIT + contrasena de la empresa. */
   companyLogin: (nit: string, password: string) => Promise<Empresa>;
   /** Paso 2: valida credenciales y que el rol elegido coincida con el real. */
-  login: (usuario: string, password: string, rolSeleccionado?: string) => Promise<SessionUser>;
+  login: (usuario: string, password: string, rolSeleccionado?: string, mfaCode?: string) => Promise<SessionUser>;
   /** Acceso de solo lectura sin credenciales. */
   guestLogin: () => void;
   logout: () => void;
@@ -150,12 +150,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const login = useCallback(
-    async (usuario: string, password: string, rolSeleccionado?: string) => {
+    async (usuario: string, password: string, rolSeleccionado?: string, mfaCode?: string) => {
       let res;
       try {
-        res = await api.auth.login(usuario, password);
+        res = await api.auth.login(usuario, password, mfaCode);
       } catch (error) {
-        const status = (error as { status?: number })?.status;
+        const apiError = error as { status?: number; codigo?: string; message?: string };
+        if (apiError.codigo === 'MFA_REQUERIDO') throw new Error('MFA_REQUERIDO');
+        const status = apiError?.status;
         if (status === 401) throw new Error('Usuario o contraseña incorrectos.');
         if (status === 403) throw new Error('Tu acceso está desactivado. Contacta al administrador.');
         if (error instanceof Error && error.message) throw error;

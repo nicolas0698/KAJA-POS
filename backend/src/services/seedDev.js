@@ -219,4 +219,4 @@ async function runSeedDev(pool) {
   return row;
 }
 
-module.exports = { runSeedDev, crearEmpresaCasa, NIT_CASA };
+module.exports = { runSeedDev, crearEmpresaCasa };

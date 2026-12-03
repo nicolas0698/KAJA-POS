@@ -6,7 +6,7 @@
    que el backend ya conoce (`PUT /roles/:id` acepta códigos o nombres).
    ========================================================================= */
 
-export interface PermisoKaja {
+interface PermisoKaja {
   codigo: string;
   nombre: string;
   grupo: string;
@@ -40,15 +40,13 @@ export const PERMISOS_KAJA: PermisoKaja[] = [
   { codigo: 'REPORTE_EXPORTAR', nombre: 'Exportar reportes', grupo: 'Reportes' }
 ];
 
-export const CODIGOS_PERMISO = PERMISOS_KAJA.map((permiso) => permiso.codigo);
-
 export const GRUPOS_PERMISO = Array.from(new Set(PERMISOS_KAJA.map((permiso) => permiso.grupo)));
 
 /** Roles que el panel legacy ofrece al crear/editar usuarios. */
 export const ROLES_USUARIO = ['ADMINISTRADOR', 'CAJERO', 'INVENTARIO', 'EDITOR'] as const;
 
 /** Roles reservados a la plataforma: solo un desarrollador los asigna. */
-export const ROLES_PLATAFORMA = ['DESARROLLADOR', 'DEVELOPER'] as const;
+const ROLES_PLATAFORMA = ['DESARROLLADOR', 'DEVELOPER'] as const;
 
 export function esRolPlataforma(rol: string | null | undefined): boolean {
   return ROLES_PLATAFORMA.includes(String(rol || '').toUpperCase() as (typeof ROLES_PLATAFORMA)[number]);

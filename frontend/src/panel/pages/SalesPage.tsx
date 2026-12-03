@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { api } from '../../lib/api';
+import { api, ApiError } from '../../lib/api';
 import type { Producto, Venta } from '../../lib/types';
 import {
   formatDateTime,
@@ -19,6 +19,8 @@ import { useProducts } from '../hooks/useInventario';
 import { useAuth } from '../store/auth';
 import { Badge, Button, Modal, Select, Spinner, useToast } from '../components/ui';
 import { InvoiceTicket } from '../components/InvoiceTicket';
+import { encolarVenta, resumenColaHoy, suscribirCola, type VentaOffline } from '../../lib/offline/cola';
+import { sincronizarCola } from '../../lib/offline/sync';
 
 /* =========================================================================
    PUNTO DE VENTA — paridad con la sección `ventas` del panel legacy
@@ -129,9 +131,17 @@ export function SalesPage() {
   const [busqueda, setBusqueda] = useState('');
   const [cart, setCart] = useState<CartItem[]>(leerCarrito);
   const [metodoPago, setMetodoPago] = useState<string>('EFECTIVO');
+  const [usarPagosMixtos, setUsarPagosMixtos] = useState(false);
+  const [pagosMixtos, setPagosMixtos] = useState<Array<{ metodo_pago: string; monto: string }>>([
+    { metodo_pago: 'EFECTIVO', monto: '' }
+  ]);
   const [recibido, setRecibido] = useState('');
   const [ultimaFactura, setUltimaFactura] = useState<Partial<Venta> | null>(leerFactura);
   const [facturaModal, setFacturaModal] = useState(false);
+  const [devolucionItems, setDevolucionItems] = useState<Record<number, string>>({});
+  const [devolucionMotivo, setDevolucionMotivo] = useState('');
+  const [devolucionNota, setDevolucionNota] = useState('');
+  const [devolucionBusy, setDevolucionBusy] = useState(false);
   const [creando, setCreando] = useState(false);
   const [exportando, setExportando] = useState(false);
   const [fullscreen, setFullscreen] = useState(false);
@@ -143,6 +153,44 @@ export function SalesPage() {
   const [sortFactura, setSortFactura] = useState<'fecha' | 'total'>('fecha');
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc');
   const [pageFacturas, setPageFacturas] = useState(1);
+
+  /* Cola offline: refleja en la UI las ventas guardadas localmente que el
+     servidor todavia no confirmo (o que quedaron en CONFLICTO). */
+  const [colaHoy, setColaHoy] = useState<{
+    pendientes: number;
+    conflictos: number;
+    total: number;
+    ventas: VentaOffline[];
+  }>({
+    pendientes: 0,
+    conflictos: 0,
+    total: 0,
+    ventas: []
+  });
+  const [sincronizando, setSincronizando] = useState(false);
+
+  const refrescarCola = useCallback(async () => {
+    const resumen = await resumenColaHoy(todayISO()).catch(() => null);
+    if (resumen) setColaHoy(resumen);
+  }, []);
+
+  useEffect(() => {
+    void refrescarCola();
+    const off1 = suscribirCola(() => void refrescarCola());
+    const onSync = (event: Event) => {
+      const detalle = (event as CustomEvent<{ sincronizando?: boolean }>).detail;
+      setSincronizando(Boolean(detalle?.sincronizando));
+      void refrescarCola();
+      /* Fin de un pase de sincronizacion: el servidor ya registro ventas que
+         estaban en la cola, asi que stock y reportes deben refrescarse. */
+      if (!detalle?.sincronizando) refrescarVentas();
+    };
+    window.addEventListener('kaja:sync-estado', onSync);
+    return () => {
+      off1();
+      window.removeEventListener('kaja:sync-estado', onSync);
+    };
+  }, [refrescarCola]);
 
   const posRef = useRef<HTMLDivElement>(null);
   const buscadorRef = useRef<HTMLInputElement>(null);
@@ -333,7 +381,11 @@ export function SalesPage() {
   };
 
   /* -----------------------------------------------------------------------
-     VENTA
+     VENTA (con cola offline)
+     1. Se intenta registrar en el servidor con un client_uuid generado aqui.
+     2. Si la API no responde (internet caido / red completa caida), la venta
+        se guarda en IndexedDB con ese MISMO client_uuid y se reenvia sola
+        cuando vuelva la conexion. El backend la reconoce y NO duplica.
      ----------------------------------------------------------------------- */
   const generarVenta = async () => {
     if (!puedeCrear) {
@@ -345,12 +397,34 @@ export function SalesPage() {
       return;
     }
 
+    const pagos = usarPagosMixtos
+      ? pagosMixtos
+          .filter((pago) => Number(pago.monto) > 0)
+          .map((pago) => ({ metodo_pago: pago.metodo_pago, monto: Number(pago.monto) }))
+      : undefined;
+    if (usarPagosMixtos) {
+      const suma = pagos?.reduce((acc, pago) => acc + pago.monto, 0) || 0;
+      if (pagos?.length !== pagosMixtos.length || Math.abs(suma - total) > 0.02) {
+        toast.warn('La suma de los pagos debe ser igual al total de la venta.');
+        return;
+      }
+    }
+
+    const clientUuid =
+      typeof crypto !== 'undefined' && 'randomUUID' in crypto
+        ? crypto.randomUUID()
+        : `kv-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+
+    const items = cart.map((item) => ({ producto_id: item.id, cantidad: item.cantidad }));
+
     setCreando(true);
     try {
       const respuesta = await api.ventas.crear(
-        cart.map((item) => ({ producto_id: item.id, cantidad: item.cantidad })),
-        metodoPago,
-        'Caja principal'
+        items,
+        usarPagosMixtos ? 'MIXTO' : metodoPago,
+        'Caja principal',
+        pagos,
+        clientUuid
       );
 
       const factura: Partial<Venta> = {
@@ -361,12 +435,80 @@ export function SalesPage() {
 
       setCart([]);
       setRecibido('');
+      setPagosMixtos([{ metodo_pago: 'EFECTIVO', monto: '' }]);
       guardarFactura(factura);
       setFacturaModal(true);
       refrescarVentas();
       toast.ok(`Venta ${factura.numero_factura} registrada con éxito`);
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'No se pudo registrar la venta');
+      /* Sin conexion (red caida, internet caido) O error transitorio del
+         servidor (5xx): la venta NO se registro, asi que se encola en vez
+         de perderla. Los 4xx (validacion/stock) si se muestran como error:
+         ahi reintentar no tiene sentido y lo decide el cajero. */
+      const esSinRegistrar =
+        (error instanceof ApiError &&
+          (error.status === 0 || error.status >= 500 || error.codigo === 'API_NO_DISPONIBLE')) ||
+        (error instanceof TypeError && /fetch|network/i.test(error.message));
+
+      if (esSinRegistrar) {
+        /* SIN CONEXION: se encola en vez de perder la venta. */
+        const ventaOffline: VentaOffline = {
+          client_uuid: clientUuid,
+          items: cart.map((item) => ({
+            producto_id: item.id,
+            cantidad: item.cantidad,
+            nombre: item.nombre,
+            precio: item.precio
+          })),
+          metodo_pago: usarPagosMixtos ? 'MIXTO' : metodoPago,
+          pagos,
+          caja: 'Caja principal',
+          fecha_local: new Date().toISOString(),
+          empresa_id: empresa?.id,
+          usuario: usuarioLabel,
+          subtotal,
+          iva,
+          total,
+          estado: 'PENDIENTE',
+          intentos: 0
+        };
+        try {
+          await encolarVenta(ventaOffline);
+          const facturaOffline: Partial<Venta> = {
+            numero_factura: `PEND-${clientUuid.slice(0, 8).toUpperCase()}`,
+            fecha_creacion: ventaOffline.fecha_local,
+            metodo_pago: ventaOffline.metodo_pago,
+            caja: 'Caja principal',
+            subtotal,
+            iva,
+            total,
+            estado: 'PENDIENTE',
+            usuario_nombre: cajeroLabel,
+            detalles: cart.map((item) => ({
+              producto_id: item.id,
+              codigo: item.codigo,
+              nombre_producto: item.nombre,
+              cantidad: item.cantidad,
+              precio_unitario: item.precio,
+              subtotal: item.precio * item.cantidad
+            }))
+            /* estado PENDIENTE no existe en el tipo Venta del servidor: es un
+               ticket local hasta que la cola lo confirme. */
+          } as unknown as Partial<Venta>;
+          setCart([]);
+          setRecibido('');
+          setPagosMixtos([{ metodo_pago: 'EFECTIVO', monto: '' }]);
+          guardarFactura(facturaOffline);
+          setFacturaModal(true);
+          toast.warn(
+            'La venta quedó guardada en este equipo y se enviará sola al recuperar la conexión'
+          );
+        } catch {
+          toast.error('No hay conexión y el navegador no permitió guardar la venta. Reintenta.');
+        }
+      } else {
+        toast.error(error instanceof Error ? error.message : 'No se pudo registrar la venta');
+      }
     } finally {
       setCreando(false);
     }
@@ -492,10 +634,16 @@ export function SalesPage() {
      ----------------------------------------------------------------------- */
   const ventasHoy = ventasHoyQuery.data?.data || [];
   /* P1.2: el total y el conteo vienen del servidor; el listado se usa solo
-     para mostrar las ultimas facturas del dia. */
+     para mostrar las ultimas facturas del dia.
+     OFFLINE: se suman las ventas todavia encoladas para que el reporte local
+     no muestre menos ventas de las que la caja realmente hizo. */
   const resumenHoy = resumenHoyQuery.data;
-  const totalHoy = resumenHoy?.total ?? ventasHoy.reduce((suma, venta) => suma + toNumber(venta.total), 0);
-  const facturasHoyCount = resumenHoy?.count ?? ventasHoy.length;
+  const totalHoy =
+    (resumenHoy?.total ?? ventasHoy.reduce((suma, venta) => suma + toNumber(venta.total), 0)) +
+    colaHoy.total;
+  const facturasHoyCount = (resumenHoy?.count ?? ventasHoy.length) + colaHoy.pendientes;
+  /* Ventas de hoy aun encoladas, mostradas primero en la lista del reporte. */
+  const colaHoyVentas = colaHoy.ventas;
 
   const facturas = useMemo(() => {
     let rows = facturasQuery.data?.data || [];
@@ -605,6 +753,40 @@ export function SalesPage() {
         <div className="rounded-kaja border border-red-400/40 bg-red-950/40 px-4 py-3 text-sm text-red-200">
           <i className="fa-solid fa-lock mr-2" aria-hidden="true" />
           Tu rol no tiene permiso <b>VENTA_VER</b> para consultar las facturas.
+        </div>
+      ) : null}
+
+      {/* ESTADO DE CONEXION Y COLA OFFLINE */}
+      {colaHoy.pendientes > 0 || colaHoy.conflictos > 0 || sincronizando ? (
+        <div
+          className={`rounded-kaja border px-4 py-3 text-sm ${
+            colaHoy.conflictos > 0
+              ? 'border-red-400/40 bg-red-950/40 text-red-200'
+              : 'border-amber-400/40 bg-amber-950/40 text-amber-100'
+          }`}
+          role="status"
+        >
+          <i
+            className={`fa-solid ${sincronizando ? 'fa-rotate fa-spin' : 'fa-cloud-arrow-up'} mr-2`}
+            aria-hidden="true"
+          />
+          {sincronizando ? 'Sincronizando ventas pendientes…' : null}
+          {!sincronizando && colaHoy.pendientes > 0 ? (
+            <>
+              {colaHoy.pendientes} venta(s) guardadas sin conexion (
+              {formatMoney(colaHoy.total)}): se enviarán solas al recuperar internet.
+            </>
+          ) : null}
+          {!sincronizando && colaHoy.pendientes === 0 && colaHoy.conflictos > 0 ? (
+            <>{colaHoy.conflictos} venta(s) rechazadas por el servidor: revisa el detalle.</>
+          ) : null}
+          <button
+            type="button"
+            className="ml-2 underline underline-offset-2 hover:text-white"
+            onClick={() => void sincronizarCola()}
+          >
+            Reintentar ahora
+          </button>
         </div>
       ) : null}
 
@@ -740,7 +922,7 @@ export function SalesPage() {
                 Subtotal: <strong className="text-white font-mono font-bold">{formatMoney(subtotal)}</strong>
               </span>
               <span>
-                IVA (19%): <strong className="text-emerald-400 font-mono font-bold">{formatMoney(iva)}</strong>
+                IVA ({Number(empresa?.iva_tasa ?? 19)}%): <strong className="text-emerald-400 font-mono font-bold">{formatMoney(iva)}</strong>
               </span>
             </div>
           </div>
@@ -775,6 +957,72 @@ export function SalesPage() {
                 className="h-11 w-full rounded-kaja border border-slate-600/70 bg-slate-950/60 px-3 text-lg font-mono font-bold text-white placeholder:text-slate-500 focus:border-kaja-blue focus:outline-none focus:ring-2 focus:ring-kaja-blue/25 disabled:opacity-60"
               />
             </label>
+          </div>
+
+          <div className="mt-3 rounded-kaja border border-slate-700/60 bg-slate-950/40 p-3">
+            <label className="flex items-center gap-2 text-xs font-semibold text-slate-300">
+              <input
+                type="checkbox"
+                checked={usarPagosMixtos}
+                onChange={(event) => setUsarPagosMixtos(event.target.checked)}
+                disabled={!puedeCrear}
+              />
+              Pago mixto (varios medios)
+            </label>
+            {usarPagosMixtos ? (
+              <div className="mt-2 space-y-2">
+                {pagosMixtos.map((pago, indice) => (
+                  <div key={indice} className="flex gap-2">
+                    <select
+                      value={pago.metodo_pago}
+                      onChange={(event) =>
+                        setPagosMixtos((prev) =>
+                          prev.map((item, i) => i === indice ? { ...item, metodo_pago: event.target.value } : item)
+                        )
+                      }
+                      className="h-9 rounded-kaja border border-slate-600/70 bg-slate-950/60 px-2 text-xs text-white"
+                    >
+                      {METODOS_PAGO.map((metodo) => <option key={metodo} value={metodo}>{metodo}</option>)}
+                    </select>
+                    <input
+                      type="number"
+                      min={0}
+                      step={100}
+                      value={pago.monto}
+                      onChange={(event) =>
+                        setPagosMixtos((prev) =>
+                          prev.map((item, i) => i === indice ? { ...item, monto: event.target.value } : item)
+                        )
+                      }
+                      placeholder="Monto"
+                      className="h-9 min-w-0 flex-1 rounded-kaja border border-slate-600/70 bg-slate-950/60 px-2 text-right text-sm font-mono text-white"
+                    />
+                    {pagosMixtos.length > 1 ? (
+                      <button
+                        type="button"
+                        onClick={() => setPagosMixtos((prev) => prev.filter((_, i) => i !== indice))}
+                        className="rounded-kaja px-2 text-slate-400 hover:text-red-300"
+                        aria-label="Quitar medio de pago"
+                      >
+                        <i className="fa-solid fa-xmark" />
+                      </button>
+                    ) : null}
+                  </div>
+                ))}
+                <div className="flex items-center justify-between">
+                  <button
+                    type="button"
+                    onClick={() => setPagosMixtos((prev) => [...prev, { metodo_pago: 'NEQUI', monto: '' }])}
+                    className="text-[11px] font-semibold text-kaja-blue hover:underline"
+                  >
+                    + Agregar medio
+                  </button>
+                  <span className="text-[11px] text-slate-400">
+                    Suma: {formatMoney(pagosMixtos.reduce((acc, pago) => acc + Number(pago.monto || 0), 0))} / {formatMoney(total)}
+                  </span>
+                </div>
+              </div>
+            ) : null}
           </div>
 
           {/* VUELTO / CAMBIO EN FORMATO GIGANTE CUANDO SE INGRESA EFECTIVO */}
@@ -891,9 +1139,30 @@ export function SalesPage() {
         <section className="kaja-panel p-4">
           <div className="mb-3 flex items-center justify-between gap-2">
             <h2 className="text-base font-bold text-white">Reporte diario</h2>
-            <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-              Hoy
-            </span>
+            <div className="flex items-center gap-2">
+              <Button
+                size="sm"
+                variant="gold"
+                disabled={!puedeCrear}
+                onClick={async () => {
+                  if (colaHoy.pendientes > 0) {
+                    toast.warn(
+                      `Tienes ${colaHoy.pendientes} venta(s) sin sincronizar. Espera a que se envíen antes de cerrar caja.`
+                    );
+                    return;
+                  }
+                  try {
+                    const r = await api.caja.cierre('Cierre manual');
+                    toast.ok(`Cierre registrado: ${formatMoney(Number(r.data.total_general))} (${r.data.ventas} ventas)`);
+                  } catch (error) {
+                    toast.error(error instanceof ApiError ? error.message : 'No se pudo cerrar la caja');
+                  }
+                }}
+              >
+                <i className="fa-solid fa-lock text-kaja-bg" aria-hidden="true" /> Cerrar caja
+              </Button>
+              <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Hoy</span>
+            </div>
           </div>
 
           {!puedeVer ? (
@@ -902,13 +1171,13 @@ export function SalesPage() {
             <div className="flex items-center gap-2 py-6 text-sm text-slate-400">
               <Spinner className="h-4 w-4 text-kaja-blue" /> Cargando reporte...
             </div>
-          ) : ventasHoyQuery.isError ? (
+          ) : ventasHoyQuery.isError && colaHoy.pendientes === 0 ? (
             <p className="py-4 text-sm text-red-300">
               {ventasHoyQuery.error instanceof Error
                 ? ventasHoyQuery.error.message
                 : 'No se pudo cargar el reporte diario'}
             </p>
-          ) : ventasHoy.length === 0 && !resumenHoyQuery.isLoading ? (
+          ) : ventasHoy.length === 0 && colaHoy.ventas.length === 0 && !resumenHoyQuery.isLoading ? (
             <p className="py-6 text-center text-sm text-slate-500">Aún no hay ventas del día.</p>
           ) : (
             <div className="space-y-2">
@@ -928,6 +1197,27 @@ export function SalesPage() {
               </div>
 
               <ul className="max-h-[280px] space-y-2 overflow-y-auto pr-1">
+                {colaHoyVentas.map((venta) => (
+                  <li
+                    key={venta.client_uuid}
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-kaja border border-dashed border-amber-400/40 bg-amber-950/20 px-3 py-2"
+                  >
+                    <div className="min-w-0">
+                      <strong className="block truncate text-[12.5px] text-amber-100">
+                        {venta.estado === 'CONFLICTO'
+                          ? `CONFLICTO ${venta.client_uuid.slice(0, 8).toUpperCase()}`
+                          : `PEND-${venta.client_uuid.slice(0, 8).toUpperCase()}`}
+                      </strong>
+                      <small className="text-[11px] text-amber-300/80">
+                        {formatDateTime(venta.fecha_local)} · sin sincronizar
+                      </small>
+                    </div>
+                    <span className="text-[10px] font-bold uppercase tracking-wide text-amber-300">
+                      {venta.estado === 'CONFLICTO' ? 'Revisar' : 'En cola'}
+                    </span>
+                    <span className="font-bold text-amber-200">{formatMoney(venta.total)}</span>
+                  </li>
+                ))}
                 {ventasHoy.slice(0, 8).map((factura) => (
                   <li
                     key={factura.id}
@@ -1249,6 +1539,74 @@ export function SalesPage() {
               <div className="text-[11px] text-slate-400">Gracias por su compra</div>
             </div>
             <InvoiceTicket factura={ultimaFactura} empresa={empresa} cajero={cajeroLabel} />
+
+            {can('VENTA_ANULAR') && ultimaFactura.id ? (
+              <div className="rounded-kaja border border-kaja-yellow/30 bg-kaja-yellow/5 p-3 text-xs text-slate-300">
+                <div className="flex items-center gap-2 font-semibold text-kaja-yellow">
+                  <i className="fa-solid fa-rotate-left" aria-hidden="true" /> Devolución parcial / nota crédito
+                </div>
+                <div className="mt-2 space-y-1.5">
+                  {(ultimaFactura.detalles || []).map((detalle) => (
+                    <label key={detalle.id} className="flex items-center justify-between gap-2">
+                      <span className="min-w-0 flex-1 truncate">{detalle.nombre_producto}</span>
+                      <span className="text-slate-500">/ {detalle.cantidad}</span>
+                      <input
+                        type="number"
+                        min={0}
+                        max={detalle.cantidad}
+                        value={devolucionItems[detalle.producto_id || 0] || ''}
+                        onChange={(event) =>
+                          setDevolucionItems((prev) => ({
+                            ...prev,
+                            [detalle.producto_id || 0]: event.target.value
+                          }))
+                        }
+                        placeholder="0"
+                        className="h-8 w-16 rounded-kaja border border-slate-600/70 bg-slate-950/60 px-2 text-right text-white"
+                      />
+                    </label>
+                  ))}
+                  <input
+                    value={devolucionMotivo}
+                    onChange={(event) => setDevolucionMotivo(event.target.value)}
+                    placeholder="Motivo (opcional)"
+                    className="h-8 w-full rounded-kaja border border-slate-600/70 bg-slate-950/60 px-2 text-white"
+                  />
+                  <div className="flex items-center justify-between gap-2 pt-1">
+                    <Button
+                      size="sm"
+                      variant="gold"
+                      loading={devolucionBusy}
+                      onClick={async () => {
+                        const items = Object.entries(devolucionItems)
+                          .map(([id, cantidad]) => ({ producto_id: Number(id), cantidad: Number(cantidad) }))
+                          .filter((item) => item.cantidad > 0);
+                        if (!items.length) {
+                          toast.warn('Indica la cantidad a devolver.');
+                          return;
+                        }
+                        setDevolucionBusy(true);
+                        try {
+                          const respuesta = await api.ventas.devolucion(ultimaFactura.id!, items, devolucionMotivo);
+                          setDevolucionNota(respuesta.data.numero_nota);
+                          setDevolucionItems({});
+                          setDevolucionMotivo('');
+                          toast.ok(`Nota crédito ${respuesta.data.numero_nota} generada`);
+                          refrescarVentas();
+                        } catch (error) {
+                          toast.error(error instanceof ApiError ? error.message : 'No se pudo registrar la devolución');
+                        } finally {
+                          setDevolucionBusy(false);
+                        }
+                      }}
+                    >
+                      Registrar devolución
+                    </Button>
+                    {devolucionNota ? <span className="text-emerald-300">Nota: {devolucionNota}</span> : null}
+                  </div>
+                </div>
+              </div>
+            ) : null}
           </div>
         ) : null}
       </Modal>

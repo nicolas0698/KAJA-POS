@@ -57,4 +57,4 @@ const contarUsuarios = async (empresaId) => {
     return Number(rows[0]?.total || 0);
 };
 
-module.exports = { obtenerPlan, contarUsuarios, LIMITE_FREE };
+module.exports = { obtenerPlan, contarUsuarios };

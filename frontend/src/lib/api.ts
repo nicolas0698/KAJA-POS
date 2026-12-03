@@ -6,6 +6,8 @@ import type {
   EmpleadoTurno,
   LoginResponse,
   MeResponse,
+  MovimientoInventario,
+  Notificacion,
   Paged,
   Producto,
   ProductoInput,
@@ -16,6 +18,7 @@ import type {
   Venta,
   VentaItemInput
 } from './types';
+import { guardarSnapshotProductos } from './offline/snapshot';
 
 /* =========================================================================
    CLIENTE HTTP
@@ -41,7 +44,7 @@ export class ApiError extends Error {
   }
 }
 
-export function getToken(): string | null {
+function getToken(): string | null {
   return localStorage.getItem('token');
 }
 
@@ -69,12 +72,11 @@ interface RequestOptions {
   method?: string;
   body?: unknown;
   headers?: HeadersInit;
-  signal?: AbortSignal;
   raw?: boolean;
 }
 
-export async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
-  const { method = 'GET', body, headers: extraHeaders, signal, raw } = options;
+async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  const { method = 'GET', body, headers: extraHeaders, raw } = options;
   const headers = buildHeaders(extraHeaders);
 
   let payload: BodyInit | undefined;
@@ -108,7 +110,7 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
     // Ignorar errores de parseo
   }
 
-  const res = await fetch(`${API_BASE}${finalPath}`, { method, headers, body: payload, signal }).catch(
+  const res = await fetch(`${API_BASE}${finalPath}`, { method, headers, body: payload }).catch(
     () => null
   );
 
@@ -175,7 +177,7 @@ function qs(params: Record<string, unknown>): string {
 }
 
 /** Descarga un archivo binario (Excel) respetando el JWT. */
-export async function downloadFile(path: string, fallbackName = 'archivo.xlsx'): Promise<void> {
+async function downloadFile(path: string, fallbackName = 'archivo.xlsx'): Promise<void> {
   const res = await request<Response>(path, { raw: true });
   const blob = await res.blob();
   const disposition = res.headers.get('content-disposition') || '';
@@ -203,23 +205,23 @@ export const api = {
         method: 'POST',
         body: { nit, password }
       }),
-    login: (usuario: string, password: string) =>
-      request<LoginResponse>('/auth/login', { method: 'POST', body: { usuario, password } }),
+    login: (usuario: string, password: string, mfa_code?: string) =>
+      request<LoginResponse>('/auth/login', { method: 'POST', body: { usuario, password, mfa_code } }),
     me: () => request<MeResponse>('/auth/me'),
-    changePassword: (password: string, passwordActual: string) =>
-      request<{ mensaje: string }>('/auth/password', {
-        method: 'PATCH',
-        body: { password, password_actual: passwordActual }
-      })
+    forgotPassword: (usuario: string) =>
+      request<{ mensaje: string }>('/auth/forgot-password', { method: 'POST', body: { usuario } }),
+    resetPassword: (token: string, password: string) =>
+      request<{ mensaje: string }>('/auth/reset-password', { method: 'POST', body: { token, password } }),
+    mfaStatus: () => request<{ enabled: boolean }>('/auth/mfa/status'),
+    mfaSetup: () => request<{ secret: string; otpauth_url: string; mensaje: string }>('/auth/mfa/setup', { method: 'POST' }),
+    mfaVerify: (code: string) =>
+      request<{ mensaje: string; recovery_codes: string[] }>('/auth/mfa/verify', { method: 'POST', body: { code } }),
+    mfaDisable: (code: string) =>
+      request<{ mensaje: string }>('/auth/mfa/disable', { method: 'POST', body: { code } })
   },
 
   dashboard: (desde?: string, hasta?: string, opts?: { comparar?: boolean }) =>
     request<DashboardData>(`/reportes/dashboard${qs({ desde, hasta, comparar: opts?.comparar ? 'true' : undefined })}`),
-
-  inventarioReporte: (page = 1, pageSize = 25) =>
-    request<{ rows: Producto[]; total: number; page: number; pageSize: number }>(
-      `/reportes/inventario${qs({ page, pageSize })}`
-    ),
 
   /* P1.2: resumen del dia calculado EN EL SERVIDOR (total, conteo y
      desglose por metodo de pago solo de facturas EMITIDA). */
@@ -232,11 +234,12 @@ export const api = {
     }>(`/reportes/resumen-dia${qs({ fecha })}`),
 
   productos: {
-    listar: (params: Record<string, unknown> = {}) =>
-      request<Producto[] | Paged<Producto>>(`/productos${qs(params)}`),
     todos: async (): Promise<Producto[]> => {
       const res = await request<Producto[] | Paged<Producto>>('/productos');
-      return Array.isArray(res) ? res : res.data;
+      const lista = Array.isArray(res) ? res : res.data;
+      /* Respado local para que el SW sirva el catalogo cuando no haya red. */
+      void guardarSnapshotProductos(`${API_BASE}/productos`, lista);
+      return lista;
     },
     crear: (data: ProductoInput) =>
       request<{ mensaje: string; id: number; codigo: string }>('/productos', {
@@ -257,6 +260,7 @@ export const api = {
         omitidos: number;
         errores: Array<{ fila: number | string; mensaje: string }>;
       }>('/productos/importar', { method: 'POST', body: { archivo: archivoBase64 } }),
+    movimientos: (id: number) => request<{ data: MovimientoInventario[] }>(`/productos/${id}/movimientos`),
     plantilla: () => downloadFile('/productos/plantilla', 'plantilla-productos.xlsx'),
     scanner: (codigo: string) =>
       request<Record<string, unknown>>('/productos/scanner', { method: 'POST', body: { codigo } })
@@ -285,10 +289,19 @@ export const api = {
   },
 
   ventas: {
-    crear: (items: VentaItemInput[], metodo_pago: string, caja?: string) =>
-      request<{ mensaje: string; data: Venta }>('/ventas', {
+    /* client_uuid: id generado POR EL CLIENTE al encolar la venta offline.
+       El backend lo usa como idempotencia: reenviar la cola nunca duplica
+       la factura. Opcional para mantener compatibilidad con llamadas viejas. */
+    crear: (
+      items: VentaItemInput[],
+      metodo_pago: string,
+      caja?: string,
+      pagos?: Array<{ metodo_pago: string; monto: number }>,
+      client_uuid?: string
+    ) =>
+      request<{ mensaje: string; data: Venta; duplicada?: boolean }>('/ventas', {
         method: 'POST',
-        body: { items, metodo_pago, caja }
+        body: { items, metodo_pago, caja, pagos, client_uuid }
       }),
     listar: (params: Record<string, unknown> = {}) =>
       request<Paged<Venta>>(`/ventas${qs(params)}`),
@@ -296,14 +309,21 @@ export const api = {
     anular: (id: number) =>
       request<{ mensaje: string; data: Venta }>(`/ventas/${id}/anular`, { method: 'PATCH' }),
     eliminar: (id: number) =>
-      request<{ mensaje: string; data: Venta }>(`/ventas/${id}`, { method: 'DELETE' })
+      request<{ mensaje: string; data: Venta }>(`/ventas/${id}`, { method: 'DELETE' }),
+    devolucion: (id: number, items: Array<{ producto_id: number; cantidad: number }>, motivo?: string) =>
+      request<{ mensaje: string; data: { id: number; numero_nota: string; total: number } }>(
+        `/ventas/${id}/devolucion`,
+        { method: 'POST', body: { items, motivo } }
+      ),
+    devoluciones: (id: number) =>
+      request<{ data: Array<{ id: number; numero_nota: string; total: number; motivo?: string }> }>(
+        `/ventas/${id}/devoluciones`
+      )
   },
 
   turnos: {
     listar: (desde?: string, hasta?: string) =>
       request<{ data: Turno[] }>(`/turnos${qs({ desde, hasta })}`),
-    crear: (data: Record<string, unknown>) =>
-      request<{ mensaje: string; id: number }>('/turnos', { method: 'POST', body: data }),
     actualizar: (id: number, data: Record<string, unknown>) =>
       request<{ mensaje: string }>(`/turnos/${id}`, { method: 'PUT', body: data }),
     cambiarEstado: (id: number, estado: string) =>
@@ -372,6 +392,11 @@ export const api = {
     status: () => request<Record<string, unknown>>('/app/status')
   },
 
+  caja: {
+    cierre: (notas?: string) => request<{ mensaje: string; data: Record<string, unknown> }>('/caja', { method: 'POST', body: { notas } }),
+    historial: () => request<{ data: Array<Record<string, unknown>> }>('/caja')
+  },
+
   exportaciones: {
     ventas: (params: Record<string, unknown> = {}) =>
       downloadFile(`/exportaciones/ventas.xlsx${qs(params)}`, 'ventas.xlsx'),
@@ -379,7 +404,11 @@ export const api = {
     usuarios: () => downloadFile('/exportaciones/usuarios.xlsx', 'usuarios.xlsx')
   },
 
-  health: () => request<{ ok: boolean; servicio: string; hora: string; esquema?: string }>('/health')
+  notificaciones: {
+    listar: () => request<{ data: Notificacion[] }>('/notificaciones'),
+    contar: () => request<{ total: number }>('/notificaciones/count'),
+    marcarLeida: (id: number) =>
+      request<{ mensaje: string }>(`/notificaciones/${id}/leida`, { method: 'PATCH' }),
+    marcarTodas: () => request<{ mensaje: string }>('/notificaciones/leer-todas', { method: 'PATCH' })
+  }
 };
-
-export { API_BASE };

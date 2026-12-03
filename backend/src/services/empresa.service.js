@@ -95,6 +95,8 @@ const DEPENDIENTES = [
     'DELETE FROM auditoria WHERE empresa_id = ?',
     'DELETE FROM productos_producto WHERE empresa_id = ?',
     'DELETE FROM categorias WHERE empresa_id = ?',
+    'DELETE FROM password_resets WHERE empresa_id = ?',
+    'DELETE FROM notificaciones WHERE empresa_id = ?',
     /* Los usuarios se conservan, pero quedan sin empresa asignada. */
     'UPDATE usuarios SET empresa_id = NULL WHERE empresa_id = ?'
 ];

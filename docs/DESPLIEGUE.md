@@ -14,6 +14,17 @@
 | `ALLOWED_ORIGINS` | CORS | `http://localhost:5173` | Dominio Vercel | Dominio Vercel |
 | `PORT` | Puerto | `3001` | N/A | N/A |
 | `HOST` | Interfaz | `0.0.0.0` | N/A | N/A |
+| `NODE_ENV` | Entorno | `development` | `production` | `production` |
+| `JWT_EXPIRES_IN` | Vigencia JWT | `8h` | `8h` | `8h` |
+| `DEV_USER` | Usuario desarrollador | `developer` | Configurar | Configurar |
+| `USE_PG_MEM` | BD en memoria (solo dev) | `true` | `false` | `false` |
+| `MIGRATE_ON_BOOT` | Aplicar migraciones al arrancar | `true` | `false` | `false` |
+| `LOG_LEVEL` | Nivel de log | `debug` | `info` | `info` |
+| `TZ` | Zona horaria | `America/Bogota` | `America/Bogota` | `America/Bogota` |
+| `PLAN_FREE_MAX_USUARIOS` | Límite FREE de usuarios | `3` | `3` | `3` |
+| `PLAN_FREE_MAX_PRODUCTOS` | Límite FREE de productos | `50` | `50` | `50` |
+| `EMAIL_API_URL` / `EMAIL_API_KEY` / `EMAIL_FROM` / `FRONTEND_URL` | Correo de recuperación (opcional) | — | Configurar | Configurar |
+| `DIAN_API_URL` / `DIAN_API_KEY` | Proveedor de facturación electrónica (opcional) | — | Configurar | Configurar |
 
 ### Web (`frontend/.env`)
 
@@ -25,15 +36,14 @@
 ## Despliegue local
 
 ```bash
-# 1. PostgreSQL
-# Instalar PostgreSQL 15+ y crear base de datos "kaja"
+# 1. Sin PostgreSQL: .env.example trae USE_PG_MEM=true (migraciones + seed automáticos)
+#    Con PostgreSQL real: instalar PostgreSQL 15+, crear BD "kaja" y poner USE_PG_MEM=false
 
 # 2. API
 cd backend
 cp .env.example .env
 # Editar .env con tus valores
 pnpm install
-pnpm migrate
 pnpm seed:dev
 pnpm dev
 
@@ -50,6 +60,18 @@ pnpm dev
 2. Ir a Settings → Database → Connection string.
 3. Copiar el connection string (transaction mode, puerto 6543).
 4. Agregar `?pgbouncer=true` al final.
+5. Aplicar migraciones **manualmente** (en Vercel `MIGRATE_ON_BOOT=false`, el
+   servidor nunca ejecuta DDL al arrancar):
+
+   ```bash
+   DATABASE_URL="postgresql://...supabase...?pgbouncer=true" pnpm -C backend migrate
+   DATABASE_URL="..." pnpm -C backend migrate:status   # verificar
+   ```
+
+   Cada archivo `backend/db/migrations/NNNN_*.sql` corre una sola vez y queda
+   registrado en `schema_migrations`. Al agregar una migración nueva (p.ej.
+   `0016_venta_client_uuid.sql` para la venta offline) hay que volver a correr
+   `migrate` contra Supabase antes de desplegar el código que la usa.
 
 ### Vercel (API)
 1. Crear proyecto en Vercel apuntando a `backend`.
@@ -61,13 +83,22 @@ pnpm dev
 2. Build command: `pnpm build`
 3. Output directory: `frontend/dist`
 4. Configurar `VITE_API_URL` apuntando al API de Vercel.
+5. `ALLOWED_ORIGINS` en el API debe incluir la URL del frontend (CORS
+   fail-closed: sin esa variable el navegador bloquea todo).
+
+### Verificación posterior al despliegue
+- `node backend/scripts/smoke.js --base https://tu-api.vercel.app` (incluye la
+  prueba de idempotencia: reenviar un `client_uuid` no duplica la venta).
+- En el navegador: cerrar DevTools → Network → Offline, vender, y confirmar
+  que el indicador del header pasa a "Sin conexion" y las ventas quedan "en
+  cola"; al volver la red se sincronizan solas sin facturas duplicadas.
 
 ## Despliegue con Docker
 
 ```bash
 # Produccion: requiere .env.prod con los secretos (JWT_SECRET, POSTGRES_PASSWORD,
 # DEV_PASSWORD, ALLOWED_ORIGINS...). Ver backend/.env.production.example.
-docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+docker compose --env-file .env.prod -f docker-compose.yml -f docker-compose.prod.yml up -d --build
 ```
 
 > El compose base (`docker-compose.yml`) es el entorno LOCAL de desarrollo
@@ -103,10 +134,6 @@ gunzip -c /opt/kaja/backups/kaja-AAAA-MM-DD_HHMM.sql.gz | \
 
 ## Limpieza post-migración
 
-Los siguientes archivos/directorios son legacy y pueden eliminarse:
-- `backend/` — Backend MySQL legacy
-- `frontend/` — Frontend vanilla legacy
-- `render.yaml` — Configuración de despliegue antigua
-- `fix.py`, `optimize_inventory.py`, `test.txt` — Archivos de prueba sueltos
-- `backend/test_api.js`, `backend/test_index.js`, `backend/test_model.js` — Tests legacy
-- `DESPLIEGUE.md` — Documentación de despliegue antigua (reemplazada por este archivo)
+Los archivos legacy de migración MySQL→PG (`migrate-mysql-to-pg.js`),
+`api/legacy-serverless.js` y `deploy/legacy-vercel.json` se eliminaron en la
+limpieza de código muerto. `backend/` y `frontend/` son los proyectos vigentes.

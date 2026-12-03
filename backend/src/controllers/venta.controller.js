@@ -1,4 +1,5 @@
 const Venta = require('../models/venta.model');
+const Facturacion = require('../services/facturacion.service');
 
 const esDesarrollador = (req) =>
     ['DESARROLLADOR', 'DEVELOPER'].includes(String(req.usuario?.rol || '').toUpperCase());
@@ -16,14 +17,40 @@ const crear = async (req, res) => {
     try {
         const empresaId = empresaObjetivo(req, req.body || {});
         if (!empresaId) return res.status(400).json({ mensaje: 'Debes indicar una empresa válida' });
+        /* Cola offline: el navegador genera el client_uuid al encolar la venta
+           y lo reenvia al volver la red. Si ya existe, Venta.crear devuelve la
+           factura previa con duplicada=true (sin crear otra ni descontar stock
+           dos veces) y sin reemitir facturacion. */
+        const clientUuid = req.body?.client_uuid ? String(req.body.client_uuid).trim().slice(0, 64) : null;
         const result = await Venta.crear({
             empresaId,
             usuarioId: req.usuario.id,
             caja: req.body?.caja,
             items: req.body?.items,
-            metodo_pago: req.body?.metodo_pago
+            metodo_pago: req.body?.metodo_pago,
+            pagos: req.body?.pagos,
+            clientUuid
         });
-        return res.status(201).json({ mensaje: 'Venta registrada correctamente', data: result });
+        if (result.duplicada) {
+            return res.json({
+                mensaje: 'Esta venta ya estaba registrada',
+                data: result,
+                duplicada: true
+            });
+        }
+        let facturacion = { estado: 'LOCAL', cufe: null, qr_data: null, respuesta: null };
+        try {
+            facturacion = await Facturacion.emitir({ ...result, empresa_id: empresaId });
+            await Facturacion.guardar(result.id, empresaId, facturacion);
+        } catch (error) {
+            console.error('[facturacion] no se pudo registrar el envío:', error.message);
+            facturacion = { estado: 'ERROR', cufe: null, qr_data: null, respuesta: error.message };
+        }
+        return res.status(201).json({
+            mensaje: 'Venta registrada correctamente',
+            data: result,
+            facturacion
+        });
     } catch (error) {
         const status = /stock|producto|venta|válidos|validos/i.test(error.message) ? 400 : 500;
         return res.status(status).json({ mensaje: error.message || 'No se pudo registrar la venta' });

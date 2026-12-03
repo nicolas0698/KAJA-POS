@@ -268,6 +268,42 @@ async function probarVentas({ prodId, codigo }) {
   const trasVenta = Number((r.data?.data || r.data || [])[0]?.stock);
   marca(trasVenta === stockAntes - 3, 'stock descontado tras la venta', `${stockAntes} -> ${trasVenta}`);
 
+  /* IDEMPOTENCIA OFFLINE: reenviar la venta con el MISMO client_uuid (como
+     hace la cola del POS tras una caida de internet) debe devolver la factura
+     existente, sin crear otra ni descontar stock dos veces. */
+  const clientUuid = `smoke-offline-${Date.now()}`;
+  r = await request('POST', '/api/ventas', {
+    body: { caja: 'CAJA-SMOKE', items: [{ id: prodId, cantidad: 1 }], client_uuid: clientUuid }
+  });
+  const vOffline = r.data?.data;
+  marca(
+    (r.status === 200 || r.status === 201) && Boolean(vOffline?.id),
+    'POST /ventas con client_uuid (primer envio)',
+    JSON.stringify(r.data)
+  );
+  r = await request('POST', '/api/ventas', {
+    body: { caja: 'CAJA-SMOKE', items: [{ id: prodId, cantidad: 1 }], client_uuid: clientUuid }
+  });
+  const vReenvio = r.data?.data;
+  marca(
+    r.status === 200 && r.data?.duplicada === true && vReenvio?.id === vOffline?.id,
+    'reenvio con mismo client_uuid -> duplicada (sin factura nueva)',
+    JSON.stringify({ status: r.status, duplicada: r.data?.duplicada, id: vReenvio?.id })
+  );
+  r = await request('GET', `/api/productos?search=${codigo}`);
+  const trasReenvio = Number((r.data?.data || r.data || [])[0]?.stock);
+  marca(
+    trasReenvio === trasVenta - 1,
+    'stock descontado UNA sola vez por la venta offline',
+    `${trasVenta} -> ${trasReenvio}`
+  );
+  /* Limpieza de la venta de idempotencia: se anula (devuelve stock). */
+  r = await request('PATCH', `/api/ventas/${vOffline?.id}/anular`);
+  marca(r.status === 200, 'venta offline de smoke anulada (limpieza)');
+  r = await request('GET', `/api/productos?search=${codigo}`);
+  const trasLimpieza = Number((r.data?.data || r.data || [])[0]?.stock);
+  marca(trasLimpieza === trasVenta, 'stock restaurado tras limpiar la venta offline', `${trasVenta} -> ${trasLimpieza}`);
+
   /* Detalle */
   r = await request('GET', `/api/ventas/${ventaId}`);
   marca(

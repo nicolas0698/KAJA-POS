@@ -22,6 +22,5 @@ const log = (level, msg, extra = {}) => {
 module.exports = {
   info: (msg, extra) => log('info', msg, extra),
   warn: (msg, extra) => log('warn', msg, extra),
-  error: (msg, extra) => log('error', msg, extra),
-  debug: (msg, extra) => (process.env.LOG_LEVEL === 'debug' ? log('debug', msg, extra) : undefined)
+  error: (msg, extra) => log('error', msg, extra)
 };

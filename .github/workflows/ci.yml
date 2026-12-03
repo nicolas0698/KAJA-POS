@@ -52,6 +52,8 @@ jobs:
           pnpm migrate
           pnpm seed:dev
           pnpm check
+      - name: Tests unitarios
+        run: pnpm test
       - name: Smoke E2E contra PostgreSQL
         run: |
           node src/server.js &
@@ -77,7 +79,17 @@ jobs:
           cache-dependency-path: pnpm-lock.yaml
       - name: Install
         run: pnpm install --frozen-lockfile
-      - name: Typecheck + Build
+      - name: Lint + Typecheck + Build
         run: |
+          pnpm lint
           pnpm typecheck
           pnpm build
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build API image
+        run: docker build -f backend/Dockerfile -t kaja-api:ci .
+      - name: Build Web image
+        run: docker build -f frontend/Dockerfile -t kaja-web:ci .

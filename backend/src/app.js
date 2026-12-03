@@ -18,6 +18,8 @@ const turnoRoutes = require('./routes/turno.routes');
 const reporteRoutes = require('./routes/reporte.routes');
 const exportRoutes = require('./routes/export.routes');
 const notificacionRoutes = require('./routes/notificacion.routes');
+const chatRoutes = require('./routes/chat.routes');
+const cierreRoutes = require('./routes/cierre.routes');
 const authMiddleware = require('./middlewares/authMiddleware');
 
 /* =========================================================================
@@ -121,6 +123,9 @@ function createApp() {
         '/api/turnos',
         '/api/reportes',
         '/api/exportaciones',
+        '/api/notificaciones',
+        '/api/chat',
+        '/api/caja',
         '/api/app/status',
         '/api/app/sync'
       ]
@@ -138,7 +143,9 @@ function createApp() {
   app.use('/api/turnos', turnoRoutes);
   app.use('/api/reportes', reporteRoutes);
   app.use('/api/exportaciones', exportRoutes);
-app.use('/api/notificaciones', notificacionRoutes);
+  app.use('/api/notificaciones', notificacionRoutes);
+  app.use('/api/chat', chatRoutes);
+  app.use('/api/caja', cierreRoutes);
 
   /* Puente con la app movil: ambos endpoints exigen token. */
   app.get('/api/app/status', authMiddleware, (_req, res) => {

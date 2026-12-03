@@ -26,13 +26,13 @@ services:
       JWT_EXPIRES_IN: 8h
       ALLOWED_ORIGINS: ${ALLOWED_ORIGINS}
       PLAN_FREE_MAX_USUARIOS: "3"
-      PLAN_FREE_MAX_PRODUCTOS: "2000"
+      PLAN_FREE_MAX_PRODUCTOS: "50"
       DEV_USER: ${DEV_USER:-developer}
       DEV_PASSWORD: ${DEV_PASSWORD}
-      MIGRATE_ON_BOOT: "true"
+      MIGRATE_ON_BOOT: "false"
       LOG_LEVEL: info
       USE_PG_MEM: "false"
-    command: sh -c "node src/db/migrate.js up && node src/check.js && node src/server.js"
+    command: sh -c "node src/db/migrate.js up && node scripts/seed-prod.js && node src/check.js && node src/server.js"
     ports:
       - "127.0.0.1:3001:3001"  # solo localhost; nginx hace el proxy
 

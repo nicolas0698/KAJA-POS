@@ -1,0 +1,19 @@
+{
+  "name": "KAJA — Gestión empresarial",
+  "short_name": "KAJA",
+  "description": "Panel de gestión: inventario, ventas, facturación, turnos y reportes.",
+  "start_url": "/panel/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#071827",
+  "theme_color": "#38bdf8",
+  "lang": "es-CO",
+  "icons": [
+    {
+      "src": "/landing/assets/logo-kaja.png",
+      "sizes": "any",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

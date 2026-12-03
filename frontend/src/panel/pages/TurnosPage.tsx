@@ -243,6 +243,34 @@ export function TurnosPage() {
     setResumen(null);
   };
 
+  const copiarSemanaAnterior = async () => {
+    if (!habilitado) return;
+    const anterior = sumarDias(desde, -7);
+    const anteriorHasta = sumarDias(anterior, 6);
+    try {
+      const respuesta = await api.turnos.listar(anterior, anteriorHasta);
+      const celdas = (respuesta.data || [])
+        .filter((turno) => turno.nombre && turno.usuario_id)
+        .map((turno) => ({
+          usuario_id: Number(turno.usuario_id),
+          fecha: sumarDias(String(turno.fecha).slice(0, 10), 7),
+          turno: turno.nombre
+        }));
+      if (!celdas.length) {
+        toast.warn('La semana anterior no tiene turnos para copiar.');
+        return;
+      }
+      const guardado = await api.turnos.asignar({ desde, hasta, celdas });
+      setResumen(
+        `${guardado.creados} nuevo(s) · ${guardado.actualizados} actualizado(s) · ${guardado.eliminados} eliminado(s) (copiados)`
+      );
+      toast.ok(`${celdas.length} turno(s) copiados de la semana anterior`);
+      await queryClient.invalidateQueries({ queryKey: ['turnos'] });
+    } catch (error) {
+      toast.error(error instanceof ApiError ? error.message : 'No se pudo copiar la semana anterior');
+    }
+  };
+
   const guardarCelda = async (usuarioId: number, fecha: string, turno: string) => {
     if (!puedeGestionar) {
       toast.warn('Tu rol no tiene permiso TURNO_GESTIONAR');
@@ -417,6 +445,9 @@ export function TurnosPage() {
           aria-label="Semana siguiente"
         >
           <i className="fa-solid fa-chevron-right" aria-hidden="true" />
+        </Button>
+        <Button variant="secondary" size="sm" onClick={copiarSemanaAnterior} disabled={!habilitado}>
+          <i className="fa-solid fa-copy mr-1" aria-hidden="true" /> Copiar anterior
         </Button>
         <Button variant="gold" size="sm" onClick={irEstaSemana}>
           Esta semana

@@ -15,10 +15,10 @@ export function useProducts(enabled = true) {
   });
 }
 
-export function useCategories(enabled = true, soloActivas = true) {
+export function useCategories(enabled = true) {
   return useQuery({
-    queryKey: ['categories', soloActivas ? 'active' : 'all'],
-    queryFn: () => api.categorias.listar(soloActivas ? 1 : undefined),
+    queryKey: ['categories', 'active'],
+    queryFn: () => api.categorias.listar(1),
     enabled,
     staleTime: 30_000,
     retry: 1

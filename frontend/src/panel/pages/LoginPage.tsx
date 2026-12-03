@@ -2,8 +2,9 @@ import { useState, useEffect } from 'react';
 import type { FormEvent } from 'react';
 import { useAuth } from '../store/auth';
 import { useToast } from '../components/ui';
-import { Button, PasswordInput } from '../components/ui';
+import { Button, Input, PasswordInput } from '../components/ui';
 import { initials } from '../../lib/format';
+import { api } from '../../lib/api';
 
 type Tab = 'company' | 'direct';
 
@@ -34,6 +35,14 @@ export function LoginPage() {
   const [staffMessage, setStaffMessage] = useState('');
   const [staffLoading, setStaffLoading] = useState(false);
   const [showForgot, setShowForgot] = useState(false);
+  const [forgotUser, setForgotUser] = useState('');
+  const [forgotBusy, setForgotBusy] = useState(false);
+  const [forgotSent, setForgotSent] = useState(false);
+  const [resetToken, setResetToken] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [resetBusy, setResetBusy] = useState(false);
+  const [mfaCode, setMfaCode] = useState('');
+  const [mfaPendiente, setMfaPendiente] = useState(false);
   const [rememberUser, setRememberUser] = useState(() => {
     try {
       return localStorage.getItem('kajaRememberedUser') !== null;
@@ -50,6 +59,12 @@ export function LoginPage() {
     } catch {
       /* ignore */
     }
+  }, []);
+
+  // Enlace de recuperacion enviado por correo (?reset_token=...)
+  useEffect(() => {
+    const token = new URLSearchParams(window.location.search).get('reset_token');
+    if (token) setResetToken(token);
   }, []);
 
   const usuarios = companyValidated ? empresa?.usuarios || [] : [];
@@ -83,7 +98,9 @@ export function LoginPage() {
     }
     setStaffLoading(true);
     try {
-      await login(usuario.trim(), password.trim(), rol);
+      await login(usuario.trim(), password.trim(), rol, mfaPendiente ? mfaCode.trim() : undefined);
+      setMfaPendiente(false);
+      setMfaCode('');
       try {
         if (rememberUser) localStorage.setItem('kajaRememberedUser', usuario.trim());
         else localStorage.removeItem('kajaRememberedUser');
@@ -92,7 +109,13 @@ export function LoginPage() {
       }
       toast.ok('Sesión iniciada con éxito');
     } catch (error) {
-      setStaffMessage(error instanceof Error ? error.message : 'Credenciales incorrectas.');
+      const mensaje = error instanceof Error ? error.message : 'Credenciales incorrectas.';
+      if (mensaje === 'MFA_REQUERIDO') {
+        setMfaPendiente(true);
+        setStaffMessage('Ingresa el código de tu app de autenticación (o un código de recuperación).');
+      } else {
+        setStaffMessage(mensaje);
+      }
     } finally {
       setStaffLoading(false);
     }
@@ -328,6 +351,16 @@ export function LoginPage() {
                       autoComplete="current-password"
                     />
 
+                    {mfaPendiente ? (
+                      <Input
+                        label="Código MFA (6 dígitos)"
+                        value={mfaCode}
+                        onChange={(e) => setMfaCode(e.target.value)}
+                        placeholder="123456"
+                        autoComplete="one-time-code"
+                      />
+                    ) : null}
+
                     <div className="flex items-center justify-between text-xs pt-1">
                       <label className="flex items-center gap-2 text-slate-400 cursor-pointer select-none">
                         <input
@@ -453,12 +486,24 @@ export function LoginPage() {
           ) : null}
 
           {showForgot ? (
-            <div className="mt-4 rounded-xl border border-kaja-yellow/40 bg-kaja-yellow/10 p-3.5 text-xs text-amber-200">
+            <form
+              className="mt-4 rounded-xl border border-kaja-yellow/40 bg-kaja-yellow/10 p-3.5 text-xs text-amber-200"
+              onSubmit={async (event) => {
+                event.preventDefault();
+                if (!forgotUser.trim()) return;
+                setForgotBusy(true);
+                try {
+                  await api.auth.forgotPassword(forgotUser.trim());
+                  setForgotSent(true);
+                } catch {
+                  toast.error('No se pudo solicitar el restablecimiento.');
+                } finally {
+                  setForgotBusy(false);
+                }
+              }}
+            >
               <div className="flex items-start justify-between gap-2">
-                <div>
-                  <i className="fa-solid fa-key mr-1.5" />
-                  Contacta al administrador de tu empresa o al soporte técnico para restablecer tu contraseña.
-                </div>
+                <span className="font-semibold"><i className="fa-solid fa-key mr-1.5" /> Recuperar contraseña</span>
                 <button
                   type="button"
                   onClick={() => setShowForgot(false)}
@@ -467,7 +512,59 @@ export function LoginPage() {
                   Cerrar
                 </button>
               </div>
-            </div>
+              {forgotSent ? (
+                <p className="mt-2">Si el usuario existe, recibirá instrucciones en su correo.</p>
+              ) : (
+                <>
+                  <p className="mt-2 text-amber-100/80">Ingresa tu usuario para enviarte un enlace de recuperación.</p>
+                  <div className="mt-2 flex gap-2">
+                    <input
+                      value={forgotUser}
+                      onChange={(event) => setForgotUser(event.target.value)}
+                      placeholder="Usuario"
+                      className="min-w-0 flex-1 rounded-lg border border-kaja-yellow/30 bg-slate-950/60 px-2 py-1.5 text-white"
+                    />
+                    <Button type="submit" size="sm" loading={forgotBusy}>Enviar</Button>
+                  </div>
+                </>
+              )}
+            </form>
+          ) : null}
+
+          {resetToken ? (
+            <form
+              className="mt-4 rounded-xl border border-kaja-blue/40 bg-kaja-blue/10 p-3.5 text-xs text-sky-200"
+              onSubmit={async (event) => {
+                event.preventDefault();
+                if (newPassword.length < 8) {
+                  toast.warn('La contraseña debe tener al menos 8 caracteres.');
+                  return;
+                }
+                setResetBusy(true);
+                try {
+                  await api.auth.resetPassword(resetToken, newPassword);
+                  toast.ok('Contraseña actualizada. Ingresa con tu nueva clave.');
+                  setResetToken('');
+                  setNewPassword('');
+                } catch {
+                  toast.error('El enlace es inválido o expiró.');
+                } finally {
+                  setResetBusy(false);
+                }
+              }}
+            >
+              <span className="font-semibold"><i className="fa-solid fa-shield-keyhole mr-1.5" /> Nueva contraseña</span>
+              <div className="mt-2 flex gap-2">
+                <input
+                  type="password"
+                  value={newPassword}
+                  onChange={(event) => setNewPassword(event.target.value)}
+                  placeholder="Mínimo 8 caracteres"
+                  className="min-w-0 flex-1 rounded-lg border border-kaja-blue/30 bg-slate-950/60 px-2 py-1.5 text-white"
+                />
+                <Button type="submit" size="sm" loading={resetBusy}>Guardar</Button>
+              </div>
+            </form>
           ) : null}
 
           {/* Opción de Modo Invitado al pie */}

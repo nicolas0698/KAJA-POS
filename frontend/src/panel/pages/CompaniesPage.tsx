@@ -219,6 +219,7 @@ export function CompaniesPage() {
   const [editRegimen, setEditRegimen] = useState('');
   const [editResolucion, setEditResolucion] = useState('');
   const [editPrefijo, setEditPrefijo] = useState('');
+  const [editIvaTasa, setEditIvaTasa] = useState('19');
   const [guardando, setGuardando] = useState(false);
   const [errorEditar, setErrorEditar] = useState<string | null>(null);
 
@@ -231,6 +232,7 @@ export function CompaniesPage() {
     setEditRegimen(empresa.regimen || '');
     setEditResolucion(empresa.resolucion || '');
     setEditPrefijo(empresa.prefijo || '');
+    setEditIvaTasa(String(empresa.iva_tasa ?? 19));
     setErrorEditar(null);
   };
 
@@ -251,7 +253,8 @@ export function CompaniesPage() {
         telefono: editTelefono.trim(),
         regimen: editRegimen.trim(),
         resolucion: editResolucion.trim(),
-        prefijo: editPrefijo.trim()
+        prefijo: editPrefijo.trim(),
+        iva_tasa: Number(editIvaTasa) || 19
       });
       await queryClient.invalidateQueries({ queryKey: ['admin', 'empresas'] });
       toast.ok('Empresa actualizada');
@@ -752,6 +755,14 @@ export function CompaniesPage() {
             placeholder="FAC"
             value={editPrefijo}
             onChange={(event) => setEditPrefijo(event.target.value)}
+          />
+          <Input
+            label="Tasa de IVA (%)"
+            type="number"
+            min={0}
+            max={100}
+            value={editIvaTasa}
+            onChange={(event) => setEditIvaTasa(event.target.value)}
           />
           <p className="text-[11px] text-slate-500">
             La resolución activa el título «Factura electrónica» y el CUFE en la

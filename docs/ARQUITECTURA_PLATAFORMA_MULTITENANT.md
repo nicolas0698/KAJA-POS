@@ -4,12 +4,12 @@ Documento de referencia para evolucionar KAJA hacia un modelo con **desarrollado
 
 ## 1. Estado actual (resumen)
 
-- **Modelo:** multitenencia lógica en una sola base de datos MySQL, con aislamiento por `empresa_id`.
+- **Modelo:** multitenencia lógica en una sola base de datos PostgreSQL, con aislamiento por `empresa_id`.
 - **Roles clave:** `DESARROLLADOR`/`DEVELOPER` (plataforma), `ADMINISTRADOR`, `CAJERO`, `INVENTARIO`, `EDITOR`.
 - **Alta de empresa:** `POST /api/empresas` (solo desarrollador). Crea la empresa y su usuario administrador inicial en una transacción (`services/empresa.service.js`).
-- **Alta de usuarios por empresa:** `POST /api/usuarios` (roles permitidos por servicio: `ADMINISTRADOR`, `CAJERO`, `INVENTARIO`), sujeto a permisos y límites por plan.
-- **Planes/límites:** FREE/PRO con enforcement en backend (usuarios, turnos, productos activos en FREE, etc.).
-- **Esquema:** saneado/sembrado al arranque por `backend/database/schema-guard.js`.
+- **Alta de usuarios por empresa:** `POST /api/usuarios` (roles: `ADMINISTRADOR`, `CAJERO`, `INVENTARIO`, `EDITOR`; `DESARROLLADOR`/`DEVELOPER` solo los asigna un desarrollador), sujeto a permisos y límites por plan.
+- **Planes/límites:** FREE/PRO con enforcement en backend: `requirePlan('PRO')` en `/api/turnos`, `LIMITE_USUARIOS` en `POST /api/usuarios` y `LIMITE_PRODUCTOS` en `POST /api/productos` + importación. Las exportaciones XLSX se rigen por `REPORTE_EXPORTAR`, no por el plan.
+- **Esquema:** migraciones versionadas en `backend/db/migrations/` aplicadas por `backend/src/db/migrate.js` (`pnpm migrate` o `MIGRATE_ON_BOOT`); en desarrollo con `USE_PG_MEM=true` se aplican al arrancar.
 
 ### Fortalezas
 - Operación simple, migraciones y backups centralizados.
@@ -97,7 +97,7 @@ Separar claramente dos planos:
 
 ## 6. Consideraciones operativas
 
-- **Seguridad:** secretos por entorno, rotación de credenciales, TLS a BD en producción (`MYSQL_SSL`), mínimo privilegio en cuentas de BD.
+- **Seguridad:** secretos por entorno, rotación de credenciales, TLS a BD en producción (`DATABASE_SSL`), mínimo privilegio en cuentas de BD.
 - **Backups y recuperación:** políticas por tenant si hay BD dedicada; pruebas periódicas de restore.
 - **Observabilidad:** métricas y logs etiquetados por `empresa_id/tenant_id`.
 - **Cumplimiento:** retención/borrado de datos por empresa y trazabilidad de accesos.

@@ -4,7 +4,7 @@
 `ADMINISTRADOR`, `CAJERO`, `INVENTARIO`, `DESARROLLADOR`, `EDITOR`, `DEVELOPER`.
 
 ## Reglas
-- `ADMINISTRADOR`, `EDITOR`, `DESARROLLADOR`, `DEVELOPER` → bypass de permisos.
+- Solo `DESARROLLADOR`/`DEVELOPER` tienen bypass total. `ADMINISTRADOR` y `EDITOR` usan los permisos sembrados (`rol_permisos`).
 - Solo `DESARROLLADOR`/`DEVELOPER` crean empresas, editan roles y cambian planes.
 - Un `ADMINISTRADOR` solo gestiona **su** empresa (`empresa_id` del JWT).
 - El plan se lee de la BD en cada petición, **no viaja en el JWT**.

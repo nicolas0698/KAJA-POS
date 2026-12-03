@@ -11,7 +11,7 @@ import { formatDateTime, formatMoney } from './format';
    - Exportación CSV compatible con Excel.
    ========================================================================= */
 
-export interface EmpresaFiscal {
+interface EmpresaFiscal {
   nombre: string;
   nit: string;
   direccion: string;
@@ -43,7 +43,7 @@ export function getEmpresaFiscal(
 }
 
 /** CUFE local del legacy: no es criptografía DIAN, es un hash identificador. */
-export function generarCufe(
+function generarCufe(
   numero: string,
   total: number | string,
   nit: string
@@ -65,6 +65,9 @@ export function invoiceItems(factura: Partial<Venta> | null | undefined): VentaD
 }
 
 export function invoiceCufe(factura: Partial<Venta>, empresa: Empresa | null | undefined): string {
+  /* CUFE real devuelto por el proveedor electrónico; si no hay, el local
+     es solo un identificador estable (no un CUFE DIAN). */
+  if (factura.cufe) return factura.cufe;
   const fiscal = getEmpresaFiscal(empresa);
   return generarCufe(invoiceNumber(factura), Number(factura.total || 0), fiscal.nit);
 }
@@ -90,7 +93,7 @@ function downloadBlob(blob: Blob, filename: string): void {
 }
 
 /** HTML autocontenido para imprimir o guardar como PDF. */
-export function buildInvoicePrintHtml(
+function buildInvoicePrintHtml(
   factura: Partial<Venta>,
   empresa: Empresa | null | undefined,
   cajero = 'Usuario'
@@ -206,7 +209,7 @@ export function buildInvoicePrintHtml(
 
       <div class="ticket-summary">
         <div><span>Subtotal base gravable</span><strong>${formatMoney(subtotal)}</strong></div>
-        <div><span>IVA (19%)</span><strong>${formatMoney(iva)}</strong></div>
+        <div><span>IVA (${Number(factura.iva_tasa || 19)}%)</span><strong>${formatMoney(iva)}</strong></div>
         <div class="total"><span>TOTAL A PAGAR</span><strong>${formatMoney(total)}</strong></div>
       </div>
 
@@ -266,7 +269,7 @@ export function exportInvoiceCsv(factura: Partial<Venta>): void {
     csv += `${index + 1};"${item.nombre_producto || ''}";${cantidad};${precio};${precio * cantidad}\n`;
   });
   csv += `\n;;Subtotal:;${Number(factura.subtotal || 0)}\n`;
-  csv += `;;IVA (19%):;${Number(factura.iva || 0)}\n`;
+  csv += `;;IVA (${Number(factura.iva_tasa || 19)}%):;${Number(factura.iva || 0)}\n`;
   csv += `;;Total:;${Number(factura.total || 0)}\n`;
 
   downloadBlob(new Blob([csv], { type: 'text/csv;charset=utf-8;' }), `factura-${numero}.csv`);
@@ -277,7 +280,7 @@ export function exportSalesCsvFallback(rows: Venta[]): boolean {
   if (!rows.length) return false;
 
   let csv =
-    '\uFEFFFactura;Fecha;Hora;Caja;Medio de Pago;Usuario/Cajero;Estado;Subtotal;IVA (19%);Total\n';
+    '\uFEFFFactura;Fecha;Hora;Caja;Medio de Pago;Usuario/Cajero;Estado;Subtotal;IVA;Total\n';
   rows.forEach((venta) => {
     const fecha = new Date(venta.fecha_creacion);
     const dia = Number.isNaN(fecha.getTime()) ? '' : fecha.toLocaleDateString('es-CO');

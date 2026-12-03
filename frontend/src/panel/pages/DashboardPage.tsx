@@ -11,7 +11,6 @@ import {
   PointElement,
   PieController,
   ArcElement,
-  ScatterController,
   Tooltip,
   Legend
 } from 'chart.js';
@@ -32,12 +31,11 @@ Chart.register(
   PointElement,
   PieController,
   ArcElement,
-  ScatterController,
   Tooltip,
   Legend
 );
 
-const TIPOS = ['barras', 'linea', 'pastel', 'histograma', 'dispersion', 'topProductos', 'caja'] as const;
+const TIPOS = ['barras', 'linea', 'pastel', 'histograma', 'topProductos', 'caja'] as const;
 type ChartType = (typeof TIPOS)[number];
 
 const TITULOS: Record<ChartType, { titulo: string; tag: string; desc: string }> = {
@@ -60,11 +58,6 @@ const TITULOS: Record<ChartType, { titulo: string; tag: string; desc: string }> 
     titulo: 'Distribucion de stock',
     tag: 'Frecuencia',
     desc: 'Cantidad de productos en cada nivel de stock.'
-  },
-  dispersion: {
-    titulo: 'Unidades vs valor',
-    tag: 'Correlacion',
-    desc: 'Dispersion de los productos mas vendidos.'
   },
   topProductos: {
     titulo: 'Top productos vendidos',

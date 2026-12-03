@@ -109,4 +109,11 @@ async function main() {
   process.exitCode = 1;
 }
 
-module.exports = { up, status };
+if (require.main === module) {
+  main().catch((error) => {
+    console.error(error);
+    process.exit(1);
+  });
+}
+
+module.exports = { up, status, main };

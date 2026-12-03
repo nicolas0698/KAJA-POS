@@ -62,7 +62,13 @@ const crearProducto = async (req, res) => {
 
         const payload = req.body || {};
         const codigo = String(payload.codigo || '').trim();
-        if (!payload.nombre || Number(payload.precio) < 0 || Number(payload.stock) < 0) {
+        if (
+            !payload.nombre ||
+            !Number.isFinite(Number(payload.precio)) ||
+            Number(payload.precio) < 0 ||
+            !Number.isFinite(Number(payload.stock)) ||
+            Number(payload.stock) < 0
+        ) {
             return res.status(400).json({ mensaje: 'Nombre, precio y stock son obligatorios y válidos' });
         }
         const resultado = await ProductoService.crear({ ...payload, codigo }, empresaId);
@@ -88,8 +94,21 @@ const actualizarProducto = async (req, res) => {
         await ProductoService.actualizar(req.params.id, req.body || {}, empresaId);
         return res.status(200).json({ mensaje: 'Producto actualizado correctamente' });
     } catch (error) {
-        console.error('❌ Error al actualizar el producto:', error.message || error);
+        const status = Number(error.status) || 500;
+        if (status < 500) return res.status(status).json({ mensaje: error.message });
+        console.error('Error al actualizar el producto:', error.message || error);
         return res.status(500).json({ mensaje: 'Error al actualizar el producto' });
+    }
+};
+
+const movimientos = async (req, res) => {
+    try {
+        const empresaId = empresaObjetivo(req, {});
+        if (!empresaId) return res.status(400).json({ mensaje: 'Debes indicar una empresa válida' });
+        const data = await ProductoService.movimientos(req.params.id, empresaId);
+        return res.json({ data });
+    } catch (error) {
+        return res.status(500).json({ mensaje: 'No se pudo cargar el kardex' });
     }
 };
 
@@ -181,4 +200,4 @@ const scannerCodigo = async (req, res) => {
     }
 };
 
-module.exports = { obtenerProductos, crearProducto, actualizarProducto, eliminarProducto, importarInventario, descargarPlantilla, scannerCodigo };
+module.exports = { obtenerProductos, crearProducto, actualizarProducto, movimientos, eliminarProducto, importarInventario, descargarPlantilla, scannerCodigo };

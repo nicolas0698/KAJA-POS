@@ -110,7 +110,9 @@ const Producto = {
              FROM productos_producto WHERE id = ? AND empresa_id = ? LIMIT 1`,
             [id, empresa_id]
         );
-        if (!actuales.length) throw new Error('El producto no existe o no pertenece a la empresa actual');
+        if (!actuales.length) {
+            throw Object.assign(new Error('El producto no existe o no pertenece a la empresa actual'), { status: 404 });
+        }
         const previo = actuales[0];
 
         /* Resolver la categoria SOLO si el payload trae una nueva. */
@@ -200,6 +202,20 @@ const Producto = {
         } finally {
             connection.release();
         }
+    },
+
+    /* Kardex: movimientos de inventario de un producto de la empresa. */
+    async movimientos(productoId, empresaId) {
+        const [rows] = await conexion.query(
+            `SELECT m.id, m.tipo, m.cantidad, m.referencia, m.fecha_creacion, m.usuario_id, u.usuario
+             FROM movimientos_inventario m
+             LEFT JOIN usuarios u ON u.id = m.usuario_id
+             WHERE m.empresa_id = ? AND m.producto_id = ?
+             ORDER BY m.fecha_creacion DESC, m.id DESC
+             LIMIT 200`,
+            [empresaId, productoId]
+        );
+        return rows;
     }
 };
 

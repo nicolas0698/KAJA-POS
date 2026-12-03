@@ -1,8 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../store/auth';
-import { cn } from '../components/ui';
+import { cn, Modal, Button, useToast } from '../components/ui';
+import { NotificationsBell } from '../components/NotificationsBell';
+import { api } from '../../lib/api';
 import { initials } from '../../lib/format';
+import { listarPendientes } from '../../lib/offline/cola';
 
 export type Section =
   | 'dashboard'
@@ -49,7 +53,6 @@ interface MenuLink {
   section: Section;
   icono: string;
   texto: string;
-  soloPro?: boolean;
   /** P1.8: la entrada solo se muestra si el usuario tiene este permiso
      (el backend ya rechaza la accion; aqui se oculta tambien el acceso). */
   permiso?: string;
@@ -95,7 +98,80 @@ export function Shell({
 }) {
   const { user, empresa, role, isGuest, isPro, isDeveloper, logout, simulatePro, can } = useAuth();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [mfaOpen, setMfaOpen] = useState(false);
+  const [mfaCode, setMfaCode] = useState('');
+  const [mfaSecret, setMfaSecret] = useState('');
+  const [mfaOtpauth, setMfaOtpauth] = useState('');
+  const [mfaRecovery, setMfaRecovery] = useState<string[]>([]);
   const menuRef = useRef<HTMLUListElement>(null);
+  const toast = useToast();
+  const queryClient = useQueryClient();
+
+  /* INDICADOR DE CONEXION: el cajero debe ver de un vistazo si esta vendiendo
+     online o si las ventas se estan guardando en la cola local. */
+  const [enLinea, setEnLinea] = useState(() => (typeof navigator === 'undefined' ? true : navigator.onLine));
+  const [pendientesCola, setPendientesCola] = useState(0);
+
+  useEffect(() => {
+    const actualizar = () => setEnLinea(typeof navigator === 'undefined' ? true : navigator.onLine);
+    const refrescarCola = async () => {
+      try {
+        const pendientes = await listarPendientes();
+        setPendientesCola(pendientes.filter((v) => v.estado === 'PENDIENTE').length);
+      } catch {
+        // IndexedDB no disponible: sin indicador de cola.
+      }
+    };
+    window.addEventListener('online', actualizar);
+    window.addEventListener('offline', actualizar);
+    window.addEventListener('kaja:cola-cambiada', refrescarCola);
+    window.addEventListener('kaja:sync-estado', refrescarCola);
+    void refrescarCola();
+    return () => {
+      window.removeEventListener('online', actualizar);
+      window.removeEventListener('offline', actualizar);
+      window.removeEventListener('kaja:cola-cambiada', refrescarCola);
+      window.removeEventListener('kaja:sync-estado', refrescarCola);
+    };
+  }, []);
+
+  const mfaStatus = useQuery({
+    queryKey: ['mfa', 'status'],
+    queryFn: api.auth.mfaStatus,
+    enabled: !isGuest
+  });
+  const mfaSetupMut = useMutation({
+    mutationFn: api.auth.mfaSetup,
+    onSuccess: (data) => {
+      setMfaSecret(data.secret);
+      setMfaOtpauth(data.otpauth_url);
+      setMfaRecovery([]);
+      toast.ok('Escanea el código y verifica para activar.');
+    },
+    onError: () => toast.error('No se pudo iniciar MFA.')
+  });
+  const mfaVerifyMut = useMutation({
+    mutationFn: (code: string) => api.auth.mfaVerify(code),
+    onSuccess: (data) => {
+      setMfaRecovery(data.recovery_codes || []);
+      setMfaCode('');
+      queryClient.invalidateQueries({ queryKey: ['mfa', 'status'] });
+      toast.ok('MFA activado.');
+    },
+    onError: () => toast.error('Código inválido.')
+  });
+  const mfaDisableMut = useMutation({
+    mutationFn: (code: string) => api.auth.mfaDisable(code),
+    onSuccess: () => {
+      setMfaSecret('');
+      setMfaOtpauth('');
+      setMfaRecovery([]);
+      setMfaCode('');
+      queryClient.invalidateQueries({ queryKey: ['mfa', 'status'] });
+      toast.ok('MFA desactivado.');
+    },
+    onError: () => toast.error('Código inválido.')
+  });
 
   const meta = SECTION_META[section];
   const empresaLabel = empresa?.nombre || empresa?.nit || (isGuest ? 'Modo invitado' : 'Empresa activa');
@@ -293,7 +369,8 @@ export function Shell({
   );
 
   return (
-    <div className="flex min-h-screen">
+    <>
+      <div className="flex min-h-screen">
       {/* Sidebar escritorio */}
       <div className="sticky top-0 hidden h-screen lg:block">{sidebar}</div>
 
@@ -331,6 +408,52 @@ export function Shell({
             )}
           </div>
 
+          {/* ESTADO DE CONEXION + COLA OFFLINE */}
+          <div
+            className={`flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[11px] font-bold uppercase tracking-wide ${
+              !enLinea
+                ? 'border-amber-400/50 bg-amber-950/50 text-amber-200'
+                : pendientesCola > 0
+                  ? 'border-kaja-blue/50 bg-kaja-blue/10 text-kaja-blue'
+                  : 'border-emerald-400/40 bg-emerald-950/40 text-emerald-300'
+            }`}
+            title={
+              !enLinea
+                ? 'Sin conexion: las ventas se guardan localmente y se sincronizan solas'
+                : pendientesCola > 0
+                  ? `${pendientesCola} venta(s) pendientes de sincronizar`
+                  : 'Conectado y sincronizado'
+            }
+          >
+            <i
+              className={`fa-solid ${
+                !enLinea ? 'fa-wifi' : pendientesCola > 0 ? 'fa-cloud-arrow-up' : 'fa-circle-check'
+              }`}
+              aria-hidden="true"
+            />
+            <span className="hidden sm:inline">
+              {!enLinea
+                ? 'Sin conexion'
+                : pendientesCola > 0
+                  ? `${pendientesCola} en cola`
+                  : 'En linea'}
+            </span>
+          </div>
+
+          {!isGuest ? <NotificationsBell /> : null}
+
+          {!isGuest ? (
+            <button
+              type="button"
+              onClick={() => setMfaOpen(true)}
+              className="rounded-md p-2 text-slate-300 hover:bg-white/5 hover:text-white"
+              aria-label="Seguridad (MFA)"
+              title="Seguridad (MFA)"
+            >
+              <i className="fa-solid fa-shield-halved" aria-hidden="true" />
+            </button>
+          ) : null}
+
           <div className="flex items-center gap-2.5 rounded-xl border border-slate-700/60 bg-slate-900/60 px-3 py-1.5 backdrop-blur-md shadow-sm">
             <span className="relative grid h-8 w-8 place-items-center rounded-lg bg-gradient-to-br from-kaja-blue/25 to-kaja-blue/10 border border-kaja-blue/30 text-xs font-bold text-kaja-blue">
               {initials(usuarioLabel)}
@@ -348,5 +471,50 @@ export function Shell({
         <div className="flex-1 px-4 py-5 lg:px-6">{children}</div>
       </main>
     </div>
+    <Modal
+      open={mfaOpen}
+      title="Seguridad (MFA)"
+      onClose={() => setMfaOpen(false)}
+      size="md"
+    >
+      <div className="space-y-3 text-sm text-slate-300">
+        <p className="text-xs text-slate-400">
+          Estado: <strong className="text-white">{mfaStatus.data?.enabled ? 'Activado' : 'Desactivado'}</strong>
+        </p>
+        {!mfaSecret && !mfaStatus.data?.enabled ? (
+          <Button size="sm" onClick={() => mfaSetupMut.mutate()} loading={mfaSetupMut.isPending}>
+            Generar código MFA
+          </Button>
+        ) : null}
+        {mfaSecret ? (
+          <div className="space-y-2">
+            <p className="text-xs text-slate-400">Secreto (base32):</p>
+            <code className="block break-all rounded bg-slate-900 px-2 py-1 text-xs text-kaja-yellow">{mfaSecret}</code>
+            <p className="text-xs text-slate-400">URL OTP: {mfaOtpauth}</p>
+            <input value={mfaCode} onChange={(e) => setMfaCode(e.target.value)} placeholder="Código de 6 dígitos" className="h-10 w-full rounded-kaja border border-slate-600/70 bg-slate-950/60 px-3 text-white" />
+            <Button size="sm" onClick={() => mfaVerifyMut.mutate(mfaCode)} loading={mfaVerifyMut.isPending}>
+              Activar MFA
+            </Button>
+          </div>
+        ) : null}
+        {mfaRecovery.length ? (
+          <div className="rounded border border-kaja-yellow/30 bg-kaja-yellow/5 p-2 text-xs">
+            <p className="font-semibold text-kaja-yellow">Códigos de recuperación (guárdalos):</p>
+            <ul className="mt-1 grid grid-cols-2 gap-1 font-mono">
+              {mfaRecovery.map((codigo) => (<li key={codigo}>{codigo}</li>))}
+            </ul>
+          </div>
+        ) : null}
+        {mfaStatus.data?.enabled ? (
+          <div className="flex gap-2">
+            <input value={mfaCode} onChange={(e) => setMfaCode(e.target.value)} placeholder="Código para desactivar" className="h-10 flex-1 rounded-kaja border border-slate-600/70 bg-slate-950/60 px-3 text-white" />
+            <Button size="sm" variant="danger" onClick={() => mfaDisableMut.mutate(mfaCode)} loading={mfaDisableMut.isPending}>
+              Desactivar
+            </Button>
+          </div>
+        ) : null}
+      </div>
+    </Modal>
+    </>
   );
 }

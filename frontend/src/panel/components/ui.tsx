@@ -46,7 +46,7 @@ const BUTTON_SIZES: Record<ButtonSize, string> = {
   lg: 'h-12 px-6 text-base'
 };
 
-export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
+interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: ButtonVariant;
   size?: ButtonSize;
   loading?: boolean;
@@ -101,7 +101,7 @@ export function Spinner({ className }: { className?: string }) {
 /* =========================================================================
    INPUT
    ========================================================================= */
-export interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
+interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
   label?: string;
   hint?: string;
   error?: string;
@@ -131,7 +131,7 @@ export function Input({ label, hint, error, className, id, ...props }: InputProp
 /* =========================================================================
    PASSWORD INPUT
    ========================================================================= */
-export interface PasswordInputProps extends InputHTMLAttributes<HTMLInputElement> {
+interface PasswordInputProps extends InputHTMLAttributes<HTMLInputElement> {
   label?: string;
   hint?: string;
 }
@@ -170,7 +170,7 @@ export function PasswordInput({ label, hint, className, id, ...props }: Password
 /* =========================================================================
    SELECT
    ========================================================================= */
-export interface SelectProps extends SelectHTMLAttributes<HTMLSelectElement> {
+interface SelectProps extends SelectHTMLAttributes<HTMLSelectElement> {
   label?: string;
   hint?: string;
 }
@@ -199,7 +199,7 @@ export function Select({ label, hint, className, id, children, ...props }: Selec
 /* =========================================================================
    TEXTAREA
    ========================================================================= */
-export interface TextareaProps extends TextareaHTMLAttributes<HTMLTextAreaElement> {
+interface TextareaProps extends TextareaHTMLAttributes<HTMLTextAreaElement> {
   label?: string;
   hint?: string;
 }
@@ -230,42 +230,6 @@ export function Card({ children, className }: { children: ReactNode; className?:
   return <div className={cn('kaja-panel p-4', className)}>{children}</div>;
 }
 
-export function PanelBox({ children, className }: { children: ReactNode; className?: string }) {
-  return <div className={cn('kaja-panel p-4', className)}>{children}</div>;
-}
-
-export function KpiCard({
-  title,
-  value,
-  icon,
-  tone = 'blue'
-}: {
-  title: string;
-  value: string | number;
-  icon?: string;
-  tone?: 'blue' | 'gold' | 'red' | 'green';
-}) {
-  const tones: Record<string, string> = {
-    blue: 'text-kaja-blue bg-kaja-blue/10',
-    gold: 'text-kaja-yellow bg-kaja-yellow/10',
-    red: 'text-red-300 bg-red-400/10',
-    green: 'text-emerald-300 bg-emerald-400/10'
-  };
-  return (
-    <div className="kaja-panel flex items-center gap-3 p-4">
-      {icon ? (
-        <span className={cn('grid h-10 w-10 place-items-center rounded-full', tones[tone])}>
-          <i className={`fa-solid ${icon}`} aria-hidden="true" />
-        </span>
-      ) : null}
-      <div>
-        <span className="block text-[10px] font-bold uppercase tracking-wide text-slate-500">{title}</span>
-        <strong className="text-xl text-white">{value}</strong>
-      </div>
-    </div>
-  );
-}
-
 export function Badge({
   children,
   tone = 'slate',
@@ -290,14 +254,6 @@ export function Badge({
         className
       )}
     >
-      {children}
-    </span>
-  );
-}
-
-export function Tag({ children, className }: { children: ReactNode; className?: string }) {
-  return (
-    <span className={cn('inline-flex items-center gap-1 rounded bg-slate-800 px-2 py-0.5 text-[11px] font-semibold text-slate-300', className)}>
       {children}
     </span>
   );
@@ -470,259 +426,6 @@ export function EmptyState({
       <i className={`fa-solid ${icon} text-3xl`} aria-hidden="true" />
       <h3 className="text-base font-semibold text-white">{title}</h3>
       {description ? <p className="text-sm">{description}</p> : null}
-    </div>
-  );
-}
-
-/* =========================================================================
-   CONFIRM DIALOG
-   ========================================================================= */
-export function ConfirmDialog({
-  open,
-  title = 'Confirmar acción',
-  message,
-  confirmText = 'Confirmar',
-  cancelText = 'Cancelar',
-  variant = 'danger',
-  onConfirm,
-  onCancel
-}: {
-  open: boolean;
-  title?: string;
-  message: string;
-  confirmText?: string;
-  cancelText?: string;
-  variant?: 'danger' | 'primary' | 'gold';
-  onConfirm: () => void;
-  onCancel: () => void;
-}) {
-  if (!open) return null;
-
-  return (
-    <Modal
-      open={open}
-      title={title}
-      onClose={onCancel}
-      size="sm"
-      footer={
-        <>
-          <Button variant="secondary" size="sm" onClick={onCancel}>
-            {cancelText}
-          </Button>
-          <Button variant={variant === 'danger' ? 'danger' : variant} size="sm" onClick={onConfirm}>
-            {confirmText}
-          </Button>
-        </>
-      }
-    >
-      <p className="text-sm text-slate-300">{message}</p>
-    </Modal>
-  );
-}
-
-/* =========================================================================
-   PROMPT DIALOG
-   ========================================================================= */
-export function PromptDialog({
-  open,
-  title = 'Ingrese un valor',
-  label,
-  placeholder,
-  defaultValue = '',
-  confirmText = 'Aceptar',
-  cancelText = 'Cancelar',
-  onConfirm,
-  onCancel
-}: {
-  open: boolean;
-  title?: string;
-  label?: string;
-  placeholder?: string;
-  defaultValue?: string;
-  confirmText?: string;
-  cancelText?: string;
-  onConfirm: (value: string) => void;
-  onCancel: () => void;
-}) {
-  const [value, setValue] = useState(defaultValue);
-
-  useEffect(() => {
-    if (open) setValue(defaultValue);
-  }, [open, defaultValue]);
-
-  if (!open) return null;
-
-  return (
-    <Modal
-      open={open}
-      title={title}
-      onClose={onCancel}
-      size="sm"
-      footer={
-        <>
-          <Button variant="secondary" size="sm" onClick={onCancel}>
-            {cancelText}
-          </Button>
-          <Button size="sm" onClick={() => onConfirm(value)}>
-            {confirmText}
-          </Button>
-        </>
-      }
-    >
-      <Input label={label} placeholder={placeholder} value={value} onChange={(e) => setValue(e.target.value)} />
-    </Modal>
-  );
-}
-
-/* =========================================================================
-   TABLE
-   ========================================================================= */
-export function Table({ children, className }: { children: ReactNode; className?: string }) {
-  return (
-    <div className="overflow-x-auto rounded-kaja border border-kaja-yellow/20">
-      <table className={cn('w-full border-collapse text-sm', className)}>{children}</table>
-    </div>
-  );
-}
-
-export function TableHead({ children }: { children: ReactNode }) {
-  return <thead className="bg-slate-900">{children}</thead>;
-}
-
-export function TableRow({ children, className }: { children: ReactNode; className?: string }) {
-  return (
-    <tr className={cn('border-t border-slate-800/80 odd:bg-slate-950/40 hover:bg-slate-900/60', className)}>
-      {children}
-    </tr>
-  );
-}
-
-export function TableCell({
-  children,
-  className,
-  header = false
-}: {
-  children: ReactNode;
-  className?: string;
-  header?: boolean;
-}) {
-  const Tag = header ? 'th' : 'td';
-  return (
-    <Tag
-      className={cn(
-        header
-          ? 'border border-kaja-yellow/20 px-3 py-2 text-left text-[11px] font-bold uppercase tracking-wide text-slate-200'
-          : 'px-3 py-2',
-        className
-      )}
-    >
-      {children}
-    </Tag>
-  );
-}
-
-/* =========================================================================
-   PAGINATION
-   ========================================================================= */
-export function Pagination({
-  page,
-  pageCount,
-  onPageChange
-}: {
-  page: number;
-  pageCount: number;
-  onPageChange: (page: number) => void;
-}) {
-  if (pageCount <= 1) return null;
-  return (
-    <div className="flex flex-wrap items-center justify-between gap-2">
-      <span className="text-xs text-slate-400">
-        Página {page} de {pageCount}
-      </span>
-      <div className="flex items-center gap-2">
-        <Button variant="secondary" size="sm" disabled={page <= 1} onClick={() => onPageChange(page - 1)}>
-          Anterior
-        </Button>
-        <Button variant="secondary" size="sm" disabled={page >= pageCount} onClick={() => onPageChange(page + 1)}>
-          Siguiente
-        </Button>
-      </div>
-    </div>
-  );
-}
-
-/* =========================================================================
-   SKELETON
-   ========================================================================= */
-/* =========================================================================
-   SKELETON (placeholder de carga)
-   ========================================================================= */
-
-/* =========================================================================
-   TABS
-   ========================================================================= */
-export function Tabs({
-  tabs,
-  active,
-  onChange
-}: {
-  tabs: Array<{ id: string; label: string; icon?: string }>;
-  active: string;
-  onChange: (id: string) => void;
-}) {
-  return (
-    <div className="flex flex-wrap gap-2">
-      {tabs.map((tab) => (
-        <button
-          key={tab.id}
-          type="button"
-          onClick={() => onChange(tab.id)}
-          className={cn(
-            'inline-flex items-center gap-2 rounded-kaja px-3 py-1.5 text-sm font-semibold transition',
-            active === tab.id ? 'bg-kaja-blue/20 text-kaja-blue' : 'text-slate-400 hover:bg-white/5 hover:text-white'
-          )}
-        >
-          {tab.icon ? <i className={`fa-solid ${tab.icon}`} aria-hidden="true" /> : null}
-          {tab.label}
-        </button>
-      ))}
-    </div>
-  );
-}
-
-/* =========================================================================
-   PAGE HEADER
-   ========================================================================= */
-export function PageHeader({
-  title,
-  subtitle,
-  actions
-}: {
-  title: string;
-  subtitle?: string;
-  actions?: ReactNode;
-}) {
-  return (
-    <div className="flex flex-wrap items-end justify-between gap-3">
-      <div>
-        <h1 className="text-2xl font-semibold text-white">{title}</h1>
-        {subtitle ? <p className="text-sm text-slate-400">{subtitle}</p> : null}
-      </div>
-      {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
-    </div>
-  );
-}
-
-/* =========================================================================
-   TOOLTIP (simple)
-   ========================================================================= */
-export function Tooltip({ content, children }: { content: string; children: ReactNode }) {
-  return (
-    <div className="group relative inline-flex">
-      {children}
-      <span className="pointer-events-none absolute -top-8 left-1/2 -translate-x-1/2 whitespace-nowrap rounded bg-slate-900 px-2 py-1 text-[10px] text-white opacity-0 transition group-hover:opacity-100">
-        {content}
-      </span>
     </div>
   );
 }

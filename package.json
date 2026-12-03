@@ -16,7 +16,9 @@
     "preview:web": "pnpm -C frontend preview",
     "start:api": "pnpm -C backend start",
     "migrate": "pnpm -C backend migrate",
-    "check:api": "pnpm -C backend check"
+    "check:api": "pnpm -C backend check",
+    "test": "pnpm -C backend test && pnpm -C frontend typecheck",
+    "lint": "pnpm -C frontend lint"
   },
   "devDependencies": {
     "concurrently": "^9.1.0"

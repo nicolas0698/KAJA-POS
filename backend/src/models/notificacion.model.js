@@ -30,6 +30,7 @@ const Notificacion = {
        VALUES (?, ?, ?, ?)`,
       [empresaId, tipo, titulo, mensaje || null]
     );
+    require('../services/notificacionesEvents').emit('cambios', { empresaId });
     return result.insertId;
   },
 
@@ -38,6 +39,7 @@ const Notificacion = {
       'UPDATE notificaciones SET leida = 1 WHERE id = ? AND empresa_id = ?',
       [id, empresaId]
     );
+    require('../services/notificacionesEvents').emit('cambios', { empresaId });
   },
 
   async marcarTodasLeidas(empresaId) {
@@ -45,6 +47,7 @@ const Notificacion = {
       'UPDATE notificaciones SET leida = 1 WHERE empresa_id = ?',
       [empresaId]
     );
+    require('../services/notificacionesEvents').emit('cambios', { empresaId });
   }
 };
 

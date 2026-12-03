@@ -100,6 +100,11 @@ export function InvoiceTicket({
           <span>
             <b>Medio de pago:</b> {factura.metodo_pago || 'EFECTIVO'}
           </span>
+          {factura.pagos && factura.pagos.length > 1 ? (
+            <span className="w-full text-[9px] text-slate-500">
+              {factura.pagos.map((pago) => `${pago.metodo_pago}: ${formatMoney(Number(pago.monto))}`).join(' · ')}
+            </span>
+          ) : null}
         </div>
         <div className="flex flex-wrap justify-between gap-2">
           <span>
@@ -165,7 +170,7 @@ export function InvoiceTicket({
           <strong>{formatMoney(subtotal)}</strong>
         </div>
         <div className="flex justify-between">
-          <span>IVA (19%)</span>
+          <span>IVA ({Number(factura.iva_tasa || 19)}%)</span>
           <strong>{formatMoney(iva)}</strong>
         </div>
         <div className="mt-2 flex items-baseline justify-between border-t-2 border-slate-600/80 pt-2 text-lg sm:text-2xl font-black text-kaja-yellow font-mono">
@@ -182,6 +187,8 @@ export function InvoiceTicket({
               Autorización DIAN · Prefijo {fiscal.prefijo} · Régimen: {fiscal.regimen}
             </p>
             <p className="break-all">CUFE: {cufe}</p>
+            {factura.dian_estado ? <p>Estado DIAN: {factura.dian_estado}</p> : null}
+            {factura.qr_data ? <p className="break-all">QR: {factura.qr_data}</p> : null}
           </>
         ) : null}
         <p className="font-semibold text-kaja-yellow/80">

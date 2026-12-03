@@ -37,7 +37,8 @@ const getById = async (id, empresaId) => {
     try {
         [sales] = await conexion.query(
             `SELECT v.id, v.empresa_id, v.usuario_id, v.numero_factura, v.caja, v.metodo_pago,
-                    v.subtotal, v.iva, v.total, v.estado, v.fecha_creacion, v.fecha_anulacion,
+                    v.subtotal, v.iva, v.iva_tasa, v.total, v.estado, v.fecha_creacion, v.fecha_anulacion,
+                    v.cufe, v.qr_data, v.dian_estado,
                     u.usuario AS usuario_nombre
              FROM ventas v
              LEFT JOIN usuarios u ON u.id = v.usuario_id
@@ -49,7 +50,8 @@ const getById = async (id, empresaId) => {
         /* BD ANTIGUA SIN metodo_pago: SE RESPONDE IGUAL PARA NO ROMPER LA IMPRESION DE FACTURAS */
         [sales] = await conexion.query(
             `SELECT v.id, v.empresa_id, v.usuario_id, v.numero_factura, v.caja, 'EFECTIVO' AS metodo_pago,
-                    v.subtotal, v.iva, v.total, v.estado, v.fecha_creacion, v.fecha_anulacion,
+                    v.subtotal, v.iva, v.iva_tasa, v.total, v.estado, v.fecha_creacion, v.fecha_anulacion,
+                    v.cufe, v.qr_data, v.dian_estado,
                     u.usuario AS usuario_nombre
              FROM ventas v
              LEFT JOIN usuarios u ON u.id = v.usuario_id
@@ -64,7 +66,14 @@ const getById = async (id, empresaId) => {
          FROM venta_detalles WHERE venta_id = ? ORDER BY id`,
         [id]
     );
-    return { ...sales[0], detalles: details };
+    let pagos = [];
+    try {
+        [pagos] = await conexion.query(
+            `SELECT id, metodo_pago, monto FROM venta_pagos WHERE venta_id = ? ORDER BY id`,
+            [id]
+        );
+    } catch { /* BD anterior a pagos mixtos */ }
+    return { ...sales[0], detalles: details, pagos };
 };
 
 /* Ajusta el stock sumando `delta` (negativo = venta, positivo = devolucion).
@@ -100,13 +109,47 @@ const ajustarStock = async (connection, productoId, empresaId, delta) => {
     return nuevo;
 };
 
-const crearInterno = async ({ empresaId, usuarioId, caja = 'Caja principal', items, metodo_pago = 'EFECTIVO' }) => {
+/* IDEMPOTENCIA OFFLINE: el POS, al estar sin conexion, guarda la venta en su
+   cola local con un client_uuid generado en el navegador (crypto.randomUUID)
+   y la reenvia cuando vuelve la red. Si el servidor ya registro esa venta,
+   se devuelve tal cual en vez de crear una factura duplicada. */
+const findByClientUuid = async (empresaId, clientUuid, connection = null) => {
+    const sql = `SELECT id FROM ventas WHERE empresa_id = ? AND client_uuid = ? LIMIT 1`;
+    const params = [empresaId, clientUuid];
+    const executor = connection || conexion;
+    const [rows] = await executor.query(sql, params);
+    if (!rows?.length) return null;
+    return getById(rows[0].id, empresaId);
+};
+
+const crearInterno = async ({ empresaId, usuarioId, caja = 'Caja principal', items, metodo_pago = 'EFECTIVO', pagos, clientUuid = null }) => {
     const normalizedItems = normalizeItems(items);
+    const uuidLimpio = clientUuid ? String(clientUuid).trim().slice(0, 64) : null;
     const metodo = normalizarMetodo(metodo_pago);
+    const pagosNormalizados = Array.isArray(pagos) && pagos.length
+        ? pagos.map((pago) => ({
+            metodo: normalizarMetodo(pago?.metodo_pago),
+            monto: roundMoney(Number(pago?.monto || 0))
+          }))
+        : [];
     const connection = await conexion.getConnection();
 
     try {
         await connection.beginTransaction();
+        /* Reenvio de la cola offline: si este client_uuid ya se registro
+           (p.ej. el POST original llego aunque el cliente no recibio la
+           respuesta), no se crea otra factura. Se devuelve la existente. */
+        if (uuidLimpio) {
+            const [previas] = await connection.query(
+                'SELECT id FROM ventas WHERE empresa_id = ? AND client_uuid = ? LIMIT 1',
+                [empresaId, uuidLimpio]
+            );
+            if (previas.length) {
+                await connection.rollback();
+                const existente = await getById(previas[0].id, empresaId);
+                return { ...existente, duplicada: true };
+            }
+        }
         /* Los ids se pasan con IN (?, ?, ...) en lugar de ANY($1): los
            adaptadores ligeros de desarrollo (pg-mem) serializan los
            parametros de array como texto y el cast a integer falla. Una
@@ -135,14 +178,24 @@ const crearInterno = async ({ empresaId, usuarioId, caja = 'Caja principal', ite
             };
         });
 
+        const [empresaRows] = await connection.query('SELECT iva_tasa FROM empresas WHERE id = ? LIMIT 1', [empresaId]);
+        const ivaTasa = Math.max(0, Number(empresaRows[0]?.iva_tasa ?? 19));
         const subtotal = roundMoney(details.reduce((sum, detail) => sum + detail.subtotal, 0));
-        const iva = roundMoney(subtotal * 0.19);
+        const iva = roundMoney(subtotal * (ivaTasa / 100));
         const total = roundMoney(subtotal + iva);
+        let metodoFinal = metodo;
+        if (pagosNormalizados.length) {
+            const suma = roundMoney(pagosNormalizados.reduce((acc, pago) => acc + pago.monto, 0));
+            if (pagosNormalizados.some((pago) => pago.monto <= 0) || Math.abs(suma - total) > 0.02) {
+                throw new Error('Los pagos de la venta no son válidos');
+            }
+            metodoFinal = pagosNormalizados.length > 1 ? 'MIXTO' : pagosNormalizados[0].metodo;
+        }
         const numeroFactura = createInvoiceNumber();
         const [saleResult] = await connection.query(
-            `INSERT INTO ventas (empresa_id, usuario_id, numero_factura, caja, metodo_pago, subtotal, iva, total, estado)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'EMITIDA')`,
-            [empresaId, usuarioId || null, numeroFactura, caja, metodo, subtotal, iva, total]
+            `INSERT INTO ventas (empresa_id, usuario_id, numero_factura, caja, metodo_pago, subtotal, iva, iva_tasa, total, estado, client_uuid)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'EMITIDA', ?)`,
+            [empresaId, usuarioId || null, numeroFactura, caja, metodoFinal, subtotal, iva, ivaTasa, total, uuidLimpio]
         );
 
         for (const detail of details) {
@@ -160,9 +213,18 @@ const crearInterno = async ({ empresaId, usuarioId, caja = 'Caja principal', ite
             );
         }
 
+        for (const pago of (pagosNormalizados.length ? pagosNormalizados : [{ metodo: metodoFinal, monto: total }])) {
+            await connection.query(
+                `INSERT INTO venta_pagos (venta_id, empresa_id, metodo_pago, monto) VALUES (?, ?, ?, ?)`,
+                [saleResult.insertId, empresaId, pago.metodo, pago.monto]
+            );
+        }
+
         await connection.commit();
         const [saleRows] = await connection.query('SELECT id FROM ventas WHERE id = ?', [saleResult.insertId]);
-        return { id: saleRows[0].id, numero_factura: numeroFactura, caja, metodo_pago: metodo, subtotal, iva, total, estado: 'EMITIDA', detalles: details.map((detail) => ({ producto_id: detail.product.id, codigo: detail.product.codigo, nombre_producto: detail.product.nombre, cantidad: detail.cantidad, precio_unitario: detail.precioUnitario, subtotal: detail.subtotal })) };
+        return { id: saleRows[0].id, numero_factura: numeroFactura, caja, metodo_pago: metodoFinal, subtotal, iva, iva_tasa: ivaTasa, total, estado: 'EMITIDA',
+            pagos: pagosNormalizados.length ? pagosNormalizados : [{ metodo: metodoFinal, monto: total }],
+            detalles: details.map((detail) => ({ producto_id: detail.product.id, codigo: detail.product.codigo, nombre_producto: detail.product.nombre, cantidad: detail.cantidad, precio_unitario: detail.precioUnitario, subtotal: detail.subtotal })) };
     } catch (error) {
         await connection.rollback();
         throw error;
@@ -286,6 +348,10 @@ const eliminar = async (id, empresaId, usuarioId) => {
    uk_ventas_empresa_factura. Antes eso era un 500 y la venta se perdia:
    se reintenta con un numero nuevo y, si persiste, 409 controlado. */
 const FACTURA_DUPLICADA_RE = /uk_ventas_empresa_factura|numero_factura/i;
+/* Colision de client_uuid: dos reenvios simultaneos de la MISMA venta offline
+   (p.ej. doble pestana o reintento mientras el primero aun corre). Gana el
+   primero; el segundo recibe la venta ya registrada. */
+const CLIENT_UUID_DUPLICADO_RE = /uk_ventas_empresa_client_uuid|client_uuid/i;
 
 const crear = async (payload) => {
     let ultimoError = null;
@@ -294,9 +360,14 @@ const crear = async (payload) => {
             return await crearInterno(payload);
         } catch (error) {
             ultimoError = error;
-            const esColision = (error?.code || error?.codigo) === '23505'
-                && FACTURA_DUPLICADA_RE.test(String(error?.message || ''));
+            const esColision = (error?.code || error?.codigo) === '23505';
             if (!esColision) throw error;
+            /* Mismo client_uuid concurrente: devolver la venta ganadora. */
+            if (payload.clientUuid && CLIENT_UUID_DUPLICADO_RE.test(String(error?.message || ''))) {
+                const existente = await findByClientUuid(payload.empresaId, payload.clientUuid);
+                if (existente) return { ...existente, duplicada: true };
+            }
+            if (!FACTURA_DUPLICADA_RE.test(String(error?.message || ''))) throw error;
         }
     }
     const error = new Error('No se pudo generar un número de factura único, reintenta la venta');
@@ -306,4 +377,4 @@ const crear = async (payload) => {
     throw error;
 };
 
-module.exports = { crear, listar, getById, anular, eliminar };
+module.exports = { crear, listar, getById, anular, eliminar, findByClientUuid };

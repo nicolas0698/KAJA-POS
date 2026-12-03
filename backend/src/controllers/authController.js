@@ -3,17 +3,20 @@ const PlanService = require('../services/plan.service');
 
 const login = async (req, res) => {
     try {
-        const { usuario, password } = req.body || {};
+        const { usuario, password, mfa_code } = req.body || {};
         if (!usuario || !password) {
             return res.status(400).json({ mensaje: 'Usuario y contraseña son obligatorios' });
         }
 
-        const session = await authService.login(String(usuario).trim(), String(password));
+        const session = await authService.login(String(usuario).trim(), String(password), mfa_code);
         return res.status(200).json({ mensaje: 'Login exitoso', ...session });
     } catch (error) {
         const message = error?.message || 'Credenciales inválidas';
-        const status = message === 'El usuario está desactivado' || message === 'La empresa está desactivada' ? 403 : 401;
-        return res.status(status).json({ mensaje: message });
+        const status = Number(error.status) || 401;
+        return res.status(status).json({
+            mensaje: message,
+            ...(error.codigo ? { codigo: error.codigo } : {})
+        });
     }
 };
 
@@ -78,6 +81,31 @@ const bcrypt = require('bcryptjs');
 
 /* OLVIDE MI CONTRASENA: genera un token de un solo uso (1 h) y lo
    devuelve en desarrollo; en produccion se enviaria por correo. */
+/* Envio de correo opcional: cualquier proveedor HTTP que acepte
+   `{from,to,subject,text}` con Bearer (Resend, etc.). Sin EMAIL_API_URL el
+   token queda solo en el log de desarrollo, nunca en la respuesta HTTP. */
+const enviarCorreoReset = async (destino, token) => {
+  const url = process.env.EMAIL_API_URL;
+  if (!url || !destino) return false;
+  const base = String(process.env.FRONTEND_URL || '').replace(/\/+$/, '');
+  const enlace = `${base}/panel/?reset_token=${token}`;
+  const respuesta = await fetch(url, {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      ...(process.env.EMAIL_API_KEY ? { authorization: `Bearer ${process.env.EMAIL_API_KEY}` } : {})
+    },
+    body: JSON.stringify({
+      from: process.env.EMAIL_FROM || 'KAJA <no-reply@kaja-app.com>',
+      to: destino,
+      subject: 'Restablece tu contraseña KAJA',
+      text: `Usa este enlace para restablecer tu contraseña (vigencia 1 hora): ${enlace}\n\nSi no solicitaste este cambio, ignora este correo.`
+    })
+  });
+  if (!respuesta.ok) throw new Error(`proveedor de correo respondio ${respuesta.status}`);
+  return true;
+};
+
 const forgotPassword = async (req, res) => {
   try {
     const { usuario } = req.body || {};
@@ -86,7 +114,10 @@ const forgotPassword = async (req, res) => {
     /* P1.5: limpieza de tokens vencidos en cada peticion (barata; el job
        dedicado queda para P2). */
     await conexion.query('DELETE FROM password_resets WHERE expira_en < now()').catch(() => {});
-    const [rows] = await conexion.query('SELECT id, empresa_id FROM usuarios WHERE usuario = ? LIMIT 1', [String(usuario).trim()]);
+    const [rows] = await conexion.query(
+      'SELECT id, empresa_id, email FROM usuarios WHERE usuario = ? LIMIT 1',
+      [String(usuario).trim()]
+    );
     // Respuesta generica para no filtrar existencia de usuarios
     if (!rows.length) return res.json({ mensaje: 'Si el usuario existe, recibira instrucciones.' });
     const user = rows[0];
@@ -97,14 +128,15 @@ const forgotPassword = async (req, res) => {
       `INSERT INTO password_resets (usuario_id, empresa_id, token_hash, expira_en) VALUES (?, ?, ?, ?)`,
       [user.id, user.empresa_id, hash, expira.toISOString()]
     );
-    /* P1.5: el token NUNCA viaja en la respuesta HTTP (ni en desarrollo):
-       exponerlo en la respuesta permitia resetear la clave de cualquiera
-       que pudiera llamar al endpoint. Queda solo en el log del servidor
-       para pruebas manuales; el envio por correo real es item P2. */
-    if (process.env.NODE_ENV !== 'production') {
-      console.log(`[forgot-password] token para ${String(usuario).trim()}: ${token}`);
-    } else {
-      console.warn('[forgot-password] entrega por correo no implementada (P2): el token no se puede enviar al usuario');
+    /* El token NUNCA viaja en la respuesta HTTP. Si hay proveedor de correo
+       configurado se envia; si no, queda en el log de desarrollo. */
+    try {
+      const enviado = await enviarCorreoReset(user.email, token);
+      if (!enviado && process.env.NODE_ENV !== 'production') {
+        console.log(`[forgot-password] token para ${String(usuario).trim()}: ${token}`);
+      }
+    } catch (error) {
+      console.error('[forgot-password] no se pudo enviar el correo:', error.message);
     }
     return res.json({ mensaje: 'Si el usuario existe, recibira instrucciones.' });
   } catch (error) {
@@ -136,4 +168,41 @@ const resetPassword = async (req, res) => {
   }
 };
 
-module.exports = { login, companyLogin, me, changePassword, forgotPassword, resetPassword };
+const mfaSetup = async (req, res) => {
+    try {
+        const data = await authService.mfaSetup(req.usuario.id);
+        return res.json({ mensaje: 'Escanea el código y verifica para activar', ...data });
+    } catch (error) {
+        return res.status(500).json({ mensaje: error.message || 'No se pudo iniciar MFA' });
+    }
+};
+
+const mfaVerify = async (req, res) => {
+    try {
+        const { code } = req.body || {};
+        const data = await authService.mfaVerify(req.usuario.id, code);
+        return res.json({ mensaje: 'MFA activado. Guarda los códigos de recuperación.', ...data });
+    } catch (error) {
+        return res.status(400).json({ mensaje: error.message || 'Código inválido' });
+    }
+};
+
+const mfaDisable = async (req, res) => {
+    try {
+        const { code } = req.body || {};
+        await authService.mfaDisable(req.usuario.id, code);
+        return res.json({ mensaje: 'MFA desactivado' });
+    } catch (error) {
+        return res.status(400).json({ mensaje: error.message || 'Código inválido' });
+    }
+};
+
+const mfaStatus = async (req, res) => {
+    try {
+        return res.json(await authService.mfaStatus(req.usuario.id));
+    } catch (error) {
+        return res.status(500).json({ mensaje: error.message || 'No se pudo consultar MFA' });
+    }
+};
+
+module.exports = { login, companyLogin, me, changePassword, forgotPassword, resetPassword, mfaSetup, mfaVerify, mfaDisable, mfaStatus };

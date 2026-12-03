@@ -1,6 +1,6 @@
 # API KAJA (PostgreSQL)
 
-Backend nuevo de KAJA. Convive con el backend legacy (`backend/`) hasta el cutover.
+Backend KAJA (PostgreSQL + Express 5).
 
 ## Requisitos
 
@@ -38,7 +38,7 @@ La API escucha por defecto en `http://localhost:3001`.
 docker compose up --build
 ```
 
-- Web (Nginx + React): `http://localhost:8080`
+- Web (Nginx + React): `http://localhost:8080` (dev) / `http://localhost` (prod)
 - API: `http://localhost:3001/api/health`
 - PostgreSQL: `localhost:5432` (usuario/clave `kaja`)
 
@@ -78,18 +78,3 @@ Reglas que aplica:
 1. Traduce `?` a `$1..$n` fuera de strings y comentarios.
 2. Agrega `RETURNING *` a los `INSERT` que no lo tengan.
 3. Expone `insertId`, `affectedRows` y `getConnection()` con transacciones.
-
-Lo que **no** puede traducir y hay que corregir a mano (PLAN §5.6):
-
-- `IN (?)` con array → `= ANY($n)`
-- `INSERT ... ON DUPLICATE KEY UPDATE` → `ON CONFLICT ... DO UPDATE`
-- `GROUP_CONCAT` → `string_agg`
-- `FIELD()` → `array_position`
-- `DATE(col)` → `col::date`
-- Backticks y `ENGINE=InnoDB`
-
-## Siguiente paso
-
-Portar los routers, controladores, servicios y modelos de `backend/` a `backend/src/`,
-aplicando las correcciones de dialecto y montandolos en `src/app.js`. Hasta entonces, el
-panel React consume el backend legacy mediante el proxy de Vite (`/api` → `:3000`).

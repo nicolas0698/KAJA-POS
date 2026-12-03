@@ -19,6 +19,12 @@ const queryClient = new QueryClient({
 const container = document.getElementById('app');
 if (!container) throw new Error('No se encontro #app en panel/index.html');
 
+if ('serviceWorker' in navigator && import.meta.env.PROD) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js').catch(() => {});
+  });
+}
+
 createRoot(container).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
