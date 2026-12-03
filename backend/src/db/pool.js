@@ -117,26 +117,26 @@ if (process.env.USE_PG_MEM === 'true') {
 } else {
   const { Pool, types } = require('pg');
   types.setTypeParser(20, (value) => (value === null ? null : Number(value)));
+
+  /* Zona horaria por conexion. `TZ` es reservada en Vercel, por eso se usa
+     NODE_TZ; si no existe, en produccion asumimos Colombia (el producto es
+     un POS colombiano) para no depender de configuracion manual.
+     Se pasa como opcion de inicio de sesion (`-c timezone=...`) en vez de un
+     handler `connect`, que provocaba una condicion de carrera con la primera
+     consulta del pool. Verificado con el pooler de Supabase (puerto 6543). */
+  const zonaHoraria = process.env.NODE_TZ || process.env.TZ || (env.isProd ? 'America/Bogota' : '');
+
   pool = new Pool({
     connectionString: env.databaseUrl,
     max: env.poolMax,
     ssl: env.databaseSsl ? { rejectUnauthorized: false } : false,
     idleTimeoutMillis: 30_000,
-    connectionTimeoutMillis: 10_000
+    connectionTimeoutMillis: 10_000,
+    ...(zonaHoraria ? { options: `-c timezone=${zonaHoraria}` } : {})
   });
   pool.on('error', (error) => {
     console.error('[pg] error en cliente inactivo:', error.message);
   });
-
-  /* Si el entorno provee NODE_TZ (ej. America/Bogota), fijar la zona
-     al abrir cada conexion del pool. Importante: TZ es reservada en Vercel,
-     por eso usamos NODE_TZ que no lo es y la seteamos por session. */
-  if (process.env.NODE_TZ) {
-    /* SET no admite parametros en PostgreSQL; set_config si. */
-    pool.on('connect', (client) =>
-      client.query('SELECT set_config($1, $2, false)', ['TimeZone', process.env.NODE_TZ]).catch(() => {})
-    );
-  }
 
   query = (sql, params = []) => ejecutar(pool, sql, params);
   getConnection = async () => {

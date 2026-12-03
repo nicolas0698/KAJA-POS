@@ -49,10 +49,10 @@ const env = {
   devPassword
 };
 
-/* Sin TZ definida, Node usa UTC: los numeros de factura y los cierres de dia
-   quedarian desfasados (Colombia = UTC-5). Se advierte en produccion. */
-if (isProd && !process.env.TZ) {
-  console.warn('[env] AVISO: TZ no definida; los timestamps usaran UTC. Define TZ=America/Bogota.');
+/* Sin NODE_TZ definida, la app asume America/Bogota en produccion (ver
+   db/pool.js). Se avisa en desarrollo para no confundir fechas locales. */
+if (isProd && !process.env.NODE_TZ && !process.env.TZ) {
+  console.warn('[env] AVISO: NODE_TZ no definida; se usara America/Bogota por defecto.');
 }
 
 module.exports = env;
