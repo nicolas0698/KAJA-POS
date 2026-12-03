@@ -97,4 +97,16 @@ const eliminar = async (req, res) => {
     }
 };
 
-module.exports = { crear, listar, obtener, anular, eliminar };
+const purgar = async (req, res) => {
+    try {
+        const empresaId = empresaObjetivo(req, req.body || {});
+        if (!empresaId) return res.status(400).json({ mensaje: 'Debes indicar una empresa válida' });
+        const result = await Venta.purgar(req.params.id, empresaId, req.usuario.id);
+        return res.json({ mensaje: `Factura ${result.numero_factura} borrada definitivamente`, data: result });
+    } catch (error) {
+        const status = /no existe|ANULADA/.test(error.message || '') ? 400 : 500;
+        return res.status(status).json({ mensaje: error.message || 'No se pudo borrar la factura' });
+    }
+};
+
+module.exports = { crear, listar, obtener, anular, eliminar, purgar };

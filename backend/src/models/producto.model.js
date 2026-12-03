@@ -33,6 +33,8 @@ const resolverCategoriaId = async (empresa_id, { categoria_id, categoria }) => {
     return creada.insertId;
 };
 
+const existingUnique = (rows) => new Set((rows || []).map((row) => Number(row.id)));
+
 const generarCodigoAutomatico = async (empresa_id) => {
     const [rows] = await conexion.query(
         'SELECT COALESCE(MAX(id), 0) + 1 AS siguiente FROM productos_producto WHERE empresa_id = ?',
@@ -196,6 +198,76 @@ const Producto = {
 
             await connection.commit();
             return resultado;
+        } catch (error) {
+            await connection.rollback();
+            throw error;
+        } finally {
+            connection.release();
+        }
+    },
+
+    /* BORRADO MASIVO en zona de peligro.
+       - siempre acotado a la empresa (empresa_id = ?);
+       - definitivo=false: desactivacion (activo=0), conserva historial;
+       - definitivo=true: borrado fisico (FKs ON DELETE SET NULL en ventas/
+         movimientos conservan el historial);
+       - todos=true: ignora `ids` y afecta a TODOS los productos de la empresa.
+       Devuelve { procesados, noEncontrados }. */
+    async eliminarMasivo(empresaId, { ids = [], definitivo = false, todos = false } = {}) {
+        const idList = Array.isArray(ids)
+            ? ids.map((id) => Math.trunc(Number(id))).filter((id) => Number.isFinite(id) && id > 0)
+            : [];
+        if (!todos && !idList.length) return { procesados: 0, noEncontrados: 0 };
+
+        const connection = await conexion.getConnection();
+        try {
+            await connection.beginTransaction();
+
+            let procesados = 0;
+            let noEncontrados = 0;
+
+            if (!todos) {
+                // Separa placeholders `?` (pg-mem compatible, sin ANY($1)).
+                const marcas = idList.map(() => '?').join(',');
+                const [existentes] = await connection.query(
+                    `SELECT id FROM productos_producto WHERE empresa_id = ? AND id IN (${marcas})`,
+                    [empresaId, ...idList]
+                );
+                noEncontrados = idList.length - existingUnique(existentes).size;
+
+                if (definitivo) {
+                    const [resultado] = await connection.query(
+                        `DELETE FROM productos_producto WHERE empresa_id = ? AND id IN (${marcas})`,
+                        [empresaId, ...idList]
+                    );
+                    procesados = Number(resultado?.affectedRows || 0);
+                } else {
+                    const [resultado] = await connection.query(
+                        `UPDATE productos_producto SET activo = 0 WHERE empresa_id = ? AND activo = 1 AND id IN (${marcas})`,
+                        [empresaId, ...idList]
+                    );
+                    procesados = Number(resultado?.affectedRows || 0);
+                    // Los que ya estaban inactivos cuentan como procesados si existen.
+                    procesados = Math.max(procesados, idList.length - noEncontrados);
+                }
+            } else {
+                if (definitivo) {
+                    const [resultado] = await connection.query(
+                        'DELETE FROM productos_producto WHERE empresa_id = ?',
+                        [empresaId]
+                    );
+                    procesados = Number(resultado?.affectedRows || 0);
+                } else {
+                    const [resultado] = await connection.query(
+                        'UPDATE productos_producto SET activo = 0 WHERE empresa_id = ? AND activo = 1',
+                        [empresaId]
+                    );
+                    procesados = Number(resultado?.affectedRows || 0);
+                }
+            }
+
+            await connection.commit();
+            return { procesados, noEncontrados };
         } catch (error) {
             await connection.rollback();
             throw error;

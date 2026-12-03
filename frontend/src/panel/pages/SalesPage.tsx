@@ -19,6 +19,7 @@ import { useProducts } from '../hooks/useInventario';
 import { useAuth } from '../store/auth';
 import { Badge, Button, Modal, Select, Spinner, useToast } from '../components/ui';
 import { InvoiceTicket } from '../components/InvoiceTicket';
+import { ArqueoModal } from '../components/ArqueoModal';
 import { encolarVenta, resumenColaHoy, suscribirCola, type VentaOffline } from '../../lib/offline/cola';
 import { sincronizarCola } from '../../lib/offline/sync';
 
@@ -145,6 +146,7 @@ export function SalesPage() {
   const [creando, setCreando] = useState(false);
   const [exportando, setExportando] = useState(false);
   const [fullscreen, setFullscreen] = useState(false);
+  const [arqueoOpen, setArqueoOpen] = useState(false);
 
   const [desde, setDesde] = useState(hoy);
   const [hasta, setHasta] = useState(hoy);
@@ -570,6 +572,36 @@ export function SalesPage() {
       toast.ok(respuesta.mensaje || 'Factura anulada');
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'No se pudo eliminar la factura');
+    }
+  };
+
+  /* PURGAR FACTURA ANULADA (borrado fisico irreversible, solo admin).
+     La factura debe estar en estado ANULADA; se pide reescribir su numero. */
+  const purgarFactura = async (id: number, numeroFactura?: string) => {
+    if (!puedeEliminar) {
+      toast.warn('Tu rol no tiene permiso para borrar facturas definitivamente');
+      return;
+    }
+    const numero = numeroFactura || '';
+    const escrito = window.prompt(
+      `Esta acción NO se puede deshacer. Se borra la factura ANULADA permanentemente.\n\nEscribe su número para confirmar: ${numero}`,
+      ''
+    );
+    if (escrito === null) return;
+    if (numero && escrito.trim().toUpperCase() !== numero.toUpperCase()) {
+      toast.warn('El número no coincide. No se borró nada.');
+      return;
+    }
+    try {
+      const respuesta = await api.ventas.purgar(id);
+      refrescarVentas();
+      if (ultimaFactura?.id === id) {
+        guardarFactura(null);
+        setFacturaModal(false);
+      }
+      toast.ok(respuesta.mensaje || 'Factura borrada definitivamente');
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'No se pudo borrar la factura');
     }
   };
 
@@ -1143,23 +1175,18 @@ export function SalesPage() {
               <Button
                 size="sm"
                 variant="gold"
-                disabled={!puedeCrear}
-                onClick={async () => {
+                disabled={!puedeCrear || !puedeVer}
+                onClick={() => {
                   if (colaHoy.pendientes > 0) {
                     toast.warn(
-                      `Tienes ${colaHoy.pendientes} venta(s) sin sincronizar. Espera a que se envíen antes de cerrar caja.`
+                      `Tienes ${colaHoy.pendientes} venta(s) sin sincronizar. Espera a que se envíen antes del arqueo.`
                     );
                     return;
                   }
-                  try {
-                    const r = await api.caja.cierre('Cierre manual');
-                    toast.ok(`Cierre registrado: ${formatMoney(Number(r.data.total_general))} (${r.data.ventas} ventas)`);
-                  } catch (error) {
-                    toast.error(error instanceof ApiError ? error.message : 'No se pudo cerrar la caja');
-                  }
+                  setArqueoOpen(true);
                 }}
               >
-                <i className="fa-solid fa-lock text-kaja-bg" aria-hidden="true" /> Cerrar caja
+                <i className="fa-solid fa-cash-register text-kaja-bg" aria-hidden="true" /> Arqueo del día
               </Button>
               <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Hoy</span>
             </div>
@@ -1445,14 +1472,14 @@ export function SalesPage() {
                               Anular
                             </button>
                           ) : null}
-                          {puedeEliminar ? (
+                          {!emitida && puedeEliminar ? (
                             <button
                               type="button"
-                              onClick={() => void eliminarFactura(factura.id)}
-                              title="Anular lógicamente (estado ANULADA)"
-                              className="rounded border border-red-400/50 bg-red-950/50 px-2 py-1 text-[10px] font-bold text-red-200 hover:border-red-300"
+                              onClick={() => void purgarFactura(factura.id, factura.numero_factura)}
+                              title="Borrar definitivamente (irreversible)"
+                              className="rounded border border-red-500/60 bg-red-600/80 px-2 py-1 text-[10px] font-bold text-white hover:bg-red-500"
                             >
-                              Eliminar
+                              Borrar definitivo
                             </button>
                           ) : null}
                         </div>
@@ -1492,6 +1519,19 @@ export function SalesPage() {
           </div>
         </div>
       </section>
+
+      {/* ARQUEO DEL DÍA */}
+      <ArqueoModal
+        open={arqueoOpen}
+        onClose={() => setArqueoOpen(false)}
+        fechaInicial={hoy}
+        empresaNombre={empresaLabel}
+        usuarioNombre={usuarioLabel}
+        bloquearSiOffline={colaHoy.pendientes > 0}
+        onSaved={() => {
+          queryClient.invalidateQueries({ queryKey: ['caja'] });
+        }}
+      />
 
       {/* MODAL DE FACTURA */}
       <Modal

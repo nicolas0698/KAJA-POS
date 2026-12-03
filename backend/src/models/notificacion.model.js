@@ -48,6 +48,25 @@ const Notificacion = {
       [empresaId]
     );
     require('../services/notificacionesEvents').emit('cambios', { empresaId });
+  },
+
+  async eliminar(id, empresaId) {
+    const [resultado] = await conexion.query(
+      'DELETE FROM notificaciones WHERE id = ? AND empresa_id = ?',
+      [id, empresaId]
+    );
+    require('../services/notificacionesEvents').emit('cambios', { empresaId });
+    return Number(resultado?.affectedRows || 0);
+  },
+
+  /* Sin `soloLeidas` borra todas las de la empresa. Con `soloLeidas=true`
+     deja intactas las pendientes de leer. */
+  async eliminarTodas(empresaId, { soloLeidas = false } = {}) {
+    const [resultado] = soloLeidas
+      ? await conexion.query('DELETE FROM notificaciones WHERE empresa_id = ? AND leida = 1', [empresaId])
+      : await conexion.query('DELETE FROM notificaciones WHERE empresa_id = ?', [empresaId]);
+    require('../services/notificacionesEvents').emit('cambios', { empresaId });
+    return Number(resultado?.affectedRows || 0);
   }
 };
 

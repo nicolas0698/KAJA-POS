@@ -296,3 +296,89 @@ export function exportSalesCsvFallback(rows: Venta[]): boolean {
   );
   return true;
 }
+
+/* -------------------------------------------------------------------------
+   ARQUEO DE CAJA (ticket 80 mm)
+   ------------------------------------------------------------------------- */
+export interface ArqueoImpresion {
+  fecha: string;
+  empresa_nombre?: string;
+  usuario_nombre?: string;
+  ventas: number;
+  total_general: number;
+  total_efectivo: number;
+  total_nequi: number;
+  total_tarjeta: number;
+  total_otros: number;
+  pagos?: Record<string, number>;
+  devoluciones: number;
+  anuladas_count: number;
+  anuladas_total: number;
+  base_inicial: number;
+  ingresos_efectivo: number;
+  egresos_efectivo: number;
+  esperado_efectivo: number;
+  efectivo_contado?: number | null;
+  diferencia?: number | null;
+  notas?: string | null;
+}
+
+export function printArqueo(arqueo: ArqueoImpresion, empresaNombre = 'KAJA'): boolean {
+  const popup = window.open('', '_blank', 'width=420,height=720');
+  if (!popup) return false;
+
+  const fila = (label: string, valor: number, strong = false) =>
+    `<tr${strong ? ' style="font-weight:800;border-top:1px solid #000"' : ''}><td>${esc(label)}</td><td style="text-align:right;">${formatMoney(valor)}</td></tr>`;
+
+  const dif = arqueo.diferencia ?? null;
+  const html = `<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"/><title>Arqueo ${esc(arqueo.fecha)}</title>
+    <style>
+      @page { size: 80mm auto; margin: 4mm; }
+      body { font-family: 'Courier New', monospace; color:#000; background:#fff; margin:0; padding:8px; width:72mm; }
+      h4 { margin:2px 0; text-align:center; font-size:14px; }
+      small { display:block; text-align:center; color:#333; }
+      table { width:100%; border-collapse:collapse; font-size:11px; margin-top:8px; }
+      td { padding:2px 0; }
+      .sep { border-top:1px dashed #000; margin:6px 0; }
+      .center { text-align:center; }
+    </style></head><body>
+    <h4>${esc(empresaNombre || arqueo.empresa_nombre || 'KAJA')}</h4>
+    <small>ARQUEO DE CAJA · ${esc(arqueo.fecha)}</small>
+    <small>${arqueo.usuario_nombre ? `Cajero: ${esc(arqueo.usuario_nombre)}` : ''}</small>
+    <div class="sep"></div>
+    <table>
+      <tr><td>Facturas emitidas</td><td style="text-align:right;">${arqueo.ventas}</td></tr>
+      ${fila('Total vendido', arqueo.total_general, true)}
+      ${fila('Efectivo', arqueo.total_efectivo)}
+      ${fila('Nequi/Daviplata', arqueo.total_nequi)}
+      ${fila('Tarjeta', arqueo.total_tarjeta)}
+      ${fila('Otros/Mixto', arqueo.total_otros)}
+      ${fila('Devoluciones', -(arqueo.devoluciones || 0))}
+      ${fila('Facturas anuladas', arqueo.anuladas_total || 0)}
+      <tr><td># anuladas</td><td style="text-align:right;">${arqueo.anuladas_count || 0}</td></tr>
+    </table>
+    <div class="sep"></div>
+    <table>
+      ${fila('Base inicial', arqueo.base_inicial)}
+      ${fila('+ Ventas efectivo', arqueo.total_efectivo)}
+      ${fila('+ Ingresos', arqueo.ingresos_efectivo)}
+      ${fila('- Egresos', -(arqueo.egresos_efectivo || 0))}
+      ${fila('- Devoluciones', -(arqueo.devoluciones || 0))}
+      ${fila('Esperado en caja', arqueo.esperado_efectivo, true)}
+      ${arqueo.efectivo_contado != null ? fila('Contado', arqueo.efectivo_contado) : ''}
+      ${dif != null ? `<tr style="font-weight:800;border-top:1px solid #000"><td>Diferencia</td><td style="text-align:right;color:${dif < 0 ? '#000' : '#000'}">${formatMoney(dif)}</td></tr>` : ''}
+    </table>
+    ${arqueo.notas ? `<div class="sep"></div><small class="center">${esc(arqueo.notas)}</small>` : ''}
+    <div class="sep"></div>
+    <small class="center">KAJA POS</small>
+    </body></html>`;
+
+  popup.document.open();
+  popup.document.write(html);
+  popup.document.close();
+  popup.focus();
+  const lanzar = () => { try { popup.focus(); popup.print(); } catch { /* ok */ } };
+  if (popup.document.readyState === 'complete') window.setTimeout(lanzar, 300);
+  else popup.onload = () => window.setTimeout(lanzar, 300);
+  return true;
+}

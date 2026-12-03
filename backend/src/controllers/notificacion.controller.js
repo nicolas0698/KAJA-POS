@@ -45,6 +45,33 @@ const marcarTodas = async (req, res) => {
   }
 };
 
+const eliminar = async (req, res) => {
+  try {
+    const empresaId = empresaObjetivo(req);
+    if (!empresaId) return res.status(400).json({ mensaje: 'Empresa no valida' });
+    const eliminadas = await Notificacion.eliminar(req.params.id, empresaId);
+    if (!eliminadas) return res.status(404).json({ mensaje: 'Notificacion no encontrada' });
+    return res.json({ mensaje: 'Notificacion eliminada', eliminadas });
+  } catch (error) {
+    return res.status(500).json({ mensaje: 'No se pudo eliminar la notificacion' });
+  }
+};
+
+const eliminarTodas = async (req, res) => {
+  try {
+    const empresaId = empresaObjetivo(req);
+    if (!empresaId) return res.status(400).json({ mensaje: 'Empresa no valida' });
+    const soloLeidas = String(req.query?.leidas || '') === '1';
+    const eliminadas = await Notificacion.eliminarTodas(empresaId, { soloLeidas });
+    return res.json({
+      mensaje: soloLeidas ? 'Notificaciones leidas eliminadas' : 'Todas las notificaciones fueron eliminadas',
+      eliminadas
+    });
+  } catch (error) {
+    return res.status(500).json({ mensaje: 'No se pudieron eliminar las notificaciones' });
+  }
+};
+
 const crear = async (req, res) => {
   try {
     const empresaId = empresaObjetivo(req);
@@ -57,4 +84,4 @@ const crear = async (req, res) => {
   }
 };
 
-module.exports = { listar, contar, marcarLeida, marcarTodas, crear };
+module.exports = { listar, contar, marcarLeida, marcarTodas, eliminar, eliminarTodas, crear };

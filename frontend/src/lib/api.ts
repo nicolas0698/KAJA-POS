@@ -273,6 +273,11 @@ export const api = {
       request<{ mensaje: string }>(`/productos/${id}${forzar ? '?forzar=1' : ''}`, {
         method: 'DELETE'
       }),
+    eliminarMasivo: (opciones: { ids?: number[]; definitivo?: boolean; todos?: boolean; confirmar?: string }) =>
+      request<{ mensaje: string; procesados?: number; noEncontrados?: number }>('/productos/eliminar-masivo', {
+        method: 'POST',
+        body: opciones
+      }),
     importar: (archivoBase64: string) =>
       request<{
         mensaje: string;
@@ -331,6 +336,8 @@ export const api = {
       request<{ mensaje: string; data: Venta }>(`/ventas/${id}/anular`, { method: 'PATCH' }),
     eliminar: (id: number) =>
       request<{ mensaje: string; data: Venta }>(`/ventas/${id}`, { method: 'DELETE' }),
+    purgar: (id: number) =>
+      request<{ mensaje: string; data: Venta }>(`/ventas/${id}/purgar`, { method: 'DELETE' }),
     devolucion: (id: number, items: Array<{ producto_id: number; cantidad: number }>, motivo?: string) =>
       request<{ mensaje: string; data: { id: number; numero_nota: string; total: number } }>(
         `/ventas/${id}/devolucion`,
@@ -415,7 +422,11 @@ export const api = {
 
   caja: {
     cierre: (notas?: string) => request<{ mensaje: string; data: Record<string, unknown> }>('/caja', { method: 'POST', body: { notas } }),
-    historial: () => request<{ data: Array<Record<string, unknown>> }>('/caja')
+    historial: () => request<{ data: Array<Record<string, unknown>> }>('/caja'),
+    arqueo: (params: { fecha?: string; base_inicial?: number; ingresos_efectivo?: number; egresos_efectivo?: number } = {}) =>
+      request<{ data: Record<string, unknown> }>(`/caja/arqueo${qs(params)}`),
+    guardarArqueo: (body: Record<string, unknown>) =>
+      request<{ mensaje: string; data: Record<string, unknown> }>('/caja/arqueo', { method: 'POST', body })
   },
 
   exportaciones: {
@@ -430,6 +441,8 @@ export const api = {
     contar: () => request<{ total: number }>('/notificaciones/count'),
     marcarLeida: (id: number) =>
       request<{ mensaje: string }>(`/notificaciones/${id}/leida`, { method: 'PATCH' }),
-    marcarTodas: () => request<{ mensaje: string }>('/notificaciones/leer-todas', { method: 'PATCH' })
+    marcarTodas: () => request<{ mensaje: string }>('/notificaciones/leer-todas', { method: 'PATCH' }),
+    eliminar: (id: number) => request<{ mensaje: string }>(`/notificaciones/${id}`, { method: 'DELETE' }),
+    eliminarTodas: () => request<{ mensaje: string; eliminadas?: number }>('/notificaciones', { method: 'DELETE' })
   }
 };

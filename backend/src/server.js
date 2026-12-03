@@ -1,3 +1,6 @@
+// Zona horaria del proceso (Vercel reserva `TZ`; KAJA usa NODE_TZ).
+process.env.TZ = process.env.NODE_TZ || 'America/Bogota';
+
 const env = require('./config/env');
 const { createApp } = require('./app');
 const { pool, ready } = require('./db/pool');

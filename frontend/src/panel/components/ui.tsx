@@ -354,15 +354,27 @@ let toastSeq = 0;
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const timers = useRef<number[]>([]);
+  const ultimoMsg = useRef<{ clave: string; t: number } | null>(null);
+
+  const quitar = useCallback((id: number) => {
+    setToasts((prev) => prev.filter((t) => t.id !== id));
+  }, []);
 
   const push = useCallback((message: string, tone: 'ok' | 'error' | 'warn' | 'info' = 'info') => {
+    const texto = String(message || '').trim();
+    if (!texto) return;
+    // Evita avisos duplicados seguidos (mismo texto + tono en < 3 s).
+    const clave = `${tone}::${texto}`;
+    const ahora = Date.now();
+    if (ultimoMsg.current && ultimoMsg.current.clave === clave && ahora - ultimoMsg.current.t < 3000) {
+      return;
+    }
+    ultimoMsg.current = { clave, t: ahora };
     const id = ++toastSeq;
-    setToasts((prev) => [...prev.slice(-3), { id, message, tone }]);
-    const timer = window.setTimeout(() => {
-      setToasts((prev) => prev.filter((t) => t.id !== id));
-    }, 3200);
+    setToasts((prev) => [...prev.slice(-2), { id, message: texto, tone }]);
+    const timer = window.setTimeout(() => quitar(id), 4500);
     timers.current.push(timer);
-  }, []);
+  }, [quitar]);
 
   useEffect(() => {
     const list = timers.current;
@@ -385,17 +397,25 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   return (
     <ToastContext.Provider value={value}>
       {children}
-      <div className="pointer-events-none fixed bottom-5 right-5 z-[80] flex w-[min(92vw,360px)] flex-col gap-2">
+      <div className="pointer-events-none fixed bottom-24 right-5 z-[90] flex w-[min(92vw,360px)] flex-col gap-2">
         {toasts.map((toast) => (
           <div
             key={toast.id}
             role="status"
             className={cn(
-              'pointer-events-auto rounded-kaja border px-4 py-3 text-sm font-medium shadow-kaja-soft',
+              'pointer-events-auto flex items-start gap-2 rounded-kaja border px-4 py-3 text-sm font-medium shadow-kaja-soft',
               TOAST_TONES[toast.tone]
             )}
           >
-            {toast.message}
+            <span className="min-w-0 flex-1 break-words">{toast.message}</span>
+            <button
+              type="button"
+              aria-label="Cerrar aviso"
+              onClick={() => quitar(toast.id)}
+              className="-mr-1 shrink-0 rounded p-0.5 opacity-70 transition hover:opacity-100"
+            >
+              <i className="fa-solid fa-xmark" aria-hidden="true" />
+            </button>
           </div>
         ))}
       </div>

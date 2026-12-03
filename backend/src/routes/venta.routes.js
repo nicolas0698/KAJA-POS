@@ -18,5 +18,8 @@ router.post('/:id/devolucion', requirePermission('VENTA_ANULAR'), devolucionCont
    puede anular) y ya NO borra fisicamente: pasa a estado ANULADA con el
    stock devuelto y registro en auditoria. */
 router.delete('/:id', soloAdministrador, controller.eliminar);
+/* Borrado FISICO irreversible: SOLO facturas ya ANULADAS y solo admin.
+   Distinto de DELETE /:id (anulacion logica). */
+router.delete('/:id/purgar', soloAdministrador, controller.purgar);
 
 module.exports = router;

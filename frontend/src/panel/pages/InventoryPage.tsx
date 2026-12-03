@@ -160,6 +160,11 @@ export function InventoryPage() {
   const [sortDireccion, setSortDireccion] = useState<SortDireccion>(ordenInicial.direccion);
   const [page, setPage] = useState(1);
 
+  /* Selección múltiple + zona de peligro */
+  const [seleccionados, setSeleccionados] = useState<Set<number>>(new Set());
+  const [procesandoMasa, setProcesandoMasa] = useState(false);
+  const puedeEliminarTodo = !isGuest && isPrivileged;
+
   const [productoEditando, setProductoEditando] = useState<Producto | null>(null);
   const [productoModalOpen, setProductoModalOpen] = useState(false);
   const [form, setForm] = useState<FormProducto>(() => formVacio([]));
@@ -440,6 +445,88 @@ export function InventoryPage() {
   };
 
   /* -----------------------------------------------------------------------
+     SELECCIÓN MÚLTIPLE + ZONA DE PELIGRO
+     ----------------------------------------------------------------------- */
+  const idsVisibles = useMemo(() => visibles.map((p) => Number(p.id)).filter((id) => id > 0), [visibles]);
+  const idsFiltrados = useMemo(() => filtrados.map((p) => Number(p.id)).filter((id) => id > 0), [filtrados]);
+
+  const toggleSeleccion = (id: number) => {
+    setSeleccionados((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  const toggleSeleccionPagina = () => {
+    setSeleccionados((prev) => {
+      const next = new Set(prev);
+      const todos = idsVisibles.every((id) => next.has(id)) && idsVisibles.length > 0;
+      idsVisibles.forEach((id) => (todos ? next.delete(id) : next.add(id)));
+      return next;
+    });
+  };
+
+  const seleccionarTodosFiltrados = () => setSeleccionados(new Set(idsFiltrados));
+  const limpiarSeleccion = () => setSeleccionados(new Set());
+
+  const eliminarMasivo = async (opciones: { definitivo: boolean; todos?: boolean }) => {
+    const ids = [...seleccionados];
+    const cantidad = opciones.todos ? productos.length : ids.length;
+
+    if (!opciones.todos && ids.length === 0) {
+      toast.warn('Selecciona al menos un producto');
+      return;
+    }
+
+    const accion = opciones.definitivo ? 'ELIMINAR DEFINITIVAMENTE' : 'desactivar';
+    const alcance = opciones.todos ? `TODOS los productos (${formatNumber(cantidad)})` : `${ids.length} producto(s) seleccionado(s)`;
+    if (
+      !window.confirm(
+        `¿${accion} ${alcance}?\n\n` +
+          (opciones.definitivo
+            ? 'Esta acción NO se puede deshacer. Se borran los productos; las ventas anteriores conservan su historial.'
+            : 'Se marcarán como inactivos, desaparecen del catálogo y conservan su historial.')
+      )
+    ) {
+      return;
+    }
+
+    let confirmar: string | undefined;
+    if (opciones.todos) {
+      const texto = window.prompt('Para confirmar, escribe ELIMINAR en mayúsculas');
+      if ((texto || '').trim().toUpperCase() !== 'ELIMINAR') {
+        toast.warn('Cancelado: no escribiste ELIMINAR');
+        return;
+      }
+      confirmar = 'ELIMINAR';
+    } else if (opciones.definitivo) {
+      /* Segunda confirmación explícita para borrado permanente. */
+      if (!window.confirm(`¿Seguro de BORRAR PERMANENTEMENTE ${ids.length} producto(s)? No hay vuelta atrás.`)) {
+        return;
+      }
+    }
+
+    setProcesandoMasa(true);
+    try {
+      const respuesta = await api.productos.eliminarMasivo({
+        ids,
+        definitivo: opciones.definitivo,
+        todos: opciones.todos,
+        confirmar
+      });
+      toast.ok(respuesta.mensaje || 'Operación completada');
+      limpiarSeleccion();
+      refrescar();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'No se pudo procesar la selección');
+    } finally {
+      setProcesandoMasa(false);
+    }
+  };
+
+  /* -----------------------------------------------------------------------
      CATEGORÍAS
      ----------------------------------------------------------------------- */
   const crearCategoria = async () => {
@@ -611,7 +698,7 @@ export function InventoryPage() {
         </div>
       ) : null}
 
-      {!isPro && !isGuest && productos.length >= 1500 ? (
+      {!isPro && !isGuest && productos.length >= 50 ? (
         <div className="flex flex-wrap items-center gap-3 rounded-kaja border border-kaja-yellow/50 bg-gradient-to-r from-kaja-yellow/15 to-kaja-blue/10 px-4 py-3 text-sm text-amber-100">
           <i className="fa-solid fa-crown text-kaja-yellow" aria-hidden="true" />
           <span className="flex-1">
@@ -797,6 +884,17 @@ export function InventoryPage() {
           <table className="w-full min-w-[980px] border-collapse text-sm">
             <thead className="sticky top-0 z-10 bg-slate-900/95 backdrop-blur">
               <tr className="text-[11px] uppercase tracking-wide text-slate-300">
+                <th className="border-b border-slate-700/60 px-3 py-2.5 text-left font-semibold">
+                  {!isGuest ? (
+                    <input
+                      type="checkbox"
+                      aria-label="Seleccionar página"
+                      checked={idsVisibles.length > 0 && idsVisibles.every((id) => seleccionados.has(id))}
+                      onChange={toggleSeleccionPagina}
+                      className="h-4 w-4 rounded border-slate-500 bg-slate-900"
+                    />
+                  ) : null}
+                </th>
                 {['ID', 'Código', 'Producto', 'Categoría', 'Stock', 'Precio', 'Estado', 'Acciones'].map(
                   (titulo) => (
                     <th
@@ -809,6 +907,7 @@ export function InventoryPage() {
                 )}
               </tr>
               <tr className="bg-slate-950/70">
+                <th className="border-b border-slate-800/60 px-2 py-1.5" />
                 <th className="border-b border-slate-800/60 px-2 py-1.5" />
                 {(
                   [
@@ -847,14 +946,14 @@ export function InventoryPage() {
             <tbody>
               {productosQuery.isLoading ? (
                 <tr>
-                  <td colSpan={8} className="px-4 py-10 text-center text-slate-400">
+                  <td colSpan={9} className="px-4 py-10 text-center text-slate-400">
                     <Spinner className="mr-2 h-4 w-4 align-middle text-kaja-blue" />
                     Cargando inventario...
                   </td>
                 </tr>
               ) : productosQuery.isError ? (
                 <tr>
-                  <td colSpan={8} className="px-4 py-10 text-center text-red-300">
+                  <td colSpan={9} className="px-4 py-10 text-center text-red-300">
                     {productosQuery.error instanceof Error
                       ? productosQuery.error.message
                       : 'No se pudo cargar el inventario'}
@@ -862,7 +961,7 @@ export function InventoryPage() {
                 </tr>
               ) : visibles.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="px-4 py-10 text-center text-slate-400">
+                  <td colSpan={9} className="px-4 py-10 text-center text-slate-400">
                     No hay productos registrados en esta categoría.
                   </td>
                 </tr>
@@ -877,6 +976,17 @@ export function InventoryPage() {
                       key={producto.id ?? `${producto.codigo}-${indice}`}
                       className={`border-b border-slate-800/60 transition-colors hover:bg-slate-800/50 ${indice % 2 === 0 ? 'bg-slate-950/30' : 'bg-transparent'} ${!activo ? 'opacity-60' : ''}`}
                     >
+                      <td className="px-3 py-2.5">
+                        {!isGuest ? (
+                          <input
+                            type="checkbox"
+                            aria-label={`Seleccionar ${producto.nombre || 'producto'}`}
+                            checked={seleccionados.has(Number(producto.id))}
+                            onChange={() => toggleSeleccion(Number(producto.id))}
+                            className="h-4 w-4 rounded border-slate-500 bg-slate-900"
+                          />
+                        ) : null}
+                      </td>
                       <td className="px-3 py-2.5 text-slate-400 tabular-nums">{producto.id ?? '-'}</td>
                       <td className="px-3 py-2.5 font-mono text-xs text-slate-200">
                         {producto.codigo || 'Sin código'}
@@ -997,6 +1107,76 @@ export function InventoryPage() {
           </div>
         </div>
       </div>
+
+      {/* ZONA DE PELIGRO */}
+      {!isGuest && puedeDesactivar ? (
+        <Card className="border-red-400/40 bg-red-950/20">
+          <div className="flex items-center gap-2 text-red-300">
+            <i className="fa-solid fa-triangle-exclamation" aria-hidden="true" />
+            <h3 className="text-sm font-bold uppercase tracking-wide">Zona de peligro</h3>
+          </div>
+
+          {seleccionados.size > 0 ? (
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              <span className="text-sm text-slate-300">
+                <b className="text-white">{formatNumber(seleccionados.size)}</b> seleccionado(s)
+              </span>
+              <Button variant="secondary" size="sm" onClick={() => void seleccionarTodosFiltrados()}>
+                Seleccionar todos los filtrados ({formatNumber(idsFiltrados.length)})
+              </Button>
+              <Button variant="secondary" size="sm" onClick={limpiarSeleccion}>
+                Quitar selección
+              </Button>
+            </div>
+          ) : (
+            <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-slate-400">
+              <span>Selecciona productos con las casillas para operar en masa.</span>
+              <Button variant="secondary" size="sm" onClick={() => void seleccionarTodosFiltrados()}>
+                Seleccionar todos los filtrados ({formatNumber(idsFiltrados.length)})
+              </Button>
+            </div>
+          )}
+
+          <div className="mt-4 flex flex-wrap gap-2">
+            <Button
+              variant="secondary"
+              size="sm"
+              disabled={seleccionados.size === 0 || procesandoMasa}
+              loading={procesandoMasa}
+              onClick={() => void eliminarMasivo({ definitivo: false })}
+            >
+              <i className="fa-solid fa-ban" aria-hidden="true" /> Desactivar seleccionados
+            </Button>
+            {puedeEliminarTodo ? (
+              <>
+                <Button
+                  variant="danger"
+                  size="sm"
+                  disabled={seleccionados.size === 0 || procesandoMasa}
+                  loading={procesandoMasa}
+                  onClick={() => void eliminarMasivo({ definitivo: true })}
+                >
+                  <i className="fa-solid fa-trash" aria-hidden="true" /> Eliminar definitivamente seleccionados
+                </Button>
+                <Button
+                  variant="danger"
+                  size="sm"
+                  disabled={productos.length === 0 || procesandoMasa}
+                  loading={procesandoMasa}
+                  onClick={() => void eliminarMasivo({ definitivo: true, todos: true })}
+                >
+                  <i className="fa-solid fa-skull-crossbones" aria-hidden="true" /> Eliminar TODOS los productos
+                </Button>
+              </>
+            ) : null}
+          </div>
+          <p className="mt-3 text-[11px] text-slate-500">
+            “Desactivar” conserva el historial de ventas. “Eliminar definitivamente” borra el producto; las facturas
+            anteriores se conservan pero pierden el vínculo. “Eliminar TODOS” requiere escribir <b>ELIMINAR</b> y solo
+            administradores.
+          </p>
+        </Card>
+      ) : null}
       </div>
 
       {/* MODAL PRODUCTO */}

@@ -343,6 +343,39 @@ const eliminar = async (id, empresaId, usuarioId) => {
     }
 };
 
+/* PURGAR FACTURA ANULADA (borrado FISICO, irreversible).
+   A diferencia de `eliminar` (que solo ANULA), `purgar` exige que la factura
+   ya este en estado ANULADA y borra la fila real. Se conserva un rastro en
+   auditoria (`VENTA_PURGADA`) porque la factura desaparece de los reportes.
+   No toca stock: al anular, el stock ya volvio al inventario.
+   Orden de borrado: devoluciones (sus detalles son CASCADE) -> venta
+   (venta_detalles/venta_pagos son CASCADE). */
+const purgar = async (id, empresaId, usuarioId) => {
+    const connection = await conexion.getConnection();
+    try {
+        await connection.beginTransaction();
+        const [sales] = await connection.query('SELECT * FROM ventas WHERE id = ? AND empresa_id = ? FOR UPDATE', [id, empresaId]);
+        const sale = sales[0];
+        if (!sale) throw new Error('La venta no existe');
+        if (sale.estado !== 'ANULADA') throw new Error('Solo se puede borrar definitivamente una factura ANULADA. Primero anúlala.');
+
+        await connection.query('DELETE FROM devoluciones WHERE venta_id = ?', [id]);
+        await connection.query('DELETE FROM ventas WHERE id = ? AND empresa_id = ?', [id, empresaId]);
+        await connection.commit();
+
+        await Auditoria.registrar({
+            empresaId,
+            usuarioId,
+            accion: 'VENTA_PURGADA',
+            detalle: `Factura ${sale.numero_factura} (total ${sale.total}, fecha ${sale.fecha_creacion}) borrada definitivamente`
+        });
+        return { id, numero_factura: sale.numero_factura, total: Number(sale.total || 0), eliminada: true };
+    } catch (error) {
+        await connection.rollback();
+        throw error;
+    } finally { connection.release(); }
+};
+
 /* Colision de numero de factura: el sufijo es aleatorio (100-999), asi que
    dos ventas en el mismo segundo pueden chocar contra
    uk_ventas_empresa_factura. Antes eso era un 500 y la venta se perdia:
@@ -377,4 +410,4 @@ const crear = async (payload) => {
     throw error;
 };
 
-module.exports = { crear, listar, getById, anular, eliminar, findByClientUuid };
+module.exports = { crear, listar, getById, anular, eliminar, purgar, findByClientUuid };

@@ -137,6 +137,43 @@ const eliminarProducto = async (req, res) => {
     }
 };
 
+const ROLES_ADMIN = ['ADMINISTRADOR', 'DESARROLLADOR', 'DEVELOPER'];
+const esAdminRol = (req) => ROLES_ADMIN.includes(String(req.usuario?.rol || '').toUpperCase());
+
+const eliminarMasivo = async (req, res) => {
+    try {
+        const empresaId = empresaObjetivo(req, req.body || {});
+        if (!empresaId) return res.status(400).json({ mensaje: 'Debes indicar una empresa válida' });
+
+        const definitivo = req.body?.definitivo === true || String(req.body?.definitivo || '') === '1';
+        const todos = req.body?.todos === true || String(req.body?.todos || '') === '1';
+        const ids = Array.isArray(req.body?.ids) ? req.body.ids : [];
+
+        /* Borrado definitivo y vaciado total son acciones de ADMIN/DESARROLLADOR. */
+        if ((definitivo || todos) && !esAdminRol(req)) {
+            return res.status(403).json({ mensaje: 'Solo un administrador puede eliminar definitivamente o vaciar el inventario' });
+        }
+        if (todos && String(req.body?.confirmar || '').trim().toUpperCase() !== 'ELIMINAR') {
+            return res.status(400).json({ mensaje: 'Confirmación requerida: escribe ELIMINAR' });
+        }
+        if (!todos && !ids.length) {
+            return res.status(400).json({ mensaje: 'No se recibieron productos a procesar' });
+        }
+
+        const resultado = await ProductoService.eliminarMasivo(empresaId, { ids, definitivo, todos });
+        const verbo = definitivo ? 'eliminado(s) definitivamente' : 'desactivado(s)';
+        return res.status(200).json({
+            mensaje: todos
+                ? `Inventario vaciado: ${resultado.procesados} producto(s) ${verbo}`
+                : `${resultado.procesados} producto(s) ${verbo}`,
+            ...resultado
+        });
+    } catch (error) {
+        console.error('❌ Error al eliminar en masa:', error.message || error);
+        return res.status(500).json({ mensaje: 'Error al eliminar en masa', detalle: error.message });
+    }
+};
+
 const importarInventario = async (req, res) => {
     try {
         const empresaId = empresaObjetivo(req, req.body || {});
@@ -200,4 +237,4 @@ const scannerCodigo = async (req, res) => {
     }
 };
 
-module.exports = { obtenerProductos, crearProducto, actualizarProducto, movimientos, eliminarProducto, importarInventario, descargarPlantilla, scannerCodigo };
+module.exports = { obtenerProductos, crearProducto, actualizarProducto, movimientos, eliminarProducto, eliminarMasivo, importarInventario, descargarPlantilla, scannerCodigo };

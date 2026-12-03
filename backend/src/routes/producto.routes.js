@@ -6,6 +6,7 @@ const {
     actualizarProducto,
     movimientos,
     eliminarProducto,
+    eliminarMasivo,
     importarInventario,
     descargarPlantilla,
     scannerCodigo
@@ -30,6 +31,8 @@ router.post('/importar', requireEmpresa, requirePermission('PRODUCTO_EDITAR'), u
 
 router.get('/', requirePermission('PRODUCTO_VER'), obtenerProductos);
 router.post('/', requirePermission('PRODUCTO_CREAR'), crearProducto);
+/* Borrado masivo ANTES de "/:id" para que Express no lo confunda con un id. */
+router.post('/eliminar-masivo', requireEmpresa, requirePermission('PRODUCTO_DESACTIVAR'), eliminarMasivo);
 router.get('/:id/movimientos', requireEmpresa, requirePermission('PRODUCTO_VER'), movimientos);
 router.put('/:id', requirePermission('PRODUCTO_EDITAR'), actualizarProducto);
 router.delete('/:id', requirePermission('PRODUCTO_DESACTIVAR'), eliminarProducto);

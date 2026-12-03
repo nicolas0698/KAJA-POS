@@ -25,4 +25,44 @@ const listar = async (req, res) => {
     }
 };
 
-module.exports = { crear, listar };
+const arqueoPreview = async (req, res) => {
+    try {
+        const empresaId = req.usuario?.empresa_id;
+        if (!empresaId) return res.status(400).json({ mensaje: 'Empresa no válida' });
+        const fecha = req.query?.fecha || req.query?.dia;
+        const num = (v) => Number(v) || 0;
+        const data = await Cierre.obtenerArqueo(empresaId, fecha, {
+            baseInicial: num(req.query?.base_inicial),
+            ingresosEfectivo: num(req.query?.ingresos_efectivo),
+            egresosEfectivo: num(req.query?.egresos_efectivo)
+        });
+        return res.json({ data });
+    } catch (error) {
+        return res.status(500).json({ mensaje: 'No se pudo calcular el arqueo', detalle: error.message });
+    }
+};
+
+const guardarArqueo = async (req, res) => {
+    try {
+        const empresaId = req.usuario?.empresa_id;
+        if (!empresaId) return res.status(400).json({ mensaje: 'Empresa no válida' });
+        const b = req.body || {};
+        const data = await Cierre.guardarArqueo({
+            empresaId,
+            usuarioId: req.usuario?.id,
+            usuarioNombre: req.usuario?.nombre || req.usuario?.usuario || null,
+            fecha: b.fecha || b.dia,
+            baseInicial: b.base_inicial ?? b.baseInicial ?? 0,
+            efectivoContado: b.efectivo_contado ?? b.efectivoContado ?? null,
+            ingresosEfectivo: b.ingresos_efectivo ?? b.ingresosEfectivo ?? 0,
+            egresosEfectivo: b.egresos_efectivo ?? b.egresosEfectivo ?? 0,
+            denominaciones: b.denominaciones ?? b.detalle_denominaciones ?? null,
+            notas: b.notas ?? null
+        });
+        return res.status(201).json({ mensaje: 'Arqueo del día registrado', data });
+    } catch (error) {
+        return res.status(500).json({ mensaje: 'No se pudo registrar el arqueo', detalle: error.message });
+    }
+};
+
+module.exports = { crear, listar, arqueoPreview, guardarArqueo };

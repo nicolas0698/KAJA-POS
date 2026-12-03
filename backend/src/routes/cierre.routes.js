@@ -8,6 +8,8 @@ const router = express.Router();
 router.use(authMiddleware, requireEmpresa);
 
 router.get('/', requirePermission('VENTA_VER'), controller.listar);
+router.get('/arqueo', requirePermission('VENTA_VER'), controller.arqueoPreview);
+router.post('/arqueo', requirePermission('VENTA_VER'), controller.guardarArqueo);
 router.post('/', requirePermission('VENTA_VER'), controller.crear);
 
 module.exports = router;

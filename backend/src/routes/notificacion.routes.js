@@ -5,7 +5,7 @@ const requirePermission = require('../middlewares/permisoMiddleware');
 const events = require('../services/notificacionesEvents');
 const jwt = require('jsonwebtoken');
 const env = require('../config/env');
-const { listar, contar, marcarLeida, marcarTodas, crear } = require('../controllers/notificacion.controller');
+const { listar, contar, marcarLeida, marcarTodas, eliminar, eliminarTodas, crear } = require('../controllers/notificacion.controller');
 
 const router = express.Router();
 
@@ -49,6 +49,8 @@ router.get('/', listar);
 router.get('/count', contar);
 router.patch('/leer-todas', marcarTodas);
 router.patch('/:id/leida', marcarLeida);
+router.delete('/', eliminarTodas);
+router.delete('/:id', eliminar);
 /* Crear notificaciones manualmente es una accion administrativa; el resto
    (STOCK_BAJO, PLAN, ...) las genera el backend sin exponer este endpoint. */
 router.post('/', requirePermission('USUARIO_EDITAR'), crear);

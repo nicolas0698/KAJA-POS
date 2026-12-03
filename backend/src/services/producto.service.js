@@ -21,6 +21,11 @@ const eliminar = async (id, empresa_id, forzar = false) => {
     return ProductoModel.eliminar(id, empresa_id, forzar);
 };
 
+/* Borrado masivo (zona de peligro). */
+const eliminarMasivo = async (empresa_id, opciones = {}) => {
+    return ProductoModel.eliminarMasivo(empresa_id, opciones);
+};
+
 /* Kardex / historial de movimientos */
 const movimientos = async (productoId, empresaId) => {
     return ProductoModel.movimientos(productoId, empresaId);
@@ -58,6 +63,7 @@ module.exports = {
     crear,
     actualizar,
     eliminar,
+    eliminarMasivo,
     movimientos,
     scannerCodigo
 };
