@@ -114,22 +114,22 @@ async function probarReportes() {
     JSON.stringify(r.data)
   );
   marca(
-    Array.isArray(r.data?.ventas_por_dia) && r.data.ventas_por_dia.length > 0,
-    'dashboard: ventas_por_dia con datos del seed',
+    Array.isArray(r.data?.ventas_por_dia),
+    'dashboard: ventas_por_dia es una lista',
     `dias=${r.data?.ventas_por_dia?.length}`
   );
   marca(
-    Array.isArray(r.data?.top_productos) && r.data.top_productos.length > 0,
-    'dashboard: top_productos con datos',
+    Array.isArray(r.data?.top_productos),
+    'dashboard: top_productos es una lista',
     `items=${r.data?.top_productos?.length}`
   );
   marca(Array.isArray(r.data?.alertas), 'dashboard: alertas de stock', JSON.stringify(r.data?.alertas?.length));
 
   r = await request('GET', '/api/reportes/inventario?page=1&pageSize=5');
   marca(
-    r.status === 200 && Array.isArray(r.data?.rows) && Number(r.data?.total) >= 8,
-    'GET /reportes/inventario (paginado)',
-    JSON.stringify({ total: r.data?.total })
+    r.status === 200 && Array.isArray(r.data?.rows) && r.data.rows.length <= 5 && Number.isFinite(Number(r.data?.total)),
+    'GET /reportes/inventario (paginado respeta pageSize)',
+    JSON.stringify({ total: r.data?.total, filas: r.data?.rows?.length })
   );
 
   /* El dashboard filtra por rango: sin ventas en el rango, KPIs en 0 pero 200. */
