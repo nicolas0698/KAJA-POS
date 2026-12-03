@@ -17,8 +17,11 @@
    (src/lib/offline/cola.ts) para que sea visible y testeable en JS normal.
    ========================================================================= */
 
-const CACHE = 'kaja-shell-v2';
+const CACHE = 'kaja-shell-v3';
 const SNAPSHOT_PRODUCTOS = 'kaja-snapshot-productos';
+/* El panel puede llamar al API en su mismo origen (proxy) o directo al
+   backend de Vercel; ambos deben pasar por esta logica offline. */
+const API_ORIGINS = [self.location.origin, 'https://kaja-api.vercel.app'];
 
 const SHELL = [
   '/landing/',
@@ -92,11 +95,12 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET') return;
 
   const url = new URL(request.url);
-  if (url.origin !== self.location.origin) return;
+  const esApi = url.pathname.startsWith('/api/') && API_ORIGINS.includes(url.origin);
+  if (!esApi && url.origin !== self.location.origin) return;
 
   /* API: solo el LISTADO de productos tiene respaldo local (el snapshot es
      una lista); el resto (detalle, movimientos, scanner) siempre red. */
-  if (url.pathname.startsWith('/api/')) {
+  if (esApi) {
     if (url.pathname === '/api/productos' || url.pathname === '/api/productos/') {
       event.respondWith(responderProductos(request));
     }
