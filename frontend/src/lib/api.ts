@@ -41,7 +41,10 @@ const API_PRODUCCION = 'https://kaja-api.vercel.app/api';
 
 function resolverApiBase(): string {
   const desdeEnv = String(import.meta.env.VITE_API_URL || '').trim();
-  const base = desdeEnv || (import.meta.env.PROD ? API_PRODUCCION : '/api');
+  const absoluta = /^https?:\/\//i.test(desdeEnv);
+  /* En produccion una base relativa (`/api`) solo funciona si existe un proxy;
+     por eso se ignora y se usa la URL absoluta del backend. */
+  const base = import.meta.env.PROD ? (absoluta ? desdeEnv : API_PRODUCCION) : desdeEnv || '/api';
   const sinSlashFinal = base.replace(/\/+$/, '');
   return /\/api$/i.test(sinSlashFinal) ? sinSlashFinal : `${sinSlashFinal}/api`;
 }
