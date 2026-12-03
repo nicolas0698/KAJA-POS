@@ -30,12 +30,19 @@ import { guardarSnapshotProductos } from './offline/snapshot';
    - Emite `kaja:unauthorized` en 401 para que AuthContext cierre sesion.
    ========================================================================= */
 
-/* Normaliza la base del API: acepta tanto el host (`https://api.com`) como la
-   ruta completa (`https://api.com/api` o `/api`) y garantiza que siempre
-   termine en `/api`. Evita el bug clasico de llamar `/auth/login` sin prefijo. */
+/* Base del API.
+   - En produccion apunta directo al backend de Vercel (CORS ya habilitado para
+     el dominio del panel). Asi no depende de rewrites ni de variables de
+     entorno inyectadas en el build.
+   - En desarrollo usa `/api` con el proxy de Vite (localhost:3001).
+   - `VITE_API_URL` sigue mandando si esta definida; se normaliza para que
+     siempre termine en `/api` (acepta el host o la ruta completa). */
+const API_PRODUCCION = 'https://kaja-api.vercel.app/api';
+
 function resolverApiBase(): string {
-  const desdeEnv = String(import.meta.env.VITE_API_URL || '').trim() || '/api';
-  const sinSlashFinal = desdeEnv.replace(/\/+$/, '');
+  const desdeEnv = String(import.meta.env.VITE_API_URL || '').trim();
+  const base = desdeEnv || (import.meta.env.PROD ? API_PRODUCCION : '/api');
+  const sinSlashFinal = base.replace(/\/+$/, '');
   return /\/api$/i.test(sinSlashFinal) ? sinSlashFinal : `${sinSlashFinal}/api`;
 }
 
