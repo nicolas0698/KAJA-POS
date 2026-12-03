@@ -20,7 +20,7 @@
 | `USE_PG_MEM` | BD en memoria (solo dev) | `true` | `false` | `false` |
 | `MIGRATE_ON_BOOT` | Aplicar migraciones al arrancar | `true` | `false` | `false` |
 | `LOG_LEVEL` | Nivel de log | `debug` | `info` | `info` |
-| `TZ` | Zona horaria | `America/Bogota` | `America/Bogota` | `America/Bogota` |
+| `NODE_TZ` | Zona horaria por conexión (Vercel reserva `TZ`) | `America/Bogota` | `America/Bogota` | `America/Bogota` |
 | `PLAN_FREE_MAX_USUARIOS` | Límite FREE de usuarios | `3` | `3` | `3` |
 | `PLAN_FREE_MAX_PRODUCTOS` | Límite FREE de productos | `50` | `50` | `50` |
 | `EMAIL_API_URL` / `EMAIL_API_KEY` / `EMAIL_FROM` / `FRONTEND_URL` | Correo de recuperación (opcional) | — | Configurar | Configurar |
@@ -82,9 +82,14 @@ pnpm dev
 1. Crear proyecto en Vercel apuntando a `frontend`.
 2. Build command: `pnpm build`
 3. Output directory: `frontend/dist`
-4. Configurar `VITE_API_URL` apuntando al API de Vercel.
+4. `frontend/vercel.json` ya proxya `/api/*` → `https://kaja-api.vercel.app/api/*`,
+   así que **no hace falta** definir `VITE_API_URL` en Vercel: el panel llama
+   `/api` (mismo origen) y Vercel lo reenvía al backend sin CORS.
+   `VITE_API_URL` solo se usa si quieres apuntar a otro backend; en ese caso
+   debe ser de tipo **Config** (nunca Secret) para que Vite la inyecte al build.
 5. `ALLOWED_ORIGINS` en el API debe incluir la URL del frontend (CORS
-   fail-closed: sin esa variable el navegador bloquea todo).
+   fail-closed: sin esa variable el navegador bloquea todo). Si usas el proxy
+   del paso 4 el navegador no hace peticiones cross-origin al API.
 
 ### Verificación posterior al despliegue
 - `node backend/scripts/smoke.js --base https://tu-api.vercel.app` (incluye la

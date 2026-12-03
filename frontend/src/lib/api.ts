@@ -22,13 +22,24 @@ import { guardarSnapshotProductos } from './offline/snapshot';
 
 /* =========================================================================
    CLIENTE HTTP
-   - Base configurable con VITE_API_URL (por defecto `/api`).
+   - Base configurable con VITE_API_URL; por defecto `/api` (mismo origen).
+   - En produccion el CDN proxya `/api/*` al backend via frontend/vercel.json,
+     asi no depende de CORS ni de variables inyectadas en el build.
    - Adjunta el JWT guardado en localStorage (`token`).
    - Traduce errores al contrato `{ mensaje, codigo }` del backend.
    - Emite `kaja:unauthorized` en 401 para que AuthContext cierre sesion.
    ========================================================================= */
 
-const API_BASE = (import.meta.env.VITE_API_URL || '/api').replace(/\/+$/, '');
+/* Normaliza la base del API: acepta tanto el host (`https://api.com`) como la
+   ruta completa (`https://api.com/api` o `/api`) y garantiza que siempre
+   termine en `/api`. Evita el bug clasico de llamar `/auth/login` sin prefijo. */
+function resolverApiBase(): string {
+  const desdeEnv = String(import.meta.env.VITE_API_URL || '').trim() || '/api';
+  const sinSlashFinal = desdeEnv.replace(/\/+$/, '');
+  return /\/api$/i.test(sinSlashFinal) ? sinSlashFinal : `${sinSlashFinal}/api`;
+}
+
+const API_BASE = resolverApiBase();
 
 export class ApiError extends Error {
   readonly status: number;

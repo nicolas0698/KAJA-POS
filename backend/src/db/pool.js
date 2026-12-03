@@ -128,6 +128,16 @@ if (process.env.USE_PG_MEM === 'true') {
     console.error('[pg] error en cliente inactivo:', error.message);
   });
 
+  /* Si el entorno provee NODE_TZ (ej. America/Bogota), fijar la zona
+     al abrir cada conexion del pool. Importante: TZ es reservada en Vercel,
+     por eso usamos NODE_TZ que no lo es y la seteamos por session. */
+  if (process.env.NODE_TZ) {
+    /* SET no admite parametros en PostgreSQL; set_config si. */
+    pool.on('connect', (client) =>
+      client.query('SELECT set_config($1, $2, false)', ['TimeZone', process.env.NODE_TZ]).catch(() => {})
+    );
+  }
+
   query = (sql, params = []) => ejecutar(pool, sql, params);
   getConnection = async () => {
     const client = await pool.connect();
