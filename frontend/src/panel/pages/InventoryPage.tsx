@@ -791,7 +791,7 @@ export function InventoryPage() {
               aria-label="Buscar producto"
               className="h-9 min-w-[180px] flex-1 rounded-kaja border border-slate-600/70 bg-slate-950/60 px-3 text-sm text-white placeholder:text-slate-500 focus:border-kaja-blue focus:outline-none focus:ring-2 focus:ring-kaja-blue/25"
             />
-            <Badge tone="slate">{formatNumber(productos.length)} productos</Badge>
+            <span title="Total de productos en la empresa"><Badge tone="slate">{formatNumber(productos.length)} productos</Badge></span>
             <Badge tone="blue">{formatNumber(filtrados.length)} productos</Badge>
             <Badge tone="slate">
               Página {currentPage} de {pageCount}
@@ -895,7 +895,7 @@ export function InventoryPage() {
                     />
                   ) : null}
                 </th>
-                {['ID', 'Código', 'Producto', 'Categoría', 'Stock', 'Precio', 'Estado', 'Acciones'].map(
+                {['#', 'Código', 'Producto', 'Categoría', 'Stock', 'Precio', 'Estado', 'Acciones'].map(
                   (titulo) => (
                     <th
                       key={titulo}
@@ -987,7 +987,9 @@ export function InventoryPage() {
                           />
                         ) : null}
                       </td>
-                      <td className="px-3 py-2.5 text-slate-400 tabular-nums">{producto.id ?? '-'}</td>
+                      <td className="px-3 py-2.5 text-slate-400 tabular-nums" title="Contador de productos (no es ID de base de datos)">
+                        {(currentPage - 1) * PAGE_SIZE + indice + 1}
+                      </td>
                       <td className="px-3 py-2.5 font-mono text-xs text-slate-200">
                         {producto.codigo || 'Sin código'}
                       </td>

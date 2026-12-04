@@ -576,20 +576,19 @@ export function SalesPage() {
   };
 
   /* PURGAR FACTURA ANULADA (borrado fisico irreversible, solo admin).
-     La factura debe estar en estado ANULADA; se pide reescribir su numero. */
+     La factura debe estar en estado ANULADA; una sola confirmacion, sin
+     reescribir el numero. */
   const purgarFactura = async (id: number, numeroFactura?: string) => {
     if (!puedeEliminar) {
       toast.warn('Tu rol no tiene permiso para borrar facturas definitivamente');
       return;
     }
-    const numero = numeroFactura || '';
-    const escrito = window.prompt(
-      `Esta acción NO se puede deshacer. Se borra la factura ANULADA permanentemente.\n\nEscribe su número para confirmar: ${numero}`,
-      ''
-    );
-    if (escrito === null) return;
-    if (numero && escrito.trim().toUpperCase() !== numero.toUpperCase()) {
-      toast.warn('El número no coincide. No se borró nada.');
+    const numero = numeroFactura || `#${id}`;
+    if (
+      !window.confirm(
+        `¿Borrar definitivamente la factura ANULADA ${numero}?\n\nEsta acción NO se puede deshacer.`
+      )
+    ) {
       return;
     }
     try {
