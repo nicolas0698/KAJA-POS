@@ -256,9 +256,12 @@ export function SalesPage() {
   });
 
   const refrescarVentas = useCallback(() => {
+    /* I2: garantizar que la lista de facturas (para anular) y el reporte diario
+       se refresquen tras crear/anular; invalida todo lo que cuelga de ['sales']. */
     queryClient.invalidateQueries({ queryKey: ['sales'] });
     queryClient.invalidateQueries({ queryKey: ['products'] });
     queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+    return queryClient.refetchQueries({ queryKey: ['sales'], type: 'active' });
   }, [queryClient]);
 
   /* -----------------------------------------------------------------------

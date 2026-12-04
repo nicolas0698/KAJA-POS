@@ -135,6 +135,21 @@ async function probarReportes() {
   /* El dashboard filtra por rango: sin ventas en el rango, KPIs en 0 pero 200. */
   r = await request('GET', '/api/reportes/dashboard?desde=2001-01-01&hasta=2001-01-02');
   marca(r.status === 200 && Number(kpi(r.data, 'ventas')) === 0, 'dashboard con rango sin ventas -> 200 y ceros');
+
+  const nivel = r.data?.stock_por_nivel || {};
+  const nivelesSuman = Number(nivel.alto || 0) + Number(nivel.medio || 0) + Number(nivel.bajo || 0);
+  marca(
+    nivelesSuman === Number(nivel.total || 0),
+    'dashboard: stock por nivel coincide con total activo',
+    `niveles=${nivelesSuman} total=${nivel.total}`
+  );
+
+  const facturasDiarias = (r.data?.ventas_por_dia || []).reduce((sum, fila) => sum + Number(fila.facturas || 0), 0);
+  marca(
+    facturasDiarias <= Number(kpis?.facturas || 0),
+    'dashboard: facturas diarias no exceden las facturas emitidas',
+    `diarias=${facturasDiarias} facturas=${kpis?.facturas}`
+  );
 }
 
 const kpi = (data, clave) => {
@@ -742,6 +757,8 @@ async function probarRegression(prod) {
     const resMeCajero = await fetch(`${BASE}/api/auth/me`, { headers: headersCajero });
     marca(resMeCajero.status === 401, 'sesion de usuario desactivado -> 401 con token vivo', `status=${resMeCajero.status}`);
   }
+  /* Borrado de empresa exige estado inactivo; tras reactivarla hay que desactivarla. */
+  r = await request('PATCH', `/api/empresas/${empRegId}/estado`, { body: { activo: false } });
   r = await request('DELETE', `/api/empresas/${empRegId}`);
   marca(r.status === 200, 'DELETE /empresas/:id (limpieza de regresion)', JSON.stringify(r.data));
 }

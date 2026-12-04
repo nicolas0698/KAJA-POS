@@ -1,0 +1,286 @@
+import { useMemo, useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { api, ApiError } from '../../lib/api';
+import type { Preventa, PreventaDetalle, Producto } from '../../lib/types';
+import { formatMoney, toNumber } from '../../lib/format';
+import { useProducts } from '../hooks/useInventario';
+import { useAuth } from '../store/auth';
+import { Badge, Button, Modal, Select, Spinner, useToast } from '../components/ui';
+
+const METODOS_PAGO = ['EFECTIVO', 'NEQUI', 'DAVIPLATA', 'TRANSFERENCIA', 'TARJETA'] as const;
+const MAX_MESAS = 12;
+
+interface EditItem {
+  producto_id: number;
+  codigo: string;
+  nombre_producto: string;
+  cantidad: number;
+  precio_unitario: number;
+  stock?: number;
+}
+
+export function PreventaPage() {
+  const { isGuest, isPrivileged, can } = useAuth();
+  const toast = useToast();
+  const queryClient = useQueryClient();
+  const puedeVer = !isGuest && (isPrivileged || can('PREVENTA_VER'));
+  const puedeCrear = !isGuest && (isPrivileged || can('PREVENTA_CREAR'));
+  const puedeCerrar = !isGuest && (isPrivileged || can('PREVENTA_CERRAR'));
+
+  const mesasQuery = useQuery({
+    queryKey: ['preventas', 'mesas'],
+    queryFn: api.preventas.mesas,
+    enabled: puedeVer,
+    staleTime: 5_000
+  });
+  const productosQuery = useProducts(!isGuest);
+  const productos = useMemo(
+    () => (productosQuery.data || []).filter((p) => Number(p.activo ?? 1) === 1),
+    [productosQuery.data]
+  );
+
+  const [preventa, setPreventa] = useState<Preventa | null>(null);
+  const [items, setItems] = useState<EditItem[]>([]);
+  const [notas, setNotas] = useState('');
+  const [busqueda, setBusqueda] = useState('');
+  const [metodoPago, setMetodoPago] = useState<string>('EFECTIVO');
+  const [guardando, setGuardando] = useState(false);
+  const [cerrando, setCerrando] = useState(false);
+  const [cerrarOpen, setCerrarOpen] = useState(false);
+
+  const mesas = mesasQuery.data?.data || [];
+  const maxMesas = mesasQuery.data?.max_mesas || MAX_MESAS;
+
+  const invalidar = () => {
+    queryClient.invalidateQueries({ queryKey: ['preventas'] });
+    queryClient.invalidateQueries({ queryKey: ['sales'] });
+    queryClient.invalidateQueries({ queryKey: ['products'] });
+    queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+  };
+
+  const ivaTasa = Number(preventa?.iva_tasa ?? 19);
+  const subtotal = useMemo(() => items.reduce((s, i) => s + i.precio_unitario * i.cantidad, 0), [items]);
+  const iva = subtotal * (ivaTasa / 100);
+  const total = subtotal + iva;
+
+  const cargarPreventa = (p: Preventa) => {
+    setPreventa(p);
+    setNotas(p.notas || '');
+    setItems(
+      (p.detalles || []).map((d: PreventaDetalle) => ({
+        producto_id: Number(d.producto_id),
+        codigo: d.codigo,
+        nombre_producto: d.nombre_producto,
+        cantidad: Number(d.cantidad),
+        precio_unitario: Number(d.precio_unitario)
+      }))
+    );
+  };
+
+  const abrirMesa = async (numero: number) => {
+    if (!puedeCrear) { toast.warn('Tu rol no tiene permiso para abrir preventa'); return; }
+    try {
+      const r = await api.preventas.abrirMesa(numero);
+      cargarPreventa(r.data);
+      invalidar();
+    } catch (e) { toast.error(e instanceof ApiError ? e.message : 'No se pudo abrir la mesa'); }
+  };
+
+  const agregarProducto = (p: Producto) => {
+    const id = Number(p.id);
+    setItems((prev) => {
+      const existente = prev.find((i) => i.producto_id === id);
+      if (existente) return prev.map((i) => (i.producto_id === id ? { ...i, cantidad: i.cantidad + 1 } : i));
+      return [...prev, { producto_id: id, codigo: p.codigo || '', nombre_producto: p.nombre, cantidad: 1, precio_unitario: toNumber(p.precio), stock: toNumber(p.stock) }];
+    });
+  };
+
+  const cambiarCantidad = (id: number, cantidad: number) =>
+    setItems((prev) => prev.map((i) => (i.producto_id === id ? { ...i, cantidad: Math.max(1, Math.trunc(cantidad || 1)) } : i)));
+  const cambiarPrecio = (id: number, precio: number) =>
+    setItems((prev) => prev.map((i) => (i.producto_id === id ? { ...i, precio_unitario: Math.max(0, precio || 0) } : i)));
+  const quitar = (id: number) => setItems((prev) => prev.filter((i) => i.producto_id !== id));
+
+  const payloadItems = () => items.map((i) => ({ producto_id: i.producto_id, cantidad: i.cantidad, precio_unitario: i.precio_unitario }));
+
+  const guardar = async () => {
+    if (!preventa) return;
+    setGuardando(true);
+    try {
+      const r = await api.preventas.editar(preventa.id, { items: payloadItems(), notas });
+      cargarPreventa(r.data);
+      invalidar();
+      toast.ok('Preventa guardada');
+    } catch (e) { toast.error(e instanceof ApiError ? e.message : 'No se pudo guardar'); }
+    finally { setGuardando(false); }
+  };
+
+  const cerrar = async () => {
+    if (!preventa) return;
+    setCerrando(true);
+    try {
+      // Guardar últimos cambios antes de cerrar.
+      await api.preventas.editar(preventa.id, { items: payloadItems(), notas });
+      const r = await api.preventas.cerrar(preventa.id, { metodo_pago: metodoPago, caja: 'Caja principal' });
+      toast.ok(r.mensaje || `Venta ${r.venta?.numero_factura || ''} registrada`);
+      setCerrarOpen(false);
+      setPreventa(null);
+      setItems([]);
+      setNotas('');
+      invalidar();
+    } catch (e) { toast.error(e instanceof ApiError ? e.message : 'No se pudo cerrar (revisa inconsistencias de stock/producto)'); }
+    finally { setCerrando(false); }
+  };
+
+  const cancelar = async () => {
+    if (!preventa) return;
+    if (!window.confirm('¿Cancelar esta preventa? No afecta el inventario.')) return;
+    try {
+      await api.preventas.cancelar(preventa.id);
+      setPreventa(null); setItems([]); setNotas(''); invalidar(); toast.ok('Preventa cancelada');
+    } catch (e) { toast.error(e instanceof ApiError ? e.message : 'No se pudo cancelar'); }
+  };
+
+  const productosFiltrados = useMemo(() => {
+    const q = busqueda.trim().toLowerCase();
+    const lista = q ? productos.filter((p) => p.nombre.toLowerCase().includes(q) || (p.codigo || '').toLowerCase().includes(q)) : productos;
+    return lista.slice(0, 30);
+  }, [productos, busqueda]);
+
+  if (!puedeVer) {
+    return <div className="kaja-panel p-6 text-sm text-red-200">Sin permiso <b>PREVENTA_VER</b>.</div>;
+  }
+
+  return (
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-semibold text-white">Facturas de preventa por mesa</h1>
+          <p className="text-sm text-slate-400">Hasta {maxMesas} mesas · editable antes de cerrar · el stock se descuenta solo al cerrar.</p>
+        </div>
+        {preventa ? <Badge tone="gold">{preventa.numero_preventa}</Badge> : null}
+      </div>
+
+      {/* GRID DE MESAS */}
+      {!preventa ? (
+        <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
+          {mesas.map((m) => {
+            const abierta = m.preventa_abierta;
+            return (
+              <button
+                key={m.id}
+                type="button"
+                onClick={() => void abrirMesa(m.numero)}
+                disabled={!puedeCrear}
+                className={`kaja-panel flex flex-col gap-1 p-4 text-left transition hover:border-kaja-blue/60 disabled:opacity-60 ${
+                  abierta ? 'border-kaja-yellow/50' : ''
+                }`}
+              >
+                <span className="text-base font-bold text-white">{m.nombre || `Mesa ${m.numero}`}</span>
+                <span className="text-[11px] text-slate-400">Mesa {m.numero}</span>
+                {abierta ? (
+                  <Badge tone="gold">Abierta · {formatMoney(abierta.total)}</Badge>
+                ) : (
+                  <span className="text-[11px] text-slate-500">Libre</span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+      ) : (
+        <div className="grid gap-4 lg:grid-cols-[1.1fr_0.9fr]">
+          {/* AGREGAR PRODUCTOS */}
+          <section className="kaja-panel p-4">
+            <div className="mb-3 flex items-center justify-between gap-2">
+              <h2 className="text-base font-bold text-white">
+                {preventa.mesa_nombre || `Mesa ${preventa.mesa_numero}`}
+              </h2>
+              <Button variant="secondary" size="sm" onClick={() => { setPreventa(null); setItems([]); }}>← Mesas</Button>
+            </div>
+            <input
+              value={busqueda}
+              onChange={(e) => setBusqueda(e.target.value)}
+              placeholder="Buscar producto…"
+              className="mb-3 h-10 w-full rounded-kaja border border-slate-600/70 bg-slate-950/60 px-3 text-sm text-white"
+            />
+            <div className="max-h-[45vh] space-y-1 overflow-y-auto">
+              {productosFiltrados.map((p) => (
+                <button key={p.id} type="button" onClick={() => agregarProducto(p)} disabled={!puedeCrear}
+                  className="flex w-full items-center justify-between gap-2 rounded border border-slate-700/60 px-3 py-2 text-left text-sm hover:border-kaja-blue/60 disabled:opacity-60">
+                  <span className="truncate">{p.nombre}</span>
+                  <span className="text-xs text-slate-400">Stock {toNumber(p.stock)} · {formatMoney(p.precio)}</span>
+                </button>
+              ))}
+            </div>
+          </section>
+
+          {/* EDITOR EDITABLE */}
+          <section className="kaja-panel p-4">
+            <h2 className="mb-3 text-base font-bold text-white">Detalle (editable)</h2>
+            {items.length === 0 ? (
+              <p className="text-sm text-slate-500">Sin productos. Agrega para armar la preventa.</p>
+            ) : (
+              <ul className="space-y-2">
+                {items.map((i) => (
+                  <li key={i.producto_id} className="rounded border border-slate-700/60 px-3 py-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="truncate text-sm font-semibold text-white">{i.nombre_producto}</span>
+                      <button type="button" onClick={() => quitar(i.producto_id)} className="text-red-300 hover:text-red-200" aria-label="Quitar">✕</button>
+                    </div>
+                    <div className="mt-2 flex items-center gap-2 text-xs">
+                      <button type="button" onClick={() => cambiarCantidad(i.producto_id, i.cantidad - 1)} className="h-7 w-7 rounded border border-slate-600">-</button>
+                      <input type="number" min={1} value={i.cantidad} onChange={(e) => cambiarCantidad(i.producto_id, Number(e.target.value))}
+                        className="h-7 w-16 rounded border border-slate-600 bg-slate-950 px-1 text-center text-white" />
+                      <button type="button" onClick={() => cambiarCantidad(i.producto_id, i.cantidad + 1)} className="h-7 w-7 rounded border border-slate-600">+</button>
+                      <span className="ml-auto flex items-center gap-1 text-slate-400">
+                        $<input type="number" min={0} value={i.precio_unitario} onChange={(e) => cambiarPrecio(i.producto_id, Number(e.target.value))}
+                          className="h-7 w-20 rounded border border-slate-600 bg-slate-950 px-1 text-right text-white" />
+                      </span>
+                    </div>
+                    {i.stock != null && i.cantidad > i.stock ? (
+                      <p className="mt-1 text-[11px] text-amber-300">⚠ cantidad &gt; stock disponible ({i.stock}); se revalida al cerrar.</p>
+                    ) : null}
+                  </li>
+                ))}
+              </ul>
+            )}
+
+            <textarea value={notas} onChange={(e) => setNotas(e.target.value)} placeholder="Notas…" rows={2}
+              className="mt-3 w-full rounded border border-slate-600 bg-slate-950 px-2 py-1 text-sm text-white" />
+
+            <div className="mt-3 space-y-1 text-sm">
+              <div className="flex justify-between text-slate-300"><span>Subtotal</span><span>{formatMoney(subtotal)}</span></div>
+              <div className="flex justify-between text-slate-300"><span>IVA ({ivaTasa}%)</span><span>{formatMoney(iva)}</span></div>
+              <div className="flex justify-between text-base font-bold text-white"><span>Total</span><span>{formatMoney(total)}</span></div>
+            </div>
+
+            <div className="mt-3 grid gap-2">
+              <Button variant="secondary" loading={guardando} disabled={!puedeCrear} onClick={() => void guardar()}>Guardar (no descuenta stock)</Button>
+              <Button variant="gold" disabled={!puedeCerrar || items.length === 0} onClick={() => setCerrarOpen(true)}>Cerrar / cobrar</Button>
+              <Button variant="danger" disabled={!puedeCrear} onClick={() => void cancelar()}>Cancelar preventa</Button>
+            </div>
+          </section>
+        </div>
+      )}
+
+      {/* CERRAR */}
+      <Modal open={cerrarOpen} title="Cerrar preventa / cobrar" onClose={() => setCerrarOpen(false)} size="md"
+        footer={<>
+          <Button variant="secondary" onClick={() => setCerrarOpen(false)}>Volver</Button>
+          <Button variant="gold" loading={cerrando} onClick={() => void cerrar()}>Confirmar cierre</Button>
+        </>}>
+        <div className="space-y-3 text-sm">
+          <p className="text-slate-300">Al cerrar se crea la factura <b>EMITIDA</b> y se <b>descuenta el stock una sola vez</b>. Se revalida stock/producto; si hay inconsistencias se bloquea.</p>
+          <Select label="Medio de pago" value={metodoPago} onChange={(e) => setMetodoPago(e.target.value)}>
+            {METODOS_PAGO.map((m) => <option key={m} value={m}>{m}</option>)}
+          </Select>
+          <div className="rounded border border-slate-700 px-3 py-2">
+            <div className="flex justify-between"><span>Total</span><b className="text-white">{formatMoney(total)}</b></div>
+          </div>
+        </div>
+      </Modal>
+
+      {mesasQuery.isLoading && !preventa ? <Spinner className="h-5 w-5" /> : null}
+    </div>
+  );
+}

@@ -29,7 +29,7 @@ router.use(authMiddleware);
 router.get('/plantilla', requireEmpresa, requirePermission('PRODUCTO_EDITAR'), descargarPlantilla);
 router.post('/importar', requireEmpresa, requirePermission('PRODUCTO_EDITAR'), upload.single('archivo'), importarInventario);
 
-router.get('/', requirePermission('PRODUCTO_VER'), obtenerProductos);
+router.get('/', requireEmpresa, requirePermission('PRODUCTO_VER'), obtenerProductos);
 router.post('/', requirePermission('PRODUCTO_CREAR'), crearProducto);
 /* Borrado masivo ANTES de "/:id" para que Express no lo confunda con un id. */
 router.post('/eliminar-masivo', requireEmpresa, requirePermission('PRODUCTO_DESACTIVAR'), eliminarMasivo);

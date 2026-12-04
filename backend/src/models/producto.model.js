@@ -93,12 +93,21 @@ const Producto = {
         const categoriaId = await resolverCategoriaId(empresa_id, producto);
         const precioCompra = Number(producto.precio_compra ?? producto.precioCompra ?? 0);
         const precioVenta = Number(producto.precio ?? producto.precioVenta ?? 0);
+        const stockInicial = Math.trunc(Number(producto.stock ?? 0)) || 0;
         const [resultado] = await conexion.query(
             `INSERT INTO productos_producto
              (empresa_id, categoria_id, codigo, nombre, descripcion, precio_compra, precio, stock, activo, fecha_creacion)
              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, now())`,
-            [empresa_id, categoriaId, codigoGenerado, producto.nombre, producto.descripcion || '', precioCompra, precioVenta, producto.stock, producto.activo ?? 1]
+            [empresa_id, categoriaId, codigoGenerado, producto.nombre, producto.descripcion || '', precioCompra, precioVenta, stockInicial, producto.activo ?? 1]
         );
+        /* KARDEX: el stock inicial queda como ENTRADA (no stock sin movimiento). */
+        if (stockInicial > 0 && resultado.insertId != null) {
+            await conexion.query(
+                `INSERT INTO movimientos_inventario (empresa_id, producto_id, usuario_id, tipo, cantidad, referencia)
+                 VALUES (?, ?, NULL, 'ENTRADA', ?, 'STOCK_INICIAL')`,
+                [empresa_id, resultado.insertId, stockInicial]
+            );
+        }
         return resultado;
     },
 
@@ -145,6 +154,17 @@ const Producto = {
              WHERE id = ? AND empresa_id = ?`,
             [categoriaId, codigo, nombre, descripcion, precioCompra, precioVenta, stock, activo, id, empresa_id]
         );
+        /* KARDEX (I3): si el stock cambia por edicion directa, registra AJUSTE.
+           Preferible usar POST /api/inventario/ajuste, pero nunca stock sin movimiento. */
+        const stockAnterior = Math.trunc(Number(previo.stock ?? 0));
+        const stockNuevo = Math.trunc(Number(stock ?? 0));
+        if (stockNuevo !== stockAnterior) {
+            await conexion.query(
+                `INSERT INTO movimientos_inventario (empresa_id, producto_id, usuario_id, tipo, cantidad, referencia)
+                 VALUES (?, ?, NULL, 'AJUSTE', ?, 'EDICION_PRODUCTO')`,
+                [empresa_id, id, Math.abs(stockNuevo - stockAnterior)]
+            );
+        }
         return resultado;
     },
 

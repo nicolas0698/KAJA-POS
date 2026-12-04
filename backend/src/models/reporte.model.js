@@ -11,7 +11,7 @@ const dateFilter = (query, alias = 'v') => {
 
 const kpisQuery = async (where, params) => {
     const [kpis] = await conexion.query(
-        `SELECT COUNT(*) AS facturas,
+        `SELECT COUNT(CASE WHEN v.estado = 'EMITIDA' THEN 1 ELSE NULL END) AS facturas,
                 COALESCE(SUM(CASE WHEN v.estado = 'EMITIDA' THEN v.total ELSE 0 END), 0) AS ventas,
                 COALESCE(AVG(CASE WHEN v.estado = 'EMITIDA' THEN v.total ELSE NULL END), 0) AS ticket_promedio
          FROM ventas v WHERE ${where}`,
@@ -40,7 +40,7 @@ const dashboard = async (empresaId, query = {}) => {
 
     const [daily] = await conexion.query(
         `SELECT v.fecha_creacion::date AS fecha,
-                COUNT(*) AS facturas,
+                COUNT(CASE WHEN v.estado = 'EMITIDA' THEN 1 ELSE NULL END) AS facturas,
                 COALESCE(SUM(CASE WHEN v.estado = 'EMITIDA' THEN v.total ELSE 0 END), 0) AS total
          FROM ventas v WHERE ${where}
          GROUP BY v.fecha_creacion::date ORDER BY fecha`,
@@ -63,8 +63,8 @@ const dashboard = async (empresaId, query = {}) => {
     const [stock] = await conexion.query(
         `SELECT
             SUM(CASE WHEN p.stock > 20 THEN 1 ELSE 0 END) AS alto,
-            SUM(CASE WHEN p.stock BETWEEN 8 AND 20 THEN 1 ELSE 0 END) AS medio,
-            SUM(CASE WHEN p.stock < 8 THEN 1 ELSE 0 END) AS bajo,
+            SUM(CASE WHEN p.stock BETWEEN 11 AND 20 THEN 1 ELSE 0 END) AS medio,
+            SUM(CASE WHEN p.stock <= 10 THEN 1 ELSE 0 END) AS bajo,
             COUNT(*) AS total
          FROM productos_producto p WHERE p.empresa_id = ? AND p.activo = 1`,
         [empresaId]
@@ -106,10 +106,29 @@ const dashboard = async (empresaId, query = {}) => {
         kpisAnterior = await kpisQuery(pw, pp);
     }
 
+    let ventasPorDia = daily;
+    if (query.desde && query.hasta) {
+        const inicio = new Date(`${query.desde}T00:00:00`);
+        const fin = new Date(`${query.hasta}T00:00:00`);
+        if (!Number.isNaN(inicio.getTime()) && !Number.isNaN(fin.getTime()) && inicio <= fin) {
+            const mapa = new Map(daily.map((fila) => [String(fila.fecha).slice(0, 10), fila]));
+            ventasPorDia = [];
+            for (let cursor = new Date(inicio); cursor <= fin; cursor.setDate(cursor.getDate() + 1)) {
+                const fecha = `${cursor.getFullYear()}-${String(cursor.getMonth() + 1).padStart(2, '0')}-${String(cursor.getDate()).padStart(2, '0')}`;
+                const existente = mapa.get(fecha);
+                ventasPorDia.push({
+                    fecha,
+                    facturas: Number(existente?.facturas || 0),
+                    total: Number(existente?.total || 0)
+                });
+            }
+        }
+    }
+
     return {
         kpis: kpisFinal,
         kpis_anterior: kpisAnterior,
-        ventas_por_dia: daily,
+        ventas_por_dia: ventasPorDia,
         top_productos: topProducts,
         stock_por_nivel: stock[0],
         alertas: critical,

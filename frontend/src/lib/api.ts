@@ -2,6 +2,9 @@ import type {
   Categoria,
   CompanyLoginResponse,
   Empresa,
+  Mesa,
+  Preventa,
+  PreventaItemInput,
   DashboardData,
   EmpleadoTurno,
   LoginResponse,
@@ -347,6 +350,43 @@ export const api = {
       request<{ data: Array<{ id: number; numero_nota: string; total: number; motivo?: string }> }>(
         `/ventas/${id}/devoluciones`
       )
+  },
+
+  /* FACTURAS DE PREVENTA POR MESA (hasta 12 mesas por empresa). */
+  preventas: {
+    mesas: () => request<{ data: Mesa[]; max_mesas: number }>('/preventas/mesas'),
+    abrirMesa: (mesaNumero: number) =>
+      request<{ mensaje: string; data: Preventa }>(`/preventas/mesas/${mesaNumero}/abrir`, { method: 'POST' }),
+    obtener: (id: number) => request<Preventa>(`/preventas/${id}`),
+    editar: (id: number, body: { items?: PreventaItemInput[]; notas?: string | null }) =>
+      request<{ mensaje: string; data: Preventa }>(`/preventas/${id}`, { method: 'PUT', body }),
+    cerrar: (id: number, body: { metodo_pago?: string; pagos?: Array<{ metodo_pago: string; monto: number }>; caja?: string }) =>
+      request<{ mensaje: string; data: Preventa; venta: Venta; facturacion?: unknown }>(
+        `/preventas/${id}/cerrar`, { method: 'POST', body }
+      ),
+    cancelar: (id: number) => request<{ mensaje: string; data: Preventa }>(`/preventas/${id}/cancelar`, { method: 'POST' })
+  },
+
+  /* FACTURA DE COMPRA (solo admin): aumenta inventario + notifica al cajero. */
+  compras: {
+    crear: (data: {
+      proveedor?: string;
+      numero_factura?: string;
+      fecha_compra?: string;
+      notas?: string;
+      items: Array<{ producto_id: number; cantidad: number; precio_compra?: number }>;
+    }) => request<{ mensaje: string; data: unknown }>('/compras', { method: 'POST', body: data }),
+    listar: () => request<{ data: unknown[] }>('/compras'),
+    obtener: (id: number) => request<unknown>(`/compras/${id}`)
+  },
+
+  /* AJUSTE DE INVENTARIO: aumentar o descontar N unidades de un producto. */
+  inventario: {
+    ajuste: (producto_id: number, delta: number, motivo?: string) =>
+      request<{ mensaje: string; data: unknown }>('/inventario/ajuste', {
+        method: 'POST',
+        body: { producto_id, delta, motivo }
+      })
   },
 
   turnos: {

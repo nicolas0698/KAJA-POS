@@ -1,9 +1,16 @@
 const conexion = require('../config/conexion');
 
 const Notificacion = {
-  async listar(empresaId, { soloNoLeidas = false, limit = 30 } = {}) {
+  /* `usuarioId` (opcional): si se pasa, se listan las notificaciones de
+     empresa (usuario_id IS NULL) + las dirigidas a ESE usuario. Sin usuarioId
+     se listan todas (comportamiento previo / admin). */
+  async listar(empresaId, { soloNoLeidas = false, limit = 30, usuarioId = null } = {}) {
     const filtros = ['empresa_id = ?'];
     const params = [empresaId];
+    if (usuarioId != null) {
+      filtros.push('(usuario_id IS NULL OR usuario_id = ?)');
+      params.push(usuarioId);
+    }
     if (soloNoLeidas) filtros.push('leida = 0');
     const [rows] = await conexion.query(
       `SELECT id, tipo, titulo, mensaje, leida, fecha_creacion
@@ -16,21 +23,31 @@ const Notificacion = {
     return rows;
   },
 
-  async contarNoLeidas(empresaId) {
+  async contarNoLeidas(empresaId, usuarioId = null) {
+    const filtros = ['empresa_id = ?', 'leida = 0'];
+    const params = [empresaId];
+    if (usuarioId != null) {
+      filtros.push('(usuario_id IS NULL OR usuario_id = ?)');
+      params.push(usuarioId);
+    }
     const [rows] = await conexion.query(
-      'SELECT COUNT(*) AS total FROM notificaciones WHERE empresa_id = ? AND leida = 0',
-      [empresaId]
+      `SELECT COUNT(*) AS total FROM notificaciones WHERE ${filtros.join(' AND ')}`,
+      params
     );
     return Number(rows[0]?.total || 0);
   },
 
-  async crear(empresaId, { tipo, titulo, mensaje }) {
+  async crear(empresaId, { tipo, titulo, mensaje, usuario_id = null }) {
+    const usuarioId = usuario_id != null && usuario_id !== '' ? Math.trunc(Number(usuario_id)) : null;
     const [result] = await conexion.query(
-      `INSERT INTO notificaciones (empresa_id, tipo, titulo, mensaje)
-       VALUES (?, ?, ?, ?)`,
-      [empresaId, tipo, titulo, mensaje || null]
+      `INSERT INTO notificaciones (empresa_id, usuario_id, tipo, titulo, mensaje)
+       VALUES (?, ?, ?, ?, ?)`,
+      [empresaId, usuarioId, tipo, titulo, mensaje || null]
     );
-    require('../services/notificacionesEvents').emit('cambios', { empresaId });
+    require('../services/notificacionesEvents').emit('cambios', {
+      empresaId,
+      usuarioId: usuarioId != null ? usuarioId : undefined
+    });
     return result.insertId;
   },
 

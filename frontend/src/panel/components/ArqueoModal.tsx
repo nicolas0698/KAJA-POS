@@ -87,7 +87,6 @@ export function ArqueoModal({
   useEffect(() => {
     if (!open) return;
     void cargarPreview();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, dia]);
 
   // Recalcular esperado si cambian base/ingresos/egresos sin re-consultar BD.

@@ -173,6 +173,58 @@ export interface Venta {
 export interface VentaItemInput {
   producto_id: number;
   cantidad: number;
+  precio_unitario?: number;
+}
+
+export interface Mesa {
+  id: number;
+  numero: number;
+  nombre: string | null;
+  activa: number;
+  preventa_abierta?: {
+    id: number;
+    mesa_id: number;
+    numero_preventa: string;
+    total: number | string;
+    fecha_creacion: string;
+  } | null;
+}
+
+export interface PreventaDetalle {
+  id: number;
+  producto_id: number | null;
+  codigo: string;
+  nombre_producto: string;
+  cantidad: number;
+  precio_unitario: number | string;
+  subtotal: number | string;
+}
+
+export interface Preventa {
+  id: number;
+  empresa_id: number;
+  mesa_id: number;
+  mesa_numero?: number;
+  mesa_nombre?: string | null;
+  usuario_id: number | null;
+  numero_preventa: string;
+  estado: 'ABIERTA' | 'CERRADA' | 'CANCELADA';
+  subtotal: number | string;
+  iva: number | string;
+  iva_tasa?: number | string;
+  total: number | string;
+  venta_id?: number | null;
+  notas?: string | null;
+  fecha_creacion: string;
+  fecha_actualizacion?: string;
+  fecha_cierre?: string | null;
+  detalles?: PreventaDetalle[];
+}
+
+export interface PreventaItemInput {
+  producto_id: number;
+  cantidad: number;
+  precio_unitario?: number;
 }
 
 export interface Turno {

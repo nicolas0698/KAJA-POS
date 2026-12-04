@@ -22,7 +22,15 @@ const normalizeItems = (items) => {
         if (!Number.isInteger(id) || id <= 0 || !Number.isInteger(cantidad) || cantidad <= 0) {
             throw new Error('Los productos y cantidades de la venta no son válidos');
         }
-        return { id, cantidad };
+        /* PRECIO OPCIONAL: una factura de PREVENTA editable puede fijar el
+           precio unitario por linea; si no viene, se usa el precio de catalogo.
+           (El stock SIEMPRE se valida contra productos_producto, no contra esto.) */
+        const precioRaw = item.precio_unitario ?? item.precioUnitario ?? item.precio;
+        const precioUnitario = precioRaw == null || precioRaw === '' ? null : Number(precioRaw);
+        if (precioUnitario != null && (!Number.isFinite(precioUnitario) || precioUnitario < 0)) {
+            throw new Error('El precio unitario no es válido');
+        }
+        return { id, cantidad, precioUnitario };
     });
 };
 
@@ -169,7 +177,7 @@ const crearInterno = async ({ empresaId, usuarioId, caja = 'Caja principal', ite
             const product = byId.get(item.id);
             if (!product || Number(product.activo) !== 1) throw new Error('Uno de los productos no está activo');
             if (Number(product.stock) < item.cantidad) throw new Error(`Stock insuficiente para ${product.nombre}`);
-            const price = Number(product.price ?? product.precio ?? 0);
+            const price = item.precioUnitario != null ? roundMoney(item.precioUnitario) : Number(product.price ?? product.precio ?? 0);
             return {
                 product,
                 cantidad: item.cantidad,

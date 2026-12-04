@@ -11,7 +11,10 @@ import { listarPendientes } from '../../lib/offline/cola';
 export type Section =
   | 'dashboard'
   | 'ventas'
+  | 'mesas'
   | 'inventario'
+  | 'ajuste-inventario'
+  | 'compras'
   | 'turnos'
   | 'empresas'
   | 'usuarios'
@@ -29,9 +32,24 @@ export const SECTION_META: Record<Section, { titulo: string; subtitulo: string; 
     subtitulo: 'Venta rapida con facturacion y reportes por caja',
     topbar: false
   },
+  mesas: {
+    titulo: 'Mesas / Preventa',
+    subtitulo: 'Facturas de preventa por mesa (hasta 12), editables antes de cerrar',
+    topbar: false
+  },
   inventario: {
     titulo: 'Inventario',
     subtitulo: 'Productos registrados en la empresa',
+    topbar: false
+  },
+  'ajuste-inventario': {
+    titulo: 'Ajuste de inventario',
+    subtitulo: 'Aumentar o descontar stock de un producto específico',
+    topbar: false
+  },
+  compras: {
+    titulo: 'Factura de compra',
+    subtitulo: 'Agrega factura de proveedor, aumenta inventario y notifica al cajero',
     topbar: false
   },
   turnos: {
@@ -64,7 +82,10 @@ const GRUPOS: Array<{ titulo: string; items: MenuLink[] }> = [
     items: [
       { section: 'dashboard', icono: 'fa-chart-pie', texto: 'Dashboard', permiso: 'REPORTE_VER' },
       { section: 'ventas', icono: 'fa-cash-register', texto: 'Ventas', permiso: 'VENTA_CREAR' },
+      { section: 'mesas', icono: 'fa-utensils', texto: 'Mesas / Preventa', permiso: 'PREVENTA_VER' },
       { section: 'inventario', icono: 'fa-boxes-stacked', texto: 'Inventario', permiso: 'PRODUCTO_VER' },
+      { section: 'ajuste-inventario', icono: 'fa-sliders', texto: 'Ajuste de inventario', permiso: 'INVENTARIO_AJUSTAR' },
+      { section: 'compras', icono: 'fa-file-invoice-dollar', texto: 'Factura de compra', permiso: 'COMPRA_CREAR' },
       { section: 'turnos', icono: 'fa-calendar-days', texto: 'Turnos', permiso: 'TURNO_GESTIONAR' }
     ]
   },

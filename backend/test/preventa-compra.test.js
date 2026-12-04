@@ -1,0 +1,131 @@
+/* =========================================================================
+   TESTS: FACTURA DE PREVENTA POR MESA + FACTURA DE COMPRA + AJUSTE STOCK
+   Corre contra pg-mem con migraciones reales.
+   ========================================================================= */
+process.env.USE_PG_MEM = 'true';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+
+const { pool, ready } = require('../src/db/pool');
+const Preventa = require('../src/models/preventa.model');
+const FacturaCompra = require('../src/models/facturaCompra.model');
+const { ajustarInventario } = require('../src/services/inventario.service');
+
+let empresaId;
+let usuarioId;
+let producto;
+
+test('setup', async () => {
+  await ready;
+  const empresas = await pool.query('SELECT id FROM empresas WHERE es_casa = 1 LIMIT 1');
+  empresaId = empresas.rows[0].id;
+  const usuarios = await pool.query('SELECT id FROM usuarios WHERE empresa_id = $1 LIMIT 1', [empresaId]);
+  usuarioId = usuarios.rows[0]?.id || null;
+  const productos = await pool.query(
+    'SELECT id, stock, precio FROM productos_producto WHERE empresa_id = $1 AND activo = 1 ORDER BY id LIMIT 1',
+    [empresaId]
+  );
+  producto = productos.rows[0];
+  assert.ok(producto, 'seed crea un producto');
+});
+
+test('mesas: 12 por empresa', async () => {
+  const mesas = await Preventa.listarMesas(empresaId);
+  assert.equal(mesas.length, 12);
+  assert.equal(Number(mesas[0].numero), 1);
+  assert.equal(Number(mesas[11].numero), 12);
+});
+
+test('preventa editable NO toca stock; al cerrar descuenta UNA vez', async () => {
+  const stockInicial = Number((await pool.query('SELECT stock FROM productos_producto WHERE id=$1', [producto.id])).rows[0].stock);
+
+  const mesa = await Preventa.abrirMesa({ empresaId, mesaNumero: 1, usuarioId });
+  assert.equal(mesa.estado, 'ABIERTA');
+
+  // reabrir la misma mesa devuelve la MISMA preventa (una por mesa)
+  const reabierta = await Preventa.abrirMesa({ empresaId, mesaNumero: 1, usuarioId });
+  assert.equal(reabierta.id, mesa.id);
+
+  // editar items + precio: NO toca stock
+  const editada = await Preventa.editar(mesa.id, empresaId, {
+    items: [{ producto_id: producto.id, cantidad: 2, precio_unitario: Number(producto.precio) }]
+  });
+  assert.equal(editada.detalles.length, 1);
+  const stockTrasEditar = Number((await pool.query('SELECT stock FROM productos_producto WHERE id=$1', [producto.id])).rows[0].stock);
+  assert.equal(stockTrasEditar, stockInicial, 'editar preventa no descuenta stock');
+
+  // total = subtotal + IVA 19
+  const subtotal = Number(producto.precio) * 2;
+  assert.ok(Math.abs(Number(editada.total) - round(subtotal * 1.19)) < 0.02);
+
+  // cerrar crea venta EMITIDA y descuenta UNA vez
+  const { preventa, venta } = await Preventa.cerrar({ id: mesa.id, empresaId, usuarioId, metodo_pago: 'EFECTIVO' });
+  assert.equal(preventa.estado, 'CERRADA');
+  assert.equal(venta.estado, 'EMITIDA');
+  assert.equal(Number(preventa.venta_id), Number(venta.id));
+  const stockTrasCerrar = Number((await pool.query('SELECT stock FROM productos_producto WHERE id=$1', [producto.id])).rows[0].stock);
+  assert.equal(stockTrasCerrar, stockInicial - 2, 'al cerrar descuenta 2 una sola vez');
+
+  // kardex VENTA
+  const mov = await pool.query(
+    "SELECT COUNT(*)::int AS n FROM movimientos_inventario WHERE producto_id=$1 AND tipo='VENTA' AND referencia=$2",
+    [producto.id, venta.numero_factura]
+  );
+  assert.equal(mov.rows[0].n, 1);
+
+  // no se puede re-cerrar
+  await assert.rejects(() => Preventa.cerrar({ id: mesa.id, empresaId, usuarioId }), /ABIERTA/);
+});
+
+test('preventa cancelar no toca stock', async () => {
+  const stockInicial = Number((await pool.query('SELECT stock FROM productos_producto WHERE id=$1', [producto.id])).rows[0].stock);
+  const mesa = await Preventa.abrirMesa({ empresaId, mesaNumero: 3, usuarioId });
+  await Preventa.editar(mesa.id, empresaId, { items: [{ producto_id: producto.id, cantidad: 1 }] });
+  const cancelada = await Preventa.cancelar(mesa.id, empresaId);
+  assert.equal(cancelada.estado, 'CANCELADA');
+  const stock = Number((await pool.query('SELECT stock FROM productos_producto WHERE id=$1', [producto.id])).rows[0].stock);
+  assert.equal(stock, stockInicial);
+});
+
+test('factura de compra: aumenta stock, actualiza precio_compra, movimiento ENTRADA', async () => {
+  const antes = await pool.query('SELECT stock, precio_compra FROM productos_producto WHERE id=$1', [producto.id]);
+  const stockAntes = Number(antes.rows[0].stock);
+
+  const r = await FacturaCompra.crear({
+    empresaId, usuarioId, proveedor: 'Prov', numeroFactura: 'FC-TEST',
+    items: [{ producto_id: producto.id, cantidad: 5, precio: 1234 }]
+  });
+  assert.equal(r.items, 1);
+
+  const despues = await pool.query('SELECT stock, precio_compra FROM productos_producto WHERE id=$1', [producto.id]);
+  assert.equal(Number(despues.rows[0].stock), stockAntes + 5, 'aumenta stock');
+  assert.ok(Math.abs(Number(despues.rows[0].precio_compra) - 1234) < 0.02, 'actualiza precio_compra');
+
+  const mov = await pool.query(
+    "SELECT COUNT(*)::int AS n FROM movimientos_inventario WHERE producto_id=$1 AND tipo='ENTRADA'",
+    [producto.id]
+  );
+  assert.ok(mov.rows[0].n >= 1);
+});
+
+test('ajuste de inventario +/- no permite negativo; registra AJUSTE', async () => {
+  const stock0 = Number((await pool.query('SELECT stock FROM productos_producto WHERE id=$1', [producto.id])).rows[0].stock);
+
+  const up = await ajustarInventario({ empresaId, productoId: producto.id, delta: 4, motivo: 'conteo', usuarioId });
+  assert.equal(up.stockNuevo, stock0 + 4);
+
+  const down = await ajustarInventario({ empresaId, productoId: producto.id, delta: -2, usuarioId });
+  assert.equal(down.stockNuevo, stock0 + 2);
+
+  await assert.rejects(() => ajustarInventario({ empresaId, productoId: producto.id, delta: -99999, usuarioId }), /[Ss]tock/);
+  await assert.rejects(() => ajustarInventario({ empresaId, productoId: producto.id, delta: 0, usuarioId }), /distinto de 0/);
+
+  const mov = await pool.query(
+    "SELECT COUNT(*)::int AS n FROM movimientos_inventario WHERE producto_id=$1 AND tipo='AJUSTE'",
+    [producto.id]
+  );
+  assert.ok(mov.rows[0].n >= 2);
+});
+
+function round(n) { return Math.round((n + Number.EPSILON) * 100) / 100; }

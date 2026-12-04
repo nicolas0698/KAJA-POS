@@ -33,6 +33,8 @@ router.get('/stream', (req, res) => {
   const heartbeat = setInterval(() => { res.write(': ping\n\n'); if (typeof res.flush === 'function') res.flush(); }, 25000);
   const onCambios = (payload) => {
     if (payload?.empresaId && String(payload.empresaId) !== String(usuario.empresa_id)) return;
+    /* Notificacion dirigida: solo la recibe el usuario objetivo. */
+    if (payload?.usuarioId != null && String(payload.usuarioId) !== String(usuario.id)) return;
     res.write('event: cambios\ndata: {}\n\n');
     if (typeof res.flush === 'function') res.flush();
   };

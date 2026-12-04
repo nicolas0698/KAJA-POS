@@ -1,0 +1,39 @@
+const express = require('express');
+const authMiddleware = require('../middlewares/authMiddleware');
+const requireEmpresa = require('../middlewares/empresaMiddleware');
+const requirePermission = require('../middlewares/permisoMiddleware');
+const { ajustarInventario } = require('../services/inventario.service');
+
+const router = express.Router();
+router.use(authMiddleware, requireEmpresa);
+
+/* AJUSTE DE INVENTARIO: aumentar o descontar N unidades de un producto especifico.
+   body: { producto_id, delta }  (delta entero != 0; positivo aumenta, negativo descuenta)
+   o    { producto_id, cantidad, tipo: 'AUMENTAR'|'DESCONTAR' } + motivo opcional. */
+router.post('/ajuste', requirePermission('INVENTARIO_AJUSTAR'), async (req, res) => {
+    try {
+        const empresaId = req.usuario?.empresa_id;
+        const productoId = Number(req.body?.producto_id ?? req.body?.productoId);
+        let delta = req.body?.delta;
+        if (delta == null) {
+            const cantidad = Math.abs(Math.trunc(Number(req.body?.cantidad || 0)));
+            const tipo = String(req.body?.tipo || 'AUMENTAR').toUpperCase();
+            delta = tipo.startsWith('DESC') || tipo.startsWith('REST') || tipo.startsWith('SALIDA') ? -cantidad : cantidad;
+        }
+        delta = Math.trunc(Number(delta));
+        if (!Number.isInteger(productoId) || productoId <= 0) return res.status(400).json({ mensaje: 'producto_id inválido' });
+        if (!Number.isInteger(delta) || delta === 0) return res.status(400).json({ mensaje: 'La cantidad de ajuste debe ser un entero distinto de 0' });
+
+        const data = await ajustarInventario({
+            empresaId, productoId, delta,
+            motivo: req.body?.motivo || req.body?.notas || null,
+            usuarioId: req.usuario?.id || null
+        });
+        return res.status(200).json({ mensaje: `Ajuste aplicado; stock ${data.stockAnterior} -> ${data.stockNuevo}`, data });
+    } catch (error) {
+        const status = /stock|producto|cantidad|inválid|invalid/i.test(error.message) ? 400 : 500;
+        return res.status(status).json({ mensaje: error.message || 'No se pudo ajustar el inventario' });
+    }
+});
+
+module.exports = router;

@@ -1,0 +1,55 @@
+const express = require('express');
+const authMiddleware = require('../middlewares/authMiddleware');
+const requireEmpresa = require('../middlewares/empresaMiddleware');
+/* Solo un ADMINISTRADOR genera factura de compra (el cajero NO). Reusa
+   soloAdministrador (admin + desarrollador de plataforma); el mensaje se
+   deja claro aunque el middleware traiga uno propio. */
+const soloAdminCompra = (req, res, next) => {
+    const rol = String(req.usuario?.rol || '').toUpperCase();
+    if (!['ADMINISTRADOR', 'DESARROLLADOR', 'DEVELOPER'].includes(rol)) {
+        return res.status(403).json({ mensaje: 'Solo un administrador puede generar una factura de compra' });
+    }
+    return next();
+};
+const FacturaCompra = require('../models/facturaCompra.model');
+
+const router = express.Router();
+router.use(authMiddleware, requireEmpresa);
+
+/* FACTURA DE COMPRA.
+   SOLO UN ADMINISTRADOR puede generarla (soloAdministrador; CAJERO -> 403).
+   Aumenta inventario, actualiza precio_compra, registra ENTRADA y notifica
+   al cajero/cajeros (no al admin). */
+router.post('/', soloAdminCompra, async (req, res) => {
+    try {
+        const data = await FacturaCompra.crear({
+            empresaId: req.usuario?.empresa_id,
+            usuarioId: req.usuario?.id || null,
+            proveedor: req.body?.proveedor || null,
+            numeroFactura: req.body?.numero_factura || req.body?.numeroFactura || null,
+            fechaCompra: req.body?.fecha_compra || req.body?.fechaCompra || null,
+            notas: req.body?.notas || null,
+            items: req.body?.items
+        });
+        return res.status(201).json({ mensaje: 'Factura de compra registrada; inventario aumentado y cajero(s) notificados', data });
+    } catch (error) {
+        const status = /producto|cantidad|precio|válid|valid/i.test(error.message) ? 400 : 500;
+        return res.status(status).json({ mensaje: error.message || 'No se pudo registrar la factura de compra' });
+    }
+});
+
+router.get('/', async (req, res) => {
+    try {
+        const data = await FacturaCompra.listar(req.usuario?.empresa_id);
+        return res.json({ data });
+    } catch { return res.status(500).json({ mensaje: 'No se pudieron cargar las facturas de compra' }); }
+});
+
+router.get('/:id', async (req, res) => {
+    try {
+        const data = await FacturaCompra.getById(req.params.id, req.usuario?.empresa_id);
+        return data ? res.json(data) : res.status(404).json({ mensaje: 'Factura de compra no encontrada' });
+    } catch { return res.status(500).json({ mensaje: 'No se pudo cargar la factura de compra' }); }
+});
+
+module.exports = router;

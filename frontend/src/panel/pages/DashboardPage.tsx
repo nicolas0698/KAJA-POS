@@ -112,8 +112,8 @@ export function DashboardPage({ onNavigate }: { onNavigate: (section: Section) =
   const productos: Producto[] = productsQuery.data || [];
 
   const ventasQuery = useQuery({
-    queryKey: ['sales', 'dashboard-recent'],
-    queryFn: () => api.ventas.listar({ page: 1, pageSize: 5 }),
+    queryKey: ['sales', 'dashboard-recent', filtro],
+    queryFn: () => api.ventas.listar({ page: 1, pageSize: 5, desde: filtro.desde, hasta: filtro.hasta }),
     enabled: !isGuest,
     staleTime: 30_000,
     retry: 0
@@ -121,12 +121,12 @@ export function DashboardPage({ onNavigate }: { onNavigate: (section: Section) =
   const ventas: Venta[] = ventasQuery.data?.data || [];
 
   const inventario = useMemo(() => {
-    const total = productos.length;
-    const activos = productos.filter((p) => Number(p.activo) === 1).length;
-    const stock = productos.reduce((sum, p) => sum + toNumber(p.stock), 0);
-    const valor = productos.reduce((sum, p) => sum + toNumber(p.precio) * toNumber(p.stock), 0);
-    const disponibilidad = total ? Math.round((activos / total) * 100) : 0;
-    return { total, activos, stock, valor, disponibilidad };
+    const activosProductos = productos.filter((p) => Number(p.activo) === 1);
+    const total = activosProductos.length;
+    const stock = activosProductos.reduce((sum, p) => sum + toNumber(p.stock), 0);
+    const valor = activosProductos.reduce((sum, p) => sum + toNumber(p.precio) * toNumber(p.stock), 0);
+    const disponibilidad = total ? Math.round((activosProductos.length / productos.length) * 100) : 0;
+    return { total, activos: activosProductos.length, stock, valor, disponibilidad };
   }, [productos]);
 
   const kpis = data?.kpis;
@@ -189,7 +189,7 @@ export function DashboardPage({ onNavigate }: { onNavigate: (section: Section) =
         <KpiCard
           icono="fa-sack-dollar"
           tono="blue"
-          titulo="Ventas del dia"
+          titulo="Ventas del periodo"
           valor={formatMoney(kpis?.ventas)}
           delta={deltaPct(kpis?.ventas, kpisAnt?.ventas)}
           onClick={() => onNavigate('ventas')}
@@ -197,7 +197,7 @@ export function DashboardPage({ onNavigate }: { onNavigate: (section: Section) =
         <KpiCard
           icono="fa-file-invoice"
           tono="gold"
-          titulo="Facturas del dia"
+          titulo="Facturas emitidas"
           valor={formatNumber(kpis?.facturas)}
           delta={deltaPct(kpis?.facturas, kpisAnt?.facturas)}
           onClick={() => onNavigate('ventas')}
@@ -365,12 +365,12 @@ export function DashboardPage({ onNavigate }: { onNavigate: (section: Section) =
               key={p.label}
               type="button"
               onClick={() => {
-                const hasta = todayISO();
-                const d = new Date();
-                d.setDate(d.getDate() - p.dias);
-                /* Local (toISODate), nunca UTC: "Hoy" a las 19:00 COT debe
-                   seguir mostrando el dia de hoy. */
-                const desde = toISODate(d);
+                const hoy = new Date();
+                const desdeFecha = new Date(hoy);
+                desdeFecha.setDate(hoy.getDate() - p.dias);
+                const hastaFecha = p.label === 'Ayer' ? new Date(desdeFecha) : hoy;
+                const desde = toISODate(desdeFecha);
+                const hasta = toISODate(hastaFecha);
                 setDesde(desde);
                 setHasta(hasta);
                 setFiltro({ desde, hasta });
@@ -445,7 +445,7 @@ export function DashboardPage({ onNavigate }: { onNavigate: (section: Section) =
       {/* TOP PRODUCTOS + STOCK CRITICO */}
       <div className="grid gap-3 lg:grid-cols-2">
         <Card>
-          <PanelHeader titulo="Top productos" tag="Por stock" />
+          <PanelHeader titulo="Top productos" tag={data?.top_productos?.length ? 'Por ventas' : 'Por stock'} />
           {data?.top_productos?.length ? (
             <div className="divide-y divide-slate-800/70">
               {data.top_productos.slice(0, 4).map((p) => (
