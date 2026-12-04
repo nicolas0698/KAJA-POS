@@ -51,12 +51,7 @@ const crear = async (req, res) => {
             return res.status(400).json({ mensaje: 'La contraseña debe tener al menos 8 caracteres' });
         }
 
-        const rolAdmin = String(administrador.rol || 'ADMINISTRADOR').toUpperCase();
-        const ROLES_VALIDOS = ['ADMINISTRADOR', 'CAJERO', 'INVENTARIO', 'EDITOR', 'DESARROLLADOR'];
-        if (!ROLES_VALIDOS.includes(rolAdmin)) {
-            return res.status(400).json({ mensaje: 'El rol seleccionado no es válido' });
-        }
-
+        const rolAdmin = 'ADMINISTRADOR';
         const creada = await EmpresaService.crearConAdministrador({
             empresa: {
                 nombre: nombreEmpresa,
@@ -162,6 +157,7 @@ const eliminar = async (req, res) => {
         /* Si MySQL sigue bloqueando el borrado se informa el motivo real en
            lugar del generico "No se pudo eliminar". */
         if (error.notFound) return res.status(404).json({ mensaje: 'Empresa no encontrada' });
+        if (error.inactiveRequired) return res.status(409).json({ mensaje: error.message });
         if (/empresa matriz/i.test(error.message || '')) {
             return res.status(403).json({ mensaje: error.message });
         }

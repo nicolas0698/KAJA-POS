@@ -51,11 +51,14 @@ const cambiarPassword = async (empresaId, id, password) => {
     return result;
 };
 
+const eliminar = async (empresaId, id) => Usuario.eliminar(id, empresaId);
+
 module.exports = {
     listar: Usuario.listar,
     obtenerPorId: Usuario.obtenerPorId,
     crear,
     actualizar,
     cambiarEstado: Usuario.cambiarEstado,
-    cambiarPassword
+    cambiarPassword,
+    eliminar
 };

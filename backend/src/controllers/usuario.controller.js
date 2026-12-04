@@ -116,4 +116,23 @@ const cambiarPassword = async (req, res) => {
     } catch (error) { return res.status(400).json({ mensaje: error.message }); }
 };
 
-module.exports = { listar, crear, actualizar, cambiarEstado, cambiarPassword };
+const eliminar = async (req, res) => {
+    try {
+        if (!esDesarrollador(req)) {
+            return res.status(403).json({ mensaje: 'Solo el desarrollador puede eliminar usuarios definitivamente' });
+        }
+        if (Number(req.usuario?.id) === Number(req.params.id)) {
+            return res.status(400).json({ mensaje: 'No puedes eliminar tu propia sesión de desarrollador' });
+        }
+        const empresaId = empresaObjetivo(req, req.body || {});
+        if (!empresaId) return res.status(400).json({ mensaje: 'Debes indicar la empresa del usuario' });
+        await UsuarioService.eliminar(empresaId, req.params.id);
+        return res.json({ mensaje: 'Usuario eliminado definitivamente' });
+    } catch (error) {
+        if (error.notFound) return res.status(404).json({ mensaje: 'Usuario no encontrado' });
+        if (error.inactiveRequired) return res.status(409).json({ mensaje: error.message });
+        return res.status(500).json({ mensaje: 'No se pudo eliminar el usuario', detalle: error.message });
+    }
+};
+
+module.exports = { listar, crear, actualizar, cambiarEstado, cambiarPassword, eliminar };

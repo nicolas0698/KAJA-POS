@@ -401,7 +401,12 @@ export const api = {
     cambiarEstado: (id: number, activo: number) =>
       request<{ mensaje: string }>(`/usuarios/${id}/estado`, { method: 'PATCH', body: { activo } }),
     cambiarPassword: (id: number, password: string) =>
-      request<{ mensaje: string }>(`/usuarios/${id}/password`, { method: 'PATCH', body: { password } })
+      request<{ mensaje: string }>(`/usuarios/${id}/password`, { method: 'PATCH', body: { password } }),
+    eliminar: (id: number, empresaId?: number) =>
+      request<{ mensaje: string }>(`/usuarios/${id}`, {
+        method: 'DELETE',
+        body: empresaId ? { empresa_id: empresaId } : undefined
+      })
   },
 
   roles: {

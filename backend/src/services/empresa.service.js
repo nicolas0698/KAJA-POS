@@ -88,8 +88,9 @@ const DEPENDIENTES = [
     `DELETE FROM venta_detalles
      WHERE venta_id IN (SELECT id FROM ventas WHERE empresa_id = ?)`,
     'DELETE FROM ventas WHERE empresa_id = ?',
-    /* Los movimientos apuntan a productos_producto, asi que antes de borrar
-       los productos hay que quitar sus movimientos. */
+    'DELETE FROM devolucion_detalles WHERE devolucion_id IN (SELECT id FROM devoluciones WHERE empresa_id = ?)',
+    'DELETE FROM devoluciones WHERE empresa_id = ?',
+    'DELETE FROM cierres_caja WHERE empresa_id = ?',
     'DELETE FROM movimientos_inventario WHERE empresa_id = ?',
     'DELETE FROM turnos WHERE empresa_id = ?',
     'DELETE FROM auditoria WHERE empresa_id = ?',
@@ -105,6 +106,18 @@ const eliminar = async (id) => {
     const connection = await conexion.getConnection();
     try {
         await connection.beginTransaction();
+
+        const [estado] = await connection.query(
+            'SELECT id, activo, es_casa FROM empresas WHERE id = ? LIMIT 1',
+            [id]
+        );
+        if (!estado.length) throw Object.assign(new Error('Empresa no encontrada'), { notFound: true });
+        if (Number(estado[0].es_casa) === 1) {
+            throw new Error('La empresa matriz KAJA no se puede eliminar');
+        }
+        if (Number(estado[0].activo) !== 0) {
+            throw Object.assign(new Error('Primero desactiva la empresa'), { inactiveRequired: true });
+        }
 
         /* La casa matriz es la empresa interna de la plataforma: no se
            elimina nunca (los clientes normales pasan sin problema). */

@@ -80,6 +80,44 @@ const Usuario = {
     async actualizarPassword(id, empresaId, passwordHash) {
         const [result] = await conexion.query('UPDATE usuarios SET password = ? WHERE id = ? AND empresa_id = ?', [passwordHash, id, empresaId]);
         return result.affectedRows > 0;
+    },
+
+    async eliminar(id, empresaId) {
+        const connection = await conexion.getConnection();
+        try {
+            await connection.beginTransaction();
+
+            const [filas] = await connection.query(
+                'SELECT id, activo FROM usuarios WHERE id = ? AND empresa_id = ? LIMIT 1',
+                [id, empresaId]
+            );
+            if (!filas.length) throw Object.assign(new Error('Usuario no encontrado'), { notFound: true });
+            if (Number(filas[0].activo) !== 0) {
+                throw Object.assign(new Error('Primero desactiva el usuario'), { inactiveRequired: true });
+            }
+
+            await connection.query('DELETE FROM password_resets WHERE usuario_id = ?', [id]);
+            await connection.query('UPDATE ventas SET usuario_id = NULL WHERE usuario_id = ?', [id]);
+            await connection.query('UPDATE movimientos_inventario SET usuario_id = NULL WHERE usuario_id = ?', [id]);
+            await connection.query('UPDATE turnos SET usuario_id = NULL WHERE usuario_id = ?', [id]);
+            await connection.query('UPDATE auditoria SET usuario_id = NULL WHERE usuario_id = ?', [id]);
+            await connection.query('UPDATE devoluciones SET usuario_id = NULL WHERE usuario_id = ?', [id]);
+            await connection.query('UPDATE cierres_caja SET usuario_id = NULL WHERE usuario_id = ?', [id]);
+
+            const [result] = await connection.query(
+                'DELETE FROM usuarios WHERE id = ? AND empresa_id = ? AND activo = 0',
+                [id, empresaId]
+            );
+            if (!result.affectedRows) throw Object.assign(new Error('Usuario no encontrado'), { notFound: true });
+
+            await connection.commit();
+            return true;
+        } catch (error) {
+            await connection.rollback();
+            throw error;
+        } finally {
+            connection.release();
+        }
     }
 };
 

@@ -382,6 +382,32 @@ export function UsersPage() {
     }
   };
 
+  const eliminarUsuario = async (usuario: Usuario) => {
+    if (!isDeveloper) return;
+    if (Number(usuario.activo) !== 0) {
+      toast.warn('Primero desactiva el usuario');
+      return;
+    }
+    const texto = window.prompt(
+      `Para eliminar definitivamente a "${usuario.nombre || usuario.usuario}", escribe ELIMINAR`
+    );
+    if ((texto || '').trim().toUpperCase() !== 'ELIMINAR') {
+      toast.warn('Cancelado: no escribiste ELIMINAR');
+      return;
+    }
+
+    setCambiandoId(usuario.id);
+    try {
+      await api.usuarios.eliminar(usuario.id, empresaFiltro ?? undefined);
+      invalidarUsuarios();
+      toast.ok('Usuario eliminado definitivamente');
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'No se pudo eliminar el usuario');
+    } finally {
+      setCambiandoId(null);
+    }
+  };
+
   /* ---------------------------------------------------------------------
      EXPORTAR
      --------------------------------------------------------------------- */
@@ -766,6 +792,16 @@ export function UsersPage() {
                                 ? 'Desactivar'
                                 : 'Activar'}
                           </button>
+                          {isDeveloper && !activo ? (
+                            <button
+                              type="button"
+                              disabled={cambiandoId === usuario.id}
+                              onClick={() => void eliminarUsuario(usuario)}
+                              className="rounded border border-red-400/50 bg-red-950/50 px-2 py-1 text-[10px] font-bold text-red-200 hover:border-red-300 disabled:opacity-40"
+                            >
+                              Eliminar
+                            </button>
+                          ) : null}
                         </div>
                       </td>
                     </tr>

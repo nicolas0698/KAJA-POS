@@ -417,14 +417,35 @@ async function probarEmpresas() {
   const empId = empresa?.id ?? empresa?.empresa?.id;
   marca(r.status === 201, 'POST /empresas (crear cliente + admin)', JSON.stringify(r.data));
 
-  /* Login del admin de la empresa cliente */
+  /* Paso 1 del login: validar la empresa por NIT y contraseña. */
+  r = await request('POST', '/api/auth/company-login', {
+    auth: false,
+    body: { nit, password: 'SmokeAdmin123' }
+  });
+  const empresaValidada = r.data?.empresa;
+  const adminEnLogin = Array.isArray(empresaValidada?.usuarios)
+    ? empresaValidada.usuarios.find((item) => item.usuario === admin?.usuario)
+    : null;
+  marca(
+    r.status === 200 && Number(empresaValidada?.id) === Number(empId) && Boolean(adminEnLogin),
+    'company-login valida el NIT y encuentra al administrador creado',
+    JSON.stringify(r.data)
+  );
+
+  /* Paso 2 del login: iniciar sesión como administrador de la empresa cliente. */
   const resAdmin = await fetch(`${BASE}/api/auth/login`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ usuario: admin?.usuario, password: 'SmokeAdmin123' })
   });
   const dataAdmin = await resAdmin.json().catch(() => null);
-  marca(resAdmin.status === 200 && dataAdmin?.token, 'login del admin de la empresa cliente');
+  marca(
+    resAdmin.status === 200
+      && dataAdmin?.token
+      && Number(dataAdmin?.usuario?.empresa?.id) === Number(empId),
+    'login del admin de la empresa cliente',
+    JSON.stringify({ status: resAdmin.status, empresa: dataAdmin?.usuario?.empresa?.id })
+  );
   const tokenAdmin = dataAdmin?.token || '';
 
   /* Plan FREE: limite de usuarios (por defecto 3). */

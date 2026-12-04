@@ -17,6 +17,6 @@ router.get('/', requirePermission('EMPRESA_VER'), controller.listar);
 router.post('/', soloDesarrollador, controller.crear);
 router.put('/:id', gestionarEmpresa, controller.actualizar);
 router.patch('/:id/estado', gestionarEmpresa, controller.cambiarEstado);
-router.delete('/:id', gestionarEmpresa, controller.eliminar);
+router.delete('/:id', soloDesarrollador, controller.eliminar);
 
 module.exports = router;

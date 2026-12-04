@@ -30,7 +30,10 @@ const companyLogin = async (req, res) => {
         const empresa = await authService.validateCompany(String(nit).trim(), String(password));
         return res.status(200).json({ mensaje: 'Empresa autenticada', empresa });
     } catch (error) {
-        return res.status(401).json({ mensaje: error.message || 'Credenciales de empresa incorrectas' });
+        if (/desactivada/i.test(error.message || '')) {
+            return res.status(403).json({ mensaje: error.message });
+        }
+        return res.status(401).json({ mensaje: error.message || 'Credenciales de empresa incorrectas.' });
     }
 };
 

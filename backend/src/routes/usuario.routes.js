@@ -11,5 +11,6 @@ router.post('/', requirePermission('USUARIO_CREAR'), controller.crear);
 router.put('/:id', requirePermission('USUARIO_EDITAR'), controller.actualizar);
 router.patch('/:id/estado', requirePermission('USUARIO_DESACTIVAR'), controller.cambiarEstado);
 router.patch('/:id/password', requirePermission('USUARIO_EDITAR'), controller.cambiarPassword);
+router.delete('/:id', requirePermission.soloDesarrollador, controller.eliminar);
 
 module.exports = router;

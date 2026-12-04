@@ -29,7 +29,7 @@ import {
      en la sección Desarrollador.
    ========================================================================= */
 
-const ROLES_ADMIN = ['ADMINISTRADOR', 'CAJERO', 'INVENTARIO', 'EDITOR', 'DESARROLLADOR'] as const;
+const ROLES_ADMIN = ['ADMINISTRADOR'] as const;
 
 interface FormularioEmpresa {
   nombre: string;
@@ -290,15 +290,27 @@ export function CompaniesPage() {
   };
 
   const eliminarEmpresa = async (empresa: Empresa) => {
-    const confirmado = window.confirm(
-      `¿Eliminar definitivamente ${empresa.nombre}?\n\nSe borrará de la base de datos. Los usuarios quedarán sin empresa asignada.`
+    if (!isDeveloper) {
+      toast.warn('Solo el desarrollador puede eliminar empresas definitivamente');
+      return;
+    }
+    if (Number(empresa.activo ?? 1) !== 0) {
+      toast.warn('Primero desactiva la empresa');
+      return;
+    }
+
+    const texto = window.prompt(
+      `Para eliminar definitivamente "${empresa.nombre}", escribe ELIMINAR`
     );
-    if (!confirmado) return;
+    if ((texto || '').trim().toUpperCase() !== 'ELIMINAR') {
+      toast.warn('Cancelado: no escribiste ELIMINAR');
+      return;
+    }
 
     try {
       await api.empresas.eliminar(empresa.id);
       await queryClient.invalidateQueries({ queryKey: ['admin', 'empresas'] });
-      toast.ok('Empresa eliminada');
+      toast.ok('Empresa eliminada definitivamente');
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'No se pudo eliminar la empresa');
     }
@@ -475,13 +487,15 @@ export function CompaniesPage() {
                                   ? 'Desactivar'
                                   : 'Activar'}
                             </button>
-                            <button
-                              type="button"
-                              onClick={() => void eliminarEmpresa(empresa)}
-                              className="rounded border border-red-400/50 bg-red-950/50 px-2 py-1 text-[10px] font-bold text-red-200 hover:border-red-300"
-                            >
-                              Eliminar
-                            </button>
+                            {isDeveloper && !activa ? (
+                              <button
+                                type="button"
+                                onClick={() => void eliminarEmpresa(empresa)}
+                                className="rounded border border-red-400/50 bg-red-950/50 px-2 py-1 text-[10px] font-bold text-red-200 hover:border-red-300"
+                              >
+                                Eliminar
+                              </button>
+                            ) : null}
                           </div>
                         ) : (
                           <span className="inline-flex rounded-full border border-slate-500/40 bg-slate-500/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-slate-400">
