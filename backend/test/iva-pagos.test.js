@@ -153,3 +153,46 @@ test('mesa pago mixto con suma != total rechazado', async () => {
     /pagos/i
   );
 });
+
+test('mesa con IVA activado + pago mixto: total con IVA == suma pagos', async () => {
+  const mesa = await Preventa.abrirMesa({ empresaId, mesaNumero: 12, usuarioId });
+  const guardada = await Preventa.editar(mesa.id, empresaId, {
+    items: [{ producto_id: producto.id, cantidad: 2, precio_unitario: precio() }],
+    aplicar_iva: true
+  });
+  const subtotal = round2(precio() * 2);
+  const totalMesa = round2(subtotal + Math.round(subtotal * 0.19)); // COP entero + IVA 19
+  assert.equal(round2(Number(guardada.total)), totalMesa, 'preventa.total con IVA == total');
+  assert.equal(Number(guardada.aplicar_iva), 1);
+  const resto = totalMesa - Math.floor(totalMesa / 2);
+
+  const { preventa, venta } = await Preventa.cerrar({
+    id: mesa.id, empresaId, usuarioId, metodo_pago: 'MIXTO', aplicar_iva: true,
+    pagos: [
+      { metodo_pago: 'EFECTIVO', monto: Math.floor(totalMesa / 2) },
+      { metodo_pago: 'BANCOLOMBIA', monto: resto }
+    ]
+  });
+
+  assert.equal(venta.metodo_pago, 'MIXTO');
+  assert.equal(round2(Number(venta.total)), totalMesa, 'venta.total con IVA == total');
+  assert.equal(round2(Number(preventa.total)), totalMesa);
+  assert.ok(Math.abs((await sumaPagos(venta.id)) - totalMesa) < 0.02, 'suma pagos == total con IVA');
+  assert.ok(round2(Number(venta.iva)) > 0, 'IVA aplicado');
+});
+
+test('mesa: monto que redondea a 0 no cuenta como pago', async () => {
+  const mesa = await Preventa.abrirMesa({ empresaId, mesaNumero: 11, usuarioId });
+  await Preventa.editar(mesa.id, empresaId, { items: [{ producto_id: producto.id, cantidad: 1 }], aplicar_iva: false });
+  // suma cuadra con una fila que redondea a 0... pero monto<=0 rechaza
+  await assert.rejects(
+    () => Preventa.cerrar({
+      id: mesa.id, empresaId, usuarioId, metodo_pago: 'MIXTO', aplicar_iva: false,
+      pagos: [
+        { metodo_pago: 'EFECTIVO', monto: Math.round(precio()) },
+        { metodo_pago: 'BANCOLOMBIA', monto: 0 }
+      ]
+    }),
+    /pagos/i
+  );
+});

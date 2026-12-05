@@ -411,7 +411,7 @@ export function SalesPage() {
     // SIN DECIMALES (COP entero); filas vacias se ignoran; no se exige contar filas.
     const pagos = usarPagosMixtos
       ? pagosMixtos
-          .filter((pago) => Number(pago.monto) > 0)
+          .filter((pago) => roundCOP(Number(pago.monto)) > 0)
           .map((pago) => ({ metodo_pago: pago.metodo_pago, monto: roundCOP(Number(pago.monto)) }))
       : undefined;
     if (usarPagosMixtos) {
@@ -1086,7 +1086,7 @@ export function SalesPage() {
                     + Agregar medio
                   </button>
                   <span className="text-[11px] text-slate-400">
-                    Suma: {formatMoney(roundCOP(pagosMixtos.reduce((acc, pago) => acc + Number(pago.monto || 0), 0)))} / {formatMoney(roundCOP(total))}
+                    Suma: {formatMoney(pagosMixtos.filter((pago) => roundCOP(Number(pago.monto || 0)) > 0).map((pago) => roundCOP(Number(pago.monto || 0))).reduce((acc, n) => acc + n, 0))} / {formatMoney(roundCOP(total))}
                   </span>
                 </div>
               </div>

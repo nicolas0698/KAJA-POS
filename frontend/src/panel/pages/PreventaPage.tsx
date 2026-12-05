@@ -131,25 +131,27 @@ export function PreventaPage() {
   const cerrar = async () => {
     if (!preventa) return;
 
-    // Pago mixto: la suma de los pagos debe ser igual al total de la mesa.
-    // SIN DECIMALES (COP entero); filas vacias se ignoran; no se exige contar filas.
-    const filasPago = pagosMixtos.filter((pago) => Number(pago.monto) > 0);
-    const pagos = usarPagosMixtos
-      ? filasPago.map((pago) => ({ metodo_pago: pago.metodo_pago, monto: roundCOP(Number(pago.monto)) }))
-      : undefined;
-    if (usarPagosMixtos) {
-      const suma = roundCOP(pagos?.reduce((acc, pago) => acc + pago.monto, 0) || 0);
-      const totalCmp = roundCOP(total);
-      if (!pagos?.length || Math.abs(suma - totalCmp) > TOLERANCIA_PAGO) {
-        toast.warn('La suma de los pagos debe ser igual al total de la mesa.');
-        return;
-      }
-    }
-
     setCerrando(true);
     try {
-      // Guardar últimos cambios antes de cerrar (items + IVA seleccionable).
-      await api.preventas.editar(preventa.id, { items: payloadItems(), notas, aplicar_iva: aplicarIva });
+      const guardada = await api.preventas.editar(preventa.id, { items: payloadItems(), notas, aplicar_iva: aplicarIva });
+
+      /* Pago mixto: la suma de los pagos debe ser igual al total de la mesa.
+         SIN DECIMALES (COP entero); filas vacias / montos que redondean a 0 se
+         ignoran; no se exige contar filas. Se revalida contra el `total`
+         RECALCULADO por el servidor (`guardada.data.total`) == total mostrado. */
+      const totalServer = roundCOP(Number(guardada.data.total ?? total));
+      let pagos: Array<{ metodo_pago: string; monto: number }> | undefined;
+      if (usarPagosMixtos) {
+        pagos = pagosMixtos
+          .filter((pago) => roundCOP(Number(pago.monto)) > 0)
+          .map((pago) => ({ metodo_pago: pago.metodo_pago, monto: roundCOP(Number(pago.monto)) }));
+        const suma = roundCOP(pagos.reduce((acc, pago) => acc + pago.monto, 0));
+        if (!pagos.length || Math.abs(suma - totalServer) > TOLERANCIA_PAGO) {
+          toast.warn('La suma de los pagos debe ser igual al total de la mesa.');
+          return; // `finally` apaga `cerrando`
+        }
+      }
+
       const r = await api.preventas.cerrar(preventa.id, {
         metodo_pago: usarPagosMixtos ? 'MIXTO' : metodoPago,
         pagos,
@@ -390,7 +392,7 @@ export function PreventaPage() {
                     + Agregar medio
                   </button>
                   <span className="text-[11px] text-slate-400">
-                    Suma: {formatMoney(roundCOP(pagosMixtos.reduce((acc, pago) => acc + Number(pago.monto || 0), 0)))} / {formatMoney(roundCOP(total))}
+                    Suma: {formatMoney(pagosMixtos.filter((pago) => roundCOP(Number(pago.monto || 0)) > 0).map((pago) => roundCOP(Number(pago.monto || 0))).reduce((acc, n) => acc + n, 0))} / {formatMoney(roundCOP(total))}
                   </span>
                 </div>
               </div>
