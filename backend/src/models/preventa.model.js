@@ -56,7 +56,7 @@ const recalcular = async (executor, preventaId, empresaId) => {
     );
     /* IVA SELECCIONABLE: si la mesa no aplica IVA, iva=0, total=subtotal,
        iva_tasa=0. La tasa sigue siendo empresa.iva_tasa. */
-    const aplicarIva = toBool(filaRows?.[0]?.aplicar_iva ?? 0);
+    const aplicarIva = toBool(filaRows?.[0]?.aplicar_iva ?? 1);
     const tasa = aplicarIva ? tasaEmpresa : 0;
     const [rows] = await executor.query(
         'SELECT COALESCE(SUM(subtotal), 0) AS subtotal FROM preventa_detalles WHERE preventa_id = ?',
@@ -135,10 +135,10 @@ const abrirMesa = async ({ empresaId, mesaNumero, usuarioId }) => {
         }
 
         const tasa = await ivaTasa(connection, empresaId);
-        /* IVA no automatico en mesas nuevas: el usuario lo activa con el boton. */
+        /* IVA preactivado en mesas nuevas: el cajero lo desactiva con un clic. */
         const [result] = await connection.query(
             `INSERT INTO preventas (empresa_id, mesa_id, usuario_id, numero_preventa, estado, iva_tasa, aplicar_iva)
-             VALUES (?, ?, ?, ?, 'ABIERTA', ?, 0)`,
+             VALUES (?, ?, ?, ?, 'ABIERTA', ?, 1)`,
             [empresaId, mesa.id, usuarioId || null, numeroPreventa(), tasa]
         );
         await connection.commit();
@@ -275,7 +275,7 @@ const cerrar = async ({ id, empresaId, usuarioId, caja = 'Caja principal', metod
             metodo_pago,
             pagos,
             /* IVA seleccionable: mismo flag que uso la mesa para su total. */
-            aplicar_iva: toBool(preventa.aplicar_iva ?? 0),
+            aplicar_iva: toBool(preventa.aplicar_iva ?? 1),
             clientUuid: `preventa-${id}`
         });
 

@@ -134,7 +134,8 @@ export function SalesPage() {
   const [cart, setCart] = useState<CartItem[]>(leerCarrito);
   const [metodoPago, setMetodoPago] = useState<string>('EFECTIVO');
   /* IVA SELECCIONABLE: no se pone automaticamente; el cajero pulsa el boton. */
-  const [aplicarIva, setAplicarIva] = useState<boolean>(false);
+  /* IVA preactivado: la casilla arranca ACTIVADA; el cajero la desactiva con un clic. */
+  const [aplicarIva, setAplicarIva] = useState<boolean>(true);
   const [usarPagosMixtos, setUsarPagosMixtos] = useState(false);
   const [pagosMixtos, setPagosMixtos] = useState<Array<{ metodo_pago: string; monto: string }>>([
     { metodo_pago: 'EFECTIVO', monto: '' }

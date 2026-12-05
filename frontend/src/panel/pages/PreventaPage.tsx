@@ -45,8 +45,8 @@ export function PreventaPage() {
   const [notas, setNotas] = useState('');
   const [busqueda, setBusqueda] = useState('');
   const [metodoPago, setMetodoPago] = useState<string>('EFECTIVO');
-  /* IVA SELECCIONABLE en mesa: no se pone automaticamente. */
-  const [aplicarIva, setAplicarIva] = useState<boolean>(false);
+  /* IVA preactivado en mesa: la casilla arranca ACTIVADA; el cajero la desactiva con un clic. */
+  const [aplicarIva, setAplicarIva] = useState<boolean>(true);
   /* Pago mixto en mesas. */
   const [usarPagosMixtos, setUsarPagosMixtos] = useState(false);
   const [pagosMixtos, setPagosMixtos] = useState<Array<{ metodo_pago: string; monto: string }>>([
@@ -78,7 +78,7 @@ export function PreventaPage() {
   const cargarPreventa = (p: Preventa) => {
     setPreventa(p);
     setNotas(p.notas || '');
-    setAplicarIva(leerAplicarIva(p.aplicar_iva, false));
+    setAplicarIva(leerAplicarIva(p.aplicar_iva, true));
     setItems(
       (p.detalles || []).map((d: PreventaDetalle) => ({
         producto_id: Number(d.producto_id),

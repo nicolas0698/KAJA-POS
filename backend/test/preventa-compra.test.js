@@ -55,14 +55,23 @@ test('preventa editable NO toca stock; al cerrar descuenta UNA vez', async () =>
   const stockTrasEditar = Number((await pool.query('SELECT stock FROM productos_producto WHERE id=$1', [producto.id])).rows[0].stock);
   assert.equal(stockTrasEditar, stockInicial, 'editar preventa no descuenta stock');
 
-  // IVA SELECCIONABLE: mesa nueva NO aplica IVA por defecto -> total = subtotal
+  // IVA PREACTIVADO: mesa nueva aplica IVA por defecto -> total = subtotal + IVA 19
   const subtotal = Number(producto.precio) * 2;
-  assert.equal(Number(mesa.aplicar_iva), 0, 'mesa nueva sin IVA por defecto');
-  assert.ok(Math.abs(Number(editada.total) - subtotal) < 0.02, 'sin IVA total == subtotal');
-  assert.equal(Number(editada.iva), 0);
-  assert.equal(Number(editada.iva_tasa), 0);
+  assert.equal(Number(mesa.aplicar_iva), 1, 'mesa nueva con IVA por defecto');
+  assert.ok(Math.abs(Number(editada.total) - round(subtotal * 1.19)) < 0.02, 'IVA total == subtotal + IVA');
+  assert.equal(Number(editada.iva_tasa), 19);
 
-  // activar IVA seleccionable: total = subtotal + IVA 19
+  // desactivar IVA con un clic (aplicar_iva=false): total = subtotal
+  const sinIva = await Preventa.editar(mesa.id, empresaId, {
+    items: [{ producto_id: producto.id, cantidad: 2, precio_unitario: Number(producto.precio) }],
+    aplicar_iva: false
+  });
+  assert.equal(Number(sinIva.aplicar_iva), 0);
+  assert.ok(Math.abs(Number(sinIva.total) - subtotal) < 0.02, 'sin IVA total == subtotal');
+  assert.equal(Number(sinIva.iva), 0);
+  assert.equal(Number(sinIva.iva_tasa), 0);
+
+  // reactivar IVA seleccionable: total = subtotal + IVA 19
   const conIva = await Preventa.editar(mesa.id, empresaId, {
     items: [{ producto_id: producto.id, cantidad: 2, precio_unitario: Number(producto.precio) }],
     aplicar_iva: true

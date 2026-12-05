@@ -58,7 +58,7 @@ export function ivaTasaEmpresa(empresa: { iva_tasa?: number | string | null } | 
 }
 
 /** Lee `aplicar_iva` (number 0/1, boolean, string) robustamente. */
-export function leerAplicarIva(value: number | boolean | string | null | undefined, def = false): boolean {
+export function leerAplicarIva(value: number | boolean | string | null | undefined, def = true): boolean {
   if (value === undefined || value === null) return def;
   if (typeof value === 'boolean') return value;
   if (typeof value === 'number') return value === 1;
