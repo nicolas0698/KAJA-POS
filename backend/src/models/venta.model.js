@@ -3,7 +3,9 @@ const Notificacion = require('../models/notificacion.model');
 const Auditoria = require('../services/auditoria.service');
 const toBool = require('../utils/toBool');
 
-const roundMoney = (value) => Math.round((Number(value) + Number.EPSILON) * 100) / 100;
+/* SIN DECIMALES: COP entero. roundMoney/roundCOP => Math.round. */
+const roundMoney = (value) => Math.round(Number(value) + Number.EPSILON);
+const roundCOP = roundMoney;
 
 const createInvoiceNumber = () => {
     /* Fecha HORA LOCAL del servidor (con TZ=America/Bogota fijada en el

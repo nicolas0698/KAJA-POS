@@ -1,20 +1,26 @@
-/* =========================================================================
+﻿/* =========================================================================
    NUCLEO DE TOTALES — identico al backend (venta.model.js / preventa.model.js)
-   Garantiza que "los valores del total coincidan": total mostrado == total
-   enviado == total persistido == suma de pagos.
+   SIN DECIMALES (COP entero). total mostrado == total enviado == total
+   persistido == suma de pagos, con IVA y sin IVA.
 
-   subtotal_linea = roundMoney(precio_unitario * cantidad)   // redondeo POR LINEA
-   subtotal       = roundMoney(suma subtotal_linea)
-   iva_tasa       = aplicar_iva ? empresa.iva_tasa (default 19) : 0
-   iva            = aplicar_iva ? roundMoney(subtotal * iva_tasa / 100) : 0
-   total          = roundMoney(subtotal + iva)
+   roundCOP(n)        = Math.round(n)                 // entero, sin decimales
+   subtotal_linea     = roundCOP(precio_unitario * cantidad)
+   subtotal           = roundCOP(suma subtotal_linea)
+   iva_tasa           = aplicar_iva ? empresa.iva_tasa (default 19) : 0
+   iva                = aplicar_iva ? roundCOP(subtotal * iva_tasa / 100) : 0
+   total              = subtotal + iva                // entero
    ========================================================================= */
 
-/** Redondeo monetario a 2 decimales (mismo criterio que backend roundMoney). */
-export function roundMoney(value: number | string | null | undefined): number {
+/** Redondeo COP a ENTERO, sin decimales (igual que backend roundCOP). */
+export function roundCOP(value: number | string | null | undefined): number {
   const n = Number(value);
   if (!Number.isFinite(n)) return 0;
-  return Math.round((n + Number.EPSILON) * 100) / 100;
+  return Math.round(n + Number.EPSILON);
+}
+
+/** Compatibilidad: `roundMoney` ahora redondea a entero COP (sin decimales). */
+export function roundMoney(value: number | string | null | undefined): number {
+  return roundCOP(value);
 }
 
 export interface LineaTotal {
@@ -22,9 +28,9 @@ export interface LineaTotal {
   cantidad: number | string;
 }
 
-/** Subtotal redondeado por linea, identico al backend. */
+/** Subtotal COP entero, redondeado por linea, identico al backend. */
 export function calcularSubtotal(items: LineaTotal[]): number {
-  return roundMoney(items.reduce((suma, item) => suma + roundMoney(Number(item.precio_unitario) * Number(item.cantidad)), 0));
+  return roundCOP(items.reduce((suma, item) => suma + roundCOP(Number(item.precio_unitario) * Number(item.cantidad)), 0));
 }
 
 export interface TotalesVenta {
@@ -35,13 +41,13 @@ export interface TotalesVenta {
   aplicar_iva: boolean;
 }
 
-/** Totales de una venta/mesa. `aplicar_iva=false` => iva=0, total=subtotal, iva_tasa=0. */
+/** Totales COP enteros. `aplicar_iva=false` => iva=0, total=subtotal, iva_tasa=0. */
 export function calcularTotales(params: { subtotal: number; ivaTasa: number; aplicarIva: boolean }): TotalesVenta {
-  const subtotal = roundMoney(params.subtotal);
+  const subtotal = roundCOP(params.subtotal);
   const aplicarIva = Boolean(params.aplicarIva);
   const ivaTasa = aplicarIva ? Math.max(0, Number.isFinite(params.ivaTasa) ? params.ivaTasa : 0) : 0;
-  const iva = aplicarIva ? roundMoney(subtotal * (ivaTasa / 100)) : 0;
-  const total = roundMoney(subtotal + iva);
+  const iva = aplicarIva ? roundCOP(subtotal * (ivaTasa / 100)) : 0;
+  const total = subtotal + iva;
   return { subtotal, iva, total, iva_tasa: ivaTasa, aplicar_iva: aplicarIva };
 }
 
@@ -59,5 +65,5 @@ export function leerAplicarIva(value: number | boolean | string | null | undefin
   return value === '1' || value.toLowerCase() === 'true';
 }
 
-/** Tolerancia al comparar suma de pagos vs total (igual que backend ±0.02). */
+/** Tolerancia al comparar suma de pagos vs total. Con enteros COP es 0. */
 export const TOLERANCIA_PAGO = 0.02;

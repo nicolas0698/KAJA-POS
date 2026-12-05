@@ -2,7 +2,8 @@ const conexion = require('../config/conexion');
 const Venta = require('./venta.model');
 const toBool = require('../utils/toBool');
 
-const roundMoney = (value) => Math.round((Number(value) + Number.EPSILON) * 100) / 100;
+/* SIN DECIMALES: COP entero. */
+const roundMoney = (value) => Math.round(Number(value) + Number.EPSILON);
 const MAX_MESAS = 12;
 
 const normalizePreventaItems = (items) => {
@@ -188,7 +189,8 @@ const editar = async (id, empresaId, { items, notas, aplicar_iva } = {}) => {
             await connection.query('DELETE FROM preventa_detalles WHERE preventa_id = ?', [id]);
             for (const item of normalized) {
                 const prod = productos.get(item.id);
-                const precio = item.precioUnitario != null ? roundMoney(item.precioUnitario) : Number(prod.precio ?? 0);
+                /* `precio_unitario` se guarda tal cual (numeric 12,2); `subtotal` COP entero. */
+                const precio = item.precioUnitario != null ? Number(item.precioUnitario) : Number(prod.precio ?? 0);
                 const subtotal = roundMoney(precio * item.cantidad);
                 await connection.query(
                     `INSERT INTO preventa_detalles (preventa_id, producto_id, codigo, nombre_producto, cantidad, precio_unitario, subtotal)

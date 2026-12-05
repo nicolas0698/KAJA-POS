@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, ApiError } from '../../lib/api';
 import type { Preventa, PreventaDetalle, Producto } from '../../lib/types';
 import { formatMoney, toNumber } from '../../lib/format';
-import { calcularSubtotal, calcularTotales, ivaTasaEmpresa, leerAplicarIva, TOLERANCIA_PAGO } from '../../lib/money';
+import { calcularSubtotal, calcularTotales, ivaTasaEmpresa, leerAplicarIva, roundCOP, TOLERANCIA_PAGO } from '../../lib/money';
 import { useProducts } from '../hooks/useInventario';
 import { useAuth } from '../store/auth';
 import { Badge, Button, Modal, Select, Spinner, useToast } from '../components/ui';
@@ -111,7 +111,7 @@ export function PreventaPage() {
   const cambiarCantidad = (id: number, cantidad: number) =>
     setItems((prev) => prev.map((i) => (i.producto_id === id ? { ...i, cantidad: Math.max(1, Math.trunc(cantidad || 1)) } : i)));
   const cambiarPrecio = (id: number, precio: number) =>
-    setItems((prev) => prev.map((i) => (i.producto_id === id ? { ...i, precio_unitario: Math.max(0, precio || 0) } : i)));
+    setItems((prev) => prev.map((i) => (i.producto_id === id ? { ...i, precio_unitario: Math.max(0, Math.round(precio || 0)) } : i)));
   const quitar = (id: number) => setItems((prev) => prev.filter((i) => i.producto_id !== id));
 
   const payloadItems = () => items.map((i) => ({ producto_id: i.producto_id, cantidad: i.cantidad, precio_unitario: i.precio_unitario }));
@@ -132,14 +132,15 @@ export function PreventaPage() {
     if (!preventa) return;
 
     // Pago mixto: la suma de los pagos debe ser igual al total de la mesa.
+    // SIN DECIMALES (COP entero); filas vacias se ignoran; no se exige contar filas.
+    const filasPago = pagosMixtos.filter((pago) => Number(pago.monto) > 0);
     const pagos = usarPagosMixtos
-      ? pagosMixtos
-          .filter((pago) => Number(pago.monto) > 0)
-          .map((pago) => ({ metodo_pago: pago.metodo_pago, monto: Number(pago.monto) }))
+      ? filasPago.map((pago) => ({ metodo_pago: pago.metodo_pago, monto: roundCOP(Number(pago.monto)) }))
       : undefined;
     if (usarPagosMixtos) {
-      const suma = pagos?.reduce((acc, pago) => acc + pago.monto, 0) || 0;
-      if (pagos?.length !== pagosMixtos.length || Math.abs(suma - total) > TOLERANCIA_PAGO) {
+      const suma = roundCOP(pagos?.reduce((acc, pago) => acc + pago.monto, 0) || 0);
+      const totalCmp = roundCOP(total);
+      if (!pagos?.length || Math.abs(suma - totalCmp) > TOLERANCIA_PAGO) {
         toast.warn('La suma de los pagos debe ser igual al total de la mesa.');
         return;
       }
@@ -268,7 +269,7 @@ export function PreventaPage() {
                         className="h-7 w-16 rounded border border-slate-600 bg-slate-950 px-1 text-center text-white" />
                       <button type="button" onClick={() => cambiarCantidad(i.producto_id, i.cantidad + 1)} className="h-7 w-7 rounded border border-slate-600">+</button>
                       <span className="ml-auto flex items-center gap-1 text-slate-400">
-                        $<input type="number" min={0} value={i.precio_unitario} onChange={(e) => cambiarPrecio(i.producto_id, Number(e.target.value))}
+                        $<input type="number" min={0} step={1} value={i.precio_unitario} onChange={(e) => cambiarPrecio(i.producto_id, Number(e.target.value))}
                           className="h-7 w-20 rounded border border-slate-600 bg-slate-950 px-1 text-right text-white" />
                       </span>
                     </div>
@@ -358,7 +359,7 @@ export function PreventaPage() {
                     <input
                       type="number"
                       min={0}
-                      step={100}
+                      step={1}
                       value={pago.monto}
                       onChange={(event) =>
                         setPagosMixtos((prev) =>
@@ -389,7 +390,7 @@ export function PreventaPage() {
                     + Agregar medio
                   </button>
                   <span className="text-[11px] text-slate-400">
-                    Suma: {formatMoney(pagosMixtos.reduce((acc, pago) => acc + Number(pago.monto || 0), 0))} / {formatMoney(total)}
+                    Suma: {formatMoney(roundCOP(pagosMixtos.reduce((acc, pago) => acc + Number(pago.monto || 0), 0)))} / {formatMoney(roundCOP(total))}
                   </span>
                 </div>
               </div>

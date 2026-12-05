@@ -22,7 +22,7 @@ import { InvoiceTicket } from '../components/InvoiceTicket';
 import { ArqueoModal } from '../components/ArqueoModal';
 import { encolarVenta, resumenColaHoy, suscribirCola, type VentaOffline } from '../../lib/offline/cola';
 import { sincronizarCola } from '../../lib/offline/sync';
-import { calcularSubtotal, calcularTotales, ivaTasaEmpresa, TOLERANCIA_PAGO } from '../../lib/money';
+import { calcularSubtotal, calcularTotales, ivaTasaEmpresa, roundCOP, TOLERANCIA_PAGO } from '../../lib/money';
 
 /* =========================================================================
    PUNTO DE VENTA — paridad con la sección `ventas` del panel legacy
@@ -407,14 +407,16 @@ export function SalesPage() {
       return;
     }
 
+    // SIN DECIMALES (COP entero); filas vacias se ignoran; no se exige contar filas.
     const pagos = usarPagosMixtos
       ? pagosMixtos
           .filter((pago) => Number(pago.monto) > 0)
-          .map((pago) => ({ metodo_pago: pago.metodo_pago, monto: Number(pago.monto) }))
+          .map((pago) => ({ metodo_pago: pago.metodo_pago, monto: roundCOP(Number(pago.monto)) }))
       : undefined;
     if (usarPagosMixtos) {
-      const suma = pagos?.reduce((acc, pago) => acc + pago.monto, 0) || 0;
-      if (pagos?.length !== pagosMixtos.length || Math.abs(suma - total) > TOLERANCIA_PAGO) {
+      const suma = roundCOP(pagos?.reduce((acc, pago) => acc + pago.monto, 0) || 0);
+      const totalCmp = roundCOP(total);
+      if (!pagos?.length || Math.abs(suma - totalCmp) > TOLERANCIA_PAGO) {
         toast.warn('La suma de los pagos debe ser igual al total de la venta.');
         return;
       }
@@ -1052,7 +1054,7 @@ export function SalesPage() {
                     <input
                       type="number"
                       min={0}
-                      step={100}
+                      step={1}
                       value={pago.monto}
                       onChange={(event) =>
                         setPagosMixtos((prev) =>
@@ -1083,7 +1085,7 @@ export function SalesPage() {
                     + Agregar medio
                   </button>
                   <span className="text-[11px] text-slate-400">
-                    Suma: {formatMoney(pagosMixtos.reduce((acc, pago) => acc + Number(pago.monto || 0), 0))} / {formatMoney(total)}
+                    Suma: {formatMoney(roundCOP(pagosMixtos.reduce((acc, pago) => acc + Number(pago.monto || 0), 0)))} / {formatMoney(roundCOP(total))}
                   </span>
                 </div>
               </div>
