@@ -15,6 +15,7 @@ import {
   Spinner,
   useToast
 } from '../components/ui';
+import { EmpresaDetalleModal } from '../components/EmpresaDetalleModal';
 
 /* =========================================================================
    EMPRESAS — paridad con la sección `empresas` del panel legacy
@@ -212,6 +213,8 @@ export function CompaniesPage() {
      EDITAR EMPRESA
      --------------------------------------------------------------------- */
   const [editando, setEditando] = useState<Empresa | null>(null);
+  /* OJITO (solo desarrollador): ver empresa + usuarios + lo que tiene. */
+  const [empresaVer, setEmpresaVer] = useState<Empresa | null>(null);
   const [editNombre, setEditNombre] = useState('');
   const [editNit, setEditNit] = useState('');
   const [editDireccion, setEditDireccion] = useState('');
@@ -466,8 +469,20 @@ export function CompaniesPage() {
                         </Badge>
                       </td>
                       <td className="px-3 py-2">
+                        <div className="flex flex-wrap gap-1.5">
+                        {isDeveloper ? (
+                          <button
+                            type="button"
+                            aria-label={`Ver ${empresa.nombre || 'empresa'}`}
+                            title="Ver usuarios y lo que tiene"
+                            onClick={() => setEmpresaVer(empresa)}
+                            className="rounded border border-kaja-blue/50 bg-kaja-blue/10 px-2 py-1 text-[10px] font-bold text-kaja-blue hover:border-kaja-blue/70"
+                          >
+                            <i className="fa-solid fa-eye" aria-hidden="true" />
+                          </button>
+                        ) : null}
                         {gestionable ? (
-                          <div className="flex flex-wrap gap-1.5">
+                          <>
                             <button
                               type="button"
                               onClick={() => abrirEditar(empresa)}
@@ -496,12 +511,13 @@ export function CompaniesPage() {
                                 Eliminar
                               </button>
                             ) : null}
-                          </div>
+                          </>
                         ) : (
                           <span className="inline-flex rounded-full border border-slate-500/40 bg-slate-500/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-slate-400">
                             Solo lectura
                           </span>
                         )}
+                        </div>
                       </td>
                     </tr>
                   );
@@ -519,6 +535,14 @@ export function CompaniesPage() {
           </p>
         ) : null}
       </section>
+
+      {/* OJITO — solo desarrollador: ver empresa + usuarios + lo que tiene */}
+      <EmpresaDetalleModal
+        empresa={empresaVer}
+        open={!!empresaVer}
+        onClose={() => setEmpresaVer(null)}
+        isDeveloper={isDeveloper}
+      />
 
       {/* MODAL CREAR EMPRESA */}
       <Modal
