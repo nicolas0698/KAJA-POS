@@ -7,12 +7,26 @@ const { ajustarInventario } = require('../services/inventario.service');
 const router = express.Router();
 router.use(authMiddleware, requireEmpresa);
 
+/* DESARROLLADOR TOTAL: puede ajustar inventario de otra empresa indicando
+   empresa_id (query/body). El resto queda acotado a su empresa. */
+const esDesarrollador = (req) =>
+    ['DESARROLLADOR', 'DEVELOPER'].includes(String(req.usuario?.rol || '').toUpperCase());
+
+const empresaObjetivo = (req, fuente = {}) => {
+    if (esDesarrollador(req)) {
+        const raw = fuente.empresa_id ?? req.query?.empresa_id ?? req.body?.empresa_id;
+        const id = Number(raw);
+        if (Number.isFinite(id) && id > 0) return id;
+    }
+    return req.usuario?.empresa_id;
+};
+
 /* AJUSTE DE INVENTARIO: aumentar o descontar N unidades de un producto especifico.
    body: { producto_id, delta }  (delta entero != 0; positivo aumenta, negativo descuenta)
    o    { producto_id, cantidad, tipo: 'AUMENTAR'|'DESCONTAR' } + motivo opcional. */
 router.post('/ajuste', requirePermission('INVENTARIO_AJUSTAR'), async (req, res) => {
     try {
-        const empresaId = req.usuario?.empresa_id;
+        const empresaId = empresaObjetivo(req, req.body || {});
         const productoId = Number(req.body?.producto_id ?? req.body?.productoId);
         let delta = req.body?.delta;
         if (delta == null) {

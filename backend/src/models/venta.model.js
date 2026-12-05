@@ -1,6 +1,7 @@
 const conexion = require('../config/conexion');
 const Notificacion = require('../models/notificacion.model');
 const Auditoria = require('../services/auditoria.service');
+const toBool = require('../utils/toBool');
 
 const roundMoney = (value) => Math.round((Number(value) + Number.EPSILON) * 100) / 100;
 
@@ -34,7 +35,7 @@ const normalizeItems = (items) => {
     });
 };
 
-const METODOS_PAGO = ['EFECTIVO', 'NEQUI', 'DAVIPLATA', 'TRANSFERENCIA', 'TARJETA'];
+const METODOS_PAGO = ['EFECTIVO', 'NEQUI', 'DAVIPLATA', 'TRANSFERENCIA', 'TARJETA', 'BANCOLOMBIA'];
 const normalizarMetodo = (m) => {
     const v = String(m || 'EFECTIVO').toUpperCase().trim();
     return METODOS_PAGO.includes(v) ? v : 'EFECTIVO';
@@ -130,7 +131,7 @@ const findByClientUuid = async (empresaId, clientUuid, connection = null) => {
     return getById(rows[0].id, empresaId);
 };
 
-const crearInterno = async ({ empresaId, usuarioId, caja = 'Caja principal', items, metodo_pago = 'EFECTIVO', pagos, clientUuid = null }) => {
+const crearInterno = async ({ empresaId, usuarioId, caja = 'Caja principal', items, metodo_pago = 'EFECTIVO', pagos, clientUuid = null, aplicar_iva, iva_tasa }) => {
     const normalizedItems = normalizeItems(items);
     const uuidLimpio = clientUuid ? String(clientUuid).trim().slice(0, 64) : null;
     const metodo = normalizarMetodo(metodo_pago);
@@ -187,9 +188,19 @@ const crearInterno = async ({ empresaId, usuarioId, caja = 'Caja principal', ite
         });
 
         const [empresaRows] = await connection.query('SELECT iva_tasa FROM empresas WHERE id = ? LIMIT 1', [empresaId]);
-        const ivaTasa = Math.max(0, Number(empresaRows[0]?.iva_tasa ?? 19));
+        /* IVA SELECCIONABLE / NO AUTOMATICO: por defecto NO se aplica IVA.
+           Si `aplicar_iva` no viene (o es null/false/0/'false'), iva=0,
+           total=subtotal, iva_tasa=0. Solo `aplicar_iva=true/1/'true'` aplica.
+           La tasa por defecto es empresa.iva_tasa; `iva_tasa` opcional la
+           sobreescribe. */
+        const aplicarIva = aplicar_iva === undefined ? false : toBool(aplicar_iva);
+        const tasaEmpresa = Math.max(0, Number(empresaRows[0]?.iva_tasa ?? 19));
+        const tasaOverride = iva_tasa === undefined || iva_tasa === null || iva_tasa === '' ? null : Number(iva_tasa);
+        const ivaTasa = aplicarIva
+            ? Math.max(0, Number.isFinite(tasaOverride) ? tasaOverride : tasaEmpresa)
+            : 0;
         const subtotal = roundMoney(details.reduce((sum, detail) => sum + detail.subtotal, 0));
-        const iva = roundMoney(subtotal * (ivaTasa / 100));
+        const iva = aplicarIva ? roundMoney(subtotal * (ivaTasa / 100)) : 0;
         const total = roundMoney(subtotal + iva);
         let metodoFinal = metodo;
         if (pagosNormalizados.length) {

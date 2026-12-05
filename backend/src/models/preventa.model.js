@@ -1,5 +1,6 @@
 const conexion = require('../config/conexion');
 const Venta = require('./venta.model');
+const toBool = require('../utils/toBool');
 
 const roundMoney = (value) => Math.round((Number(value) + Number.EPSILON) * 100) / 100;
 const MAX_MESAS = 12;
@@ -47,13 +48,21 @@ const ivaTasa = async (executor, empresaId) => {
 };
 
 const recalcular = async (executor, preventaId, empresaId) => {
-    const tasa = await ivaTasa(executor, empresaId);
+    const tasaEmpresa = await ivaTasa(executor, empresaId);
+    const [filaRows] = await executor.query(
+        'SELECT aplicar_iva FROM preventas WHERE id = ? LIMIT 1',
+        [preventaId]
+    );
+    /* IVA SELECCIONABLE: si la mesa no aplica IVA, iva=0, total=subtotal,
+       iva_tasa=0. La tasa sigue siendo empresa.iva_tasa. */
+    const aplicarIva = toBool(filaRows?.[0]?.aplicar_iva ?? 0);
+    const tasa = aplicarIva ? tasaEmpresa : 0;
     const [rows] = await executor.query(
         'SELECT COALESCE(SUM(subtotal), 0) AS subtotal FROM preventa_detalles WHERE preventa_id = ?',
         [preventaId]
     );
     const subtotal = roundMoney(Number(rows?.[0]?.subtotal || 0));
-    const iva = roundMoney(subtotal * (tasa / 100));
+    const iva = aplicarIva ? roundMoney(subtotal * (tasa / 100)) : 0;
     const total = roundMoney(subtotal + iva);
     await executor.query(
         `UPDATE preventas SET subtotal = ?, iva = ?, iva_tasa = ?, total = ?, fecha_actualizacion = now() WHERE id = ?`,
@@ -125,9 +134,10 @@ const abrirMesa = async ({ empresaId, mesaNumero, usuarioId }) => {
         }
 
         const tasa = await ivaTasa(connection, empresaId);
+        /* IVA no automatico en mesas nuevas: el usuario lo activa con el boton. */
         const [result] = await connection.query(
-            `INSERT INTO preventas (empresa_id, mesa_id, usuario_id, numero_preventa, estado, iva_tasa)
-             VALUES (?, ?, ?, ?, 'ABIERTA', ?)`,
+            `INSERT INTO preventas (empresa_id, mesa_id, usuario_id, numero_preventa, estado, iva_tasa, aplicar_iva)
+             VALUES (?, ?, ?, ?, 'ABIERTA', ?, 0)`,
             [empresaId, mesa.id, usuarioId || null, numeroPreventa(), tasa]
         );
         await connection.commit();
@@ -139,7 +149,7 @@ const abrirMesa = async ({ empresaId, mesaNumero, usuarioId }) => {
 };
 
 /* Reemplaza los items de una preventa ABIERTA. NO toca stock. Recalcula totales. */
-const editar = async (id, empresaId, { items, notas } = {}) => {
+const editar = async (id, empresaId, { items, notas, aplicar_iva } = {}) => {
     const connection = await conexion.getConnection();
     try {
         await connection.beginTransaction();
@@ -153,6 +163,10 @@ const editar = async (id, empresaId, { items, notas } = {}) => {
 
         if (notas !== undefined) {
             await connection.query('UPDATE preventas SET notas = ? WHERE id = ?', [notas ? String(notas).slice(0, 255) : null, id]);
+        }
+
+        if (aplicar_iva !== undefined) {
+            await connection.query('UPDATE preventas SET aplicar_iva = ? WHERE id = ?', [toBool(aplicar_iva) ? 1 : 0, id]);
         }
 
         if (items !== undefined) {
@@ -219,7 +233,7 @@ const cancelar = async (id, empresaId) => {
 /* Cierra una preventa ABIERTA: crea venta EMITIDA reutilizando Venta.crear
    (stock + kardex + factura, UNA sola vez) y marca la preventa CERRADA.
    Mantiene el lock sobre la preventa durante todo el proceso. */
-const cerrar = async ({ id, empresaId, usuarioId, caja = 'Caja principal', metodo_pago = 'EFECTIVO', pagos = null }) => {
+const cerrar = async ({ id, empresaId, usuarioId, caja = 'Caja principal', metodo_pago = 'EFECTIVO', pagos = null, aplicar_iva }) => {
     const connection = await conexion.getConnection();
     try {
         await connection.beginTransaction();
@@ -231,6 +245,14 @@ const cerrar = async ({ id, empresaId, usuarioId, caja = 'Caja principal', metod
         const preventa = rows[0];
         if (!preventa) throw new Error('Preventa no encontrada');
         if (preventa.estado !== 'ABIERTA') throw new Error('Solo se puede cerrar una preventa ABIERTA');
+
+        /* Si se manda explicito, persiste el flag y RECALCULA totales antes
+           de cerrar, para que preventa.total == venta.total. */
+        if (aplicar_iva !== undefined) {
+            await connection.query('UPDATE preventas SET aplicar_iva = ? WHERE id = ?', [toBool(aplicar_iva) ? 1 : 0, id]);
+            preventa.aplicar_iva = toBool(aplicar_iva) ? 1 : 0;
+            await recalcular(connection, id, empresaId);
+        }
 
         const [detalles] = await connection.query(
             'SELECT producto_id, cantidad, precio_unitario FROM preventa_detalles WHERE preventa_id = ? ORDER BY id',
@@ -250,6 +272,8 @@ const cerrar = async ({ id, empresaId, usuarioId, caja = 'Caja principal', metod
             items,
             metodo_pago,
             pagos,
+            /* IVA seleccionable: mismo flag que uso la mesa para su total. */
+            aplicar_iva: toBool(preventa.aplicar_iva ?? 0),
             clientUuid: `preventa-${id}`
         });
 

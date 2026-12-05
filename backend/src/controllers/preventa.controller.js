@@ -30,7 +30,8 @@ const editar = async (req, res) => {
     try {
         const data = await Preventa.editar(req.params.id, empresaId(req), {
             items: req.body?.items,
-            notas: req.body?.notas
+            notas: req.body?.notas,
+            aplicar_iva: req.body?.aplicar_iva
         });
         return res.json({ mensaje: 'Preventa actualizada', data });
     } catch (error) { return res.status(400).json({ mensaje: error.message || 'No se pudo editar la preventa' }); }
@@ -51,7 +52,8 @@ const cerrar = async (req, res) => {
             usuarioId: usuarioId(req),
             caja: req.body?.caja || 'Caja principal',
             metodo_pago: req.body?.metodo_pago || 'EFECTIVO',
-            pagos: Array.isArray(req.body?.pagos) ? req.body.pagos : null
+            pagos: Array.isArray(req.body?.pagos) ? req.body.pagos : null,
+            aplicar_iva: req.body?.aplicar_iva
         });
 
         /* Facturación electrónica igual que POST /ventas; no rompe el cierre. */

@@ -4,7 +4,7 @@ const RESPUESTAS = [
   [/hola|buenas|hi|hey/i, '¡Hola! Soy el asistente de KAJA. Pregúntame por inventario, ventas, facturas, turnos, empresas o planes.'],
   [/kaja|que es|qu[eé] es/i, 'KAJA es un sistema de gestión para negocios: inventario, punto de venta, facturas, turnos, usuarios, empresas y reportes.'],
   [/inventario|producto|stock|importar|excel|plantilla/i, 'En Inventario puedes crear productos, controlar stock, escanear códigos, importar un Excel con la plantilla y exportar reportes.'],
-  [/venta|factura|iva|anular|pago|pos/i, 'En Ventas registras la venta, eliges método de pago (EFECTIVO, NEQUI, DAVIPLATA, TRANSFERENCIA o TARJETA), generas la factura con IVA 19 % y puedes anularla devolviendo el stock.'],
+  [/venta|factura|iva|anular|pago|pos/i, 'En Ventas registras la venta, eliges método de pago (EFECTIVO, NEQUI, DAVIPLATA, TRANSFERENCIA, TARJETA o BANCOLOMBIA; también pago mixto), generas la factura con IVA seleccionable (o sin IVA) y puedes anularla devolviendo el stock.'],
   [/turno|horario| semana|pro/i, 'La rejilla de turnos es semanal, con arrastre y guardado masivo. Requiere plan PRO de la empresa.'],
   [/empresa|nit|administrador|multiempresa/i, 'El desarrollador crea empresas y su administrador inicial. Cada usuario solo ve los datos de su empresa.'],
   [/plan|free|pro|precio|cost/i, 'El plan FREE incluye hasta 3 usuarios y 50 productos activos; el plan PRO habilita turnos y funciones avanzadas.'],

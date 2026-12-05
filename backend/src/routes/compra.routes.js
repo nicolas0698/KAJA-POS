@@ -13,6 +13,20 @@ const soloAdminCompra = (req, res, next) => {
 };
 const FacturaCompra = require('../models/facturaCompra.model');
 
+/* DESARROLLADOR TOTAL: puede operar facturas de compra de otra empresa
+   indicando empresa_id (query/body). El resto queda acotado a su empresa. */
+const esDesarrollador = (req) =>
+    ['DESARROLLADOR', 'DEVELOPER'].includes(String(req.usuario?.rol || '').toUpperCase());
+
+const empresaObjetivo = (req, fuente = {}) => {
+    if (esDesarrollador(req)) {
+        const raw = fuente.empresa_id ?? req.query?.empresa_id ?? req.body?.empresa_id;
+        const id = Number(raw);
+        if (Number.isFinite(id) && id > 0) return id;
+    }
+    return req.usuario?.empresa_id;
+};
+
 const router = express.Router();
 router.use(authMiddleware, requireEmpresa);
 
@@ -23,7 +37,7 @@ router.use(authMiddleware, requireEmpresa);
 router.post('/', soloAdminCompra, async (req, res) => {
     try {
         const data = await FacturaCompra.crear({
-            empresaId: req.usuario?.empresa_id,
+            empresaId: empresaObjetivo(req, req.body || {}),
             usuarioId: req.usuario?.id || null,
             proveedor: req.body?.proveedor || null,
             numeroFactura: req.body?.numero_factura || req.body?.numeroFactura || null,
@@ -40,14 +54,14 @@ router.post('/', soloAdminCompra, async (req, res) => {
 
 router.get('/', async (req, res) => {
     try {
-        const data = await FacturaCompra.listar(req.usuario?.empresa_id);
+        const data = await FacturaCompra.listar(empresaObjetivo(req, req.query));
         return res.json({ data });
     } catch { return res.status(500).json({ mensaje: 'No se pudieron cargar las facturas de compra' }); }
 });
 
 router.get('/:id', async (req, res) => {
     try {
-        const data = await FacturaCompra.getById(req.params.id, req.usuario?.empresa_id);
+        const data = await FacturaCompra.getById(req.params.id, empresaObjetivo(req, req.query));
         return data ? res.json(data) : res.status(404).json({ mensaje: 'Factura de compra no encontrada' });
     } catch { return res.status(500).json({ mensaje: 'No se pudo cargar la factura de compra' }); }
 });

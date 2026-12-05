@@ -29,6 +29,9 @@ const crear = async (req, res) => {
             items: req.body?.items,
             metodo_pago: req.body?.metodo_pago,
             pagos: req.body?.pagos,
+            /* IVA seleccionable / no automatico: undefined = no aplicar. */
+            aplicar_iva: req.body?.aplicar_iva,
+            iva_tasa: req.body?.iva_tasa,
             clientUuid
         });
         if (result.duplicada) {
