@@ -272,7 +272,7 @@ export function PosScreen() {
               <span>${subtotal.toLocaleString('es-CO')}</span>
             </div>
             <div className="flex justify-between text-[10px] text-slate-400">
-              <span>IVA (19% Auto)</span>
+              <span>IVA seleccionable</span>
               <span>${iva.toLocaleString('es-CO')}</span>
             </div>
 
@@ -285,7 +285,7 @@ export function PosScreen() {
 
             {/* Selector medios de pago */}
             <div className="grid grid-cols-4 gap-1 mt-2">
-              {['EFECTIVO', 'NEQUI', 'DAVIPLATA', 'TARJETA'].map((m) => (
+              {['EFECTIVO', 'NEQUI', 'DAVIPLATA', 'TARJETA', 'BANCOLOMBIA'].map((m) => (
                 <button
                   key={m}
                   type="button"

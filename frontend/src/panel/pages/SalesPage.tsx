@@ -22,6 +22,7 @@ import { InvoiceTicket } from '../components/InvoiceTicket';
 import { ArqueoModal } from '../components/ArqueoModal';
 import { encolarVenta, resumenColaHoy, suscribirCola, type VentaOffline } from '../../lib/offline/cola';
 import { sincronizarCola } from '../../lib/offline/sync';
+import { calcularSubtotal, calcularTotales, ivaTasaEmpresa, TOLERANCIA_PAGO } from '../../lib/money';
 
 /* =========================================================================
    PUNTO DE VENTA — paridad con la sección `ventas` del panel legacy
@@ -42,7 +43,7 @@ const CART_KEY = 'kajaVentaActual';
 const INVOICE_KEY = 'kajaFacturaActual';
 const PAGE_FACTURAS = 10;
 
-const METODOS_PAGO = ['EFECTIVO', 'NEQUI', 'DAVIPLATA', 'TRANSFERENCIA', 'TARJETA'] as const;
+const METODOS_PAGO = ['EFECTIVO', 'NEQUI', 'DAVIPLATA', 'TRANSFERENCIA', 'TARJETA', 'BANCOLOMBIA'] as const;
 
 interface CartItem {
   id: number;
@@ -132,6 +133,8 @@ export function SalesPage() {
   const [busqueda, setBusqueda] = useState('');
   const [cart, setCart] = useState<CartItem[]>(leerCarrito);
   const [metodoPago, setMetodoPago] = useState<string>('EFECTIVO');
+  /* IVA SELECCIONABLE: no se pone automaticamente; el cajero pulsa el boton. */
+  const [aplicarIva, setAplicarIva] = useState<boolean>(false);
   const [usarPagosMixtos, setUsarPagosMixtos] = useState(false);
   const [pagosMixtos, setPagosMixtos] = useState<Array<{ metodo_pago: string; monto: string }>>([
     { metodo_pago: 'EFECTIVO', monto: '' }
@@ -355,12 +358,14 @@ export function SalesPage() {
     );
   };
 
+  /* Totales con el MISMO nucleo que el backend: total mostrado == total cobrado. */
+  const ivaTasa = ivaTasaEmpresa(empresa);
   const subtotal = useMemo(
-    () => cart.reduce((suma, item) => suma + item.precio * item.cantidad, 0),
+    () => calcularSubtotal(cart.map((item) => ({ precio_unitario: item.precio, cantidad: item.cantidad }))),
     [cart]
   );
-  const iva = subtotal * 0.19;
-  const total = subtotal + iva;
+  const { iva, total } = calcularTotales({ subtotal, ivaTasa, aplicarIva });
+  const ivaTasaMostrada = aplicarIva ? ivaTasa : 0;
   const itemsCount = cart.reduce((suma, item) => suma + item.cantidad, 0);
   const recibidoNumero = Number(recibido || 0);
 
@@ -409,7 +414,7 @@ export function SalesPage() {
       : undefined;
     if (usarPagosMixtos) {
       const suma = pagos?.reduce((acc, pago) => acc + pago.monto, 0) || 0;
-      if (pagos?.length !== pagosMixtos.length || Math.abs(suma - total) > 0.02) {
+      if (pagos?.length !== pagosMixtos.length || Math.abs(suma - total) > TOLERANCIA_PAGO) {
         toast.warn('La suma de los pagos debe ser igual al total de la venta.');
         return;
       }
@@ -429,7 +434,8 @@ export function SalesPage() {
         usarPagosMixtos ? 'MIXTO' : metodoPago,
         'Caja principal',
         pagos,
-        clientUuid
+        clientUuid,
+        aplicarIva
       );
 
       const factura: Partial<Venta> = {
@@ -463,7 +469,8 @@ export function SalesPage() {
             producto_id: item.id,
             cantidad: item.cantidad,
             nombre: item.nombre,
-            precio: item.precio
+            precio: item.precio,
+            precio_unitario: item.precio
           })),
           metodo_pago: usarPagosMixtos ? 'MIXTO' : metodoPago,
           pagos,
@@ -474,6 +481,9 @@ export function SalesPage() {
           subtotal,
           iva,
           total,
+          /* IVA seleccionable + snapshot de precio: total local == total tras sync. */
+          aplicar_iva: aplicarIva,
+          iva_tasa: aplicarIva ? ivaTasa : 0,
           estado: 'PENDIENTE',
           intentos: 0
         };
@@ -956,9 +966,30 @@ export function SalesPage() {
                 Subtotal: <strong className="text-white font-mono font-bold">{formatMoney(subtotal)}</strong>
               </span>
               <span>
-                IVA ({Number(empresa?.iva_tasa ?? 19)}%): <strong className="text-emerald-400 font-mono font-bold">{formatMoney(iva)}</strong>
+                {aplicarIva ? `IVA (${ivaTasaMostrada}%)` : 'Sin IVA'}: <strong className="text-emerald-400 font-mono font-bold">{formatMoney(iva)}</strong>
               </span>
             </div>
+          </div>
+
+          {/* BOTON IVA SELECCIONABLE: no se pone automaticamente */}
+          <div className="mt-3">
+            <button
+              type="button"
+              aria-pressed={aplicarIva}
+              disabled={!puedeCrear}
+              onClick={() => setAplicarIva((v) => !v)}
+              className={`flex w-full items-center justify-between gap-2 rounded-kaja border px-3 py-2 text-xs font-bold uppercase tracking-wide transition disabled:opacity-60 ${
+                aplicarIva
+                  ? 'border-emerald-500/60 bg-emerald-950/40 text-emerald-300'
+                  : 'border-slate-600/70 bg-slate-950/40 text-slate-300 hover:border-kaja-blue/60'
+              }`}
+            >
+              <span className="flex items-center gap-2">
+                <i className={`fa-solid ${aplicarIva ? 'fa-circle-check' : 'fa-circle'}`} aria-hidden="true" />
+                {aplicarIva ? 'IVA aplicado' : 'Aplicar IVA'}
+              </span>
+              <span className="font-mono">{ivaTasa}%</span>
+            </button>
           </div>
 
           <div className="mt-3 grid gap-3 sm:grid-cols-2">

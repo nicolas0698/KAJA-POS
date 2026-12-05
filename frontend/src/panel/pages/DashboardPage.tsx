@@ -104,7 +104,7 @@ export function DashboardPage({ onNavigate }: { onNavigate: (section: Section) =
 
   const productsQuery = useQuery({
     queryKey: ['products', 'all'],
-    queryFn: api.productos.todos,
+    queryFn: () => api.productos.todos(),
     enabled: !isGuest,
     staleTime: 30_000,
     retry: 1

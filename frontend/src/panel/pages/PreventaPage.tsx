@@ -3,11 +3,12 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, ApiError } from '../../lib/api';
 import type { Preventa, PreventaDetalle, Producto } from '../../lib/types';
 import { formatMoney, toNumber } from '../../lib/format';
+import { calcularSubtotal, calcularTotales, ivaTasaEmpresa, leerAplicarIva, TOLERANCIA_PAGO } from '../../lib/money';
 import { useProducts } from '../hooks/useInventario';
 import { useAuth } from '../store/auth';
 import { Badge, Button, Modal, Select, Spinner, useToast } from '../components/ui';
 
-const METODOS_PAGO = ['EFECTIVO', 'NEQUI', 'DAVIPLATA', 'TRANSFERENCIA', 'TARJETA'] as const;
+const METODOS_PAGO = ['EFECTIVO', 'NEQUI', 'DAVIPLATA', 'TRANSFERENCIA', 'TARJETA', 'BANCOLOMBIA'] as const;
 const MAX_MESAS = 12;
 
 interface EditItem {
@@ -20,7 +21,7 @@ interface EditItem {
 }
 
 export function PreventaPage() {
-  const { isGuest, isPrivileged, can } = useAuth();
+  const { empresa, isGuest, isPrivileged, can } = useAuth();
   const toast = useToast();
   const queryClient = useQueryClient();
   const puedeVer = !isGuest && (isPrivileged || can('PREVENTA_VER'));
@@ -44,6 +45,13 @@ export function PreventaPage() {
   const [notas, setNotas] = useState('');
   const [busqueda, setBusqueda] = useState('');
   const [metodoPago, setMetodoPago] = useState<string>('EFECTIVO');
+  /* IVA SELECCIONABLE en mesa: no se pone automaticamente. */
+  const [aplicarIva, setAplicarIva] = useState<boolean>(false);
+  /* Pago mixto en mesas. */
+  const [usarPagosMixtos, setUsarPagosMixtos] = useState(false);
+  const [pagosMixtos, setPagosMixtos] = useState<Array<{ metodo_pago: string; monto: string }>>([
+    { metodo_pago: 'EFECTIVO', monto: '' }
+  ]);
   const [guardando, setGuardando] = useState(false);
   const [cerrando, setCerrando] = useState(false);
   const [cerrarOpen, setCerrarOpen] = useState(false);
@@ -58,14 +66,19 @@ export function PreventaPage() {
     queryClient.invalidateQueries({ queryKey: ['dashboard'] });
   };
 
-  const ivaTasa = Number(preventa?.iva_tasa ?? 19);
-  const subtotal = useMemo(() => items.reduce((s, i) => s + i.precio_unitario * i.cantidad, 0), [items]);
-  const iva = subtotal * (ivaTasa / 100);
-  const total = subtotal + iva;
+  /* Totales con el MISMO nucleo que el backend: total mostrado == total cobrado. */
+  const ivaTasa = ivaTasaEmpresa(empresa);
+  const subtotal = useMemo(
+    () => calcularSubtotal(items.map((i) => ({ precio_unitario: i.precio_unitario, cantidad: i.cantidad }))),
+    [items]
+  );
+  const { iva, total } = calcularTotales({ subtotal, ivaTasa, aplicarIva });
+  const ivaTasaMostrada = aplicarIva ? ivaTasa : 0;
 
   const cargarPreventa = (p: Preventa) => {
     setPreventa(p);
     setNotas(p.notas || '');
+    setAplicarIva(leerAplicarIva(p.aplicar_iva, false));
     setItems(
       (p.detalles || []).map((d: PreventaDetalle) => ({
         producto_id: Number(d.producto_id),
@@ -107,7 +120,7 @@ export function PreventaPage() {
     if (!preventa) return;
     setGuardando(true);
     try {
-      const r = await api.preventas.editar(preventa.id, { items: payloadItems(), notas });
+      const r = await api.preventas.editar(preventa.id, { items: payloadItems(), notas, aplicar_iva: aplicarIva });
       cargarPreventa(r.data);
       invalidar();
       toast.ok('Preventa guardada');
@@ -117,16 +130,38 @@ export function PreventaPage() {
 
   const cerrar = async () => {
     if (!preventa) return;
+
+    // Pago mixto: la suma de los pagos debe ser igual al total de la mesa.
+    const pagos = usarPagosMixtos
+      ? pagosMixtos
+          .filter((pago) => Number(pago.monto) > 0)
+          .map((pago) => ({ metodo_pago: pago.metodo_pago, monto: Number(pago.monto) }))
+      : undefined;
+    if (usarPagosMixtos) {
+      const suma = pagos?.reduce((acc, pago) => acc + pago.monto, 0) || 0;
+      if (pagos?.length !== pagosMixtos.length || Math.abs(suma - total) > TOLERANCIA_PAGO) {
+        toast.warn('La suma de los pagos debe ser igual al total de la mesa.');
+        return;
+      }
+    }
+
     setCerrando(true);
     try {
-      // Guardar últimos cambios antes de cerrar.
-      await api.preventas.editar(preventa.id, { items: payloadItems(), notas });
-      const r = await api.preventas.cerrar(preventa.id, { metodo_pago: metodoPago, caja: 'Caja principal' });
+      // Guardar últimos cambios antes de cerrar (items + IVA seleccionable).
+      await api.preventas.editar(preventa.id, { items: payloadItems(), notas, aplicar_iva: aplicarIva });
+      const r = await api.preventas.cerrar(preventa.id, {
+        metodo_pago: usarPagosMixtos ? 'MIXTO' : metodoPago,
+        pagos,
+        caja: 'Caja principal',
+        aplicar_iva: aplicarIva
+      });
       toast.ok(r.mensaje || `Venta ${r.venta?.numero_factura || ''} registrada`);
       setCerrarOpen(false);
       setPreventa(null);
       setItems([]);
       setNotas('');
+      setUsarPagosMixtos(false);
+      setPagosMixtos([{ metodo_pago: 'EFECTIVO', monto: '' }]);
       invalidar();
     } catch (e) { toast.error(e instanceof ApiError ? e.message : 'No se pudo cerrar (revisa inconsistencias de stock/producto)'); }
     finally { setCerrando(false); }
@@ -250,9 +285,28 @@ export function PreventaPage() {
 
             <div className="mt-3 space-y-1 text-sm">
               <div className="flex justify-between text-slate-300"><span>Subtotal</span><span>{formatMoney(subtotal)}</span></div>
-              <div className="flex justify-between text-slate-300"><span>IVA ({ivaTasa}%)</span><span>{formatMoney(iva)}</span></div>
+              <div className="flex justify-between text-slate-300"><span>{aplicarIva ? `IVA (${ivaTasaMostrada}%)` : 'Sin IVA'}</span><span>{formatMoney(iva)}</span></div>
               <div className="flex justify-between text-base font-bold text-white"><span>Total</span><span>{formatMoney(total)}</span></div>
             </div>
+
+            {/* BOTON IVA SELECCIONABLE EN MESA: no se pone automaticamente */}
+            <button
+              type="button"
+              aria-pressed={aplicarIva}
+              disabled={!puedeCrear}
+              onClick={() => setAplicarIva((v) => !v)}
+              className={`mt-3 flex w-full items-center justify-between gap-2 rounded border px-3 py-2 text-xs font-bold uppercase tracking-wide transition disabled:opacity-60 ${
+                aplicarIva
+                  ? 'border-emerald-500/60 bg-emerald-950/40 text-emerald-300'
+                  : 'border-slate-600/70 bg-slate-950/40 text-slate-300 hover:border-kaja-blue/60'
+              }`}
+            >
+              <span className="flex items-center gap-2">
+                <i className={`fa-solid ${aplicarIva ? 'fa-circle-check' : 'fa-circle'}`} aria-hidden="true" />
+                {aplicarIva ? 'IVA aplicado' : 'Aplicar IVA'}
+              </span>
+              <span className="font-mono">{ivaTasa}%</span>
+            </button>
 
             <div className="mt-3 grid gap-2">
               <Button variant="secondary" loading={guardando} disabled={!puedeCrear} onClick={() => void guardar()}>Guardar (no descuenta stock)</Button>
@@ -271,9 +325,77 @@ export function PreventaPage() {
         </>}>
         <div className="space-y-3 text-sm">
           <p className="text-slate-300">Al cerrar se crea la factura <b>EMITIDA</b> y se <b>descuenta el stock una sola vez</b>. Se revalida stock/producto; si hay inconsistencias se bloquea.</p>
-          <Select label="Medio de pago" value={metodoPago} onChange={(e) => setMetodoPago(e.target.value)}>
+          <Select label="Medio de pago" value={metodoPago} onChange={(e) => setMetodoPago(e.target.value)}
+            disabled={usarPagosMixtos}>
             {METODOS_PAGO.map((m) => <option key={m} value={m}>{m}</option>)}
           </Select>
+
+          {/* PAGO MIXTO EN MESAS */}
+          <div className="rounded border border-slate-700/60 bg-slate-950/40 p-3">
+            <label className="flex items-center gap-2 text-xs font-semibold text-slate-300">
+              <input
+                type="checkbox"
+                checked={usarPagosMixtos}
+                onChange={(event) => setUsarPagosMixtos(event.target.checked)}
+              />
+              Pago mixto (varios medios)
+            </label>
+            {usarPagosMixtos ? (
+              <div className="mt-2 space-y-2">
+                {pagosMixtos.map((pago, indice) => (
+                  <div key={indice} className="flex gap-2">
+                    <select
+                      value={pago.metodo_pago}
+                      onChange={(event) =>
+                        setPagosMixtos((prev) =>
+                          prev.map((item, i) => i === indice ? { ...item, metodo_pago: event.target.value } : item)
+                        )
+                      }
+                      className="h-9 rounded border border-slate-600/70 bg-slate-950/60 px-2 text-xs text-white"
+                    >
+                      {METODOS_PAGO.map((metodo) => <option key={metodo} value={metodo}>{metodo}</option>)}
+                    </select>
+                    <input
+                      type="number"
+                      min={0}
+                      step={100}
+                      value={pago.monto}
+                      onChange={(event) =>
+                        setPagosMixtos((prev) =>
+                          prev.map((item, i) => i === indice ? { ...item, monto: event.target.value } : item)
+                        )
+                      }
+                      placeholder="Monto"
+                      className="h-9 min-w-0 flex-1 rounded border border-slate-600/70 bg-slate-950/60 px-2 text-right text-sm font-mono text-white"
+                    />
+                    {pagosMixtos.length > 1 ? (
+                      <button
+                        type="button"
+                        onClick={() => setPagosMixtos((prev) => prev.filter((_, i) => i !== indice))}
+                        className="rounded px-2 text-slate-400 hover:text-red-300"
+                        aria-label="Quitar medio de pago"
+                      >
+                        <i className="fa-solid fa-xmark" />
+                      </button>
+                    ) : null}
+                  </div>
+                ))}
+                <div className="flex items-center justify-between">
+                  <button
+                    type="button"
+                    onClick={() => setPagosMixtos((prev) => [...prev, { metodo_pago: 'BANCOLOMBIA', monto: '' }])}
+                    className="text-[11px] font-semibold text-kaja-blue hover:underline"
+                  >
+                    + Agregar medio
+                  </button>
+                  <span className="text-[11px] text-slate-400">
+                    Suma: {formatMoney(pagosMixtos.reduce((acc, pago) => acc + Number(pago.monto || 0), 0))} / {formatMoney(total)}
+                  </span>
+                </div>
+              </div>
+            ) : null}
+          </div>
+
           <div className="rounded border border-slate-700 px-3 py-2">
             <div className="flex justify-between"><span>Total</span><b className="text-white">{formatMoney(total)}</b></div>
           </div>

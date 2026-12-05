@@ -15,12 +15,24 @@ interface LineaCompra {
 }
 
 export function CompraPage() {
-  const { isGuest, isPrivileged, role } = useAuth();
+  const { empresa, isGuest, isPrivileged, role, isDeveloper } = useAuth();
   const toast = useToast();
   const queryClient = useQueryClient();
 
   const esAdmin = isPrivileged || String(role || '').toUpperCase() === 'ADMINISTRADOR';
-  const productosQuery = useProducts(!isGuest);
+  /* DESARROLLADOR TOTAL: factura de compra en otra empresa (empresa_id). */
+  const [empresaSel, setEmpresaSel] = useState<number | null>(null);
+  const empresasQuery = useQuery({
+    queryKey: ['empresas', 'lista'],
+    queryFn: api.empresas.listar,
+    enabled: isDeveloper && !isGuest,
+    staleTime: 60_000,
+    retry: 1
+  });
+  const empresas = empresasQuery.data || [];
+  const empresaPropia = empresa?.id != null ? Number(empresa.id) : null;
+  const eid = isDeveloper ? (empresaSel ?? empresaPropia ?? undefined) : undefined;
+  const productosQuery = useProducts(!isGuest, eid);
   const productos = useMemo(() => productosQuery.data || [], [productosQuery.data]);
 
   const [proveedor, setProveedor] = useState('');
@@ -31,7 +43,7 @@ export function CompraPage() {
   const [lineas, setLineas] = useState<LineaCompra[]>([]);
   const [enviando, setEnviando] = useState(false);
 
-  const comprasQuery = useQuery({ queryKey: ['compras'], queryFn: api.compras.listar, enabled: !isGuest, staleTime: 10_000 });
+  const comprasQuery = useQuery({ queryKey: ['compras', eid ?? null], queryFn: () => api.compras.listar(eid), enabled: !isGuest, staleTime: 10_000 });
 
   const productosFiltrados = useMemo(() => {
     const q = busqueda.trim().toLowerCase();
@@ -72,7 +84,8 @@ export function CompraPage() {
         numero_factura: numero || undefined,
         fecha_compra: fecha || undefined,
         notas: notas || undefined,
-        items: lineas.map((l) => ({ producto_id: l.producto_id, cantidad: l.cantidad, precio_compra: l.precio_compra }))
+        items: lineas.map((l) => ({ producto_id: l.producto_id, cantidad: l.cantidad, precio_compra: l.precio_compra })),
+        empresa_id: eid ?? undefined
       });
       toast.ok(r.mensaje || 'Factura de compra registrada');
       setLineas([]); setProveedor(''); setNumero(''); setNotas('');
@@ -88,6 +101,21 @@ export function CompraPage() {
       <div>
         <h1 className="text-2xl font-semibold text-white">Factura de compra</h1>
         <p className="text-sm text-slate-400">Agrega una factura de proveedor: <b>aumenta inventario</b>, actualiza precio de compra y <b>notifica al cajero</b>. Solo administrador.</p>
+        {isDeveloper ? (
+          <label className="mt-2 block">
+            <span className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-slate-400">Empresa</span>
+            <select
+              value={eid ?? ''}
+              onChange={(e) => setEmpresaSel(e.target.value ? Number(e.target.value) : null)}
+              className="h-9 rounded-kaja border border-slate-600/70 bg-slate-950/60 px-2 text-sm text-white"
+            >
+              {empresaPropia != null ? <option value={empresaPropia}>{empresa?.nombre || 'Empresa propia'} (propia)</option> : null}
+              {empresas.filter((emp) => Number(emp.id) !== empresaPropia).map((emp) => (
+                <option key={emp.id} value={Number(emp.id)}>{emp.nombre || `Empresa ${emp.id}`}</option>
+              ))}
+            </select>
+          </label>
+        ) : null}
       </div>
 
       <Card>

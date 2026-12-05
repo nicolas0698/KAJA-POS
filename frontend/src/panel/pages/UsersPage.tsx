@@ -304,12 +304,15 @@ export function UsersPage() {
       });
 
       /* La edicion legacy no guardaba la contraseña: se cambia por su endpoint. */
+      const empresaDestino = isDeveloper
+        ? (Number(editForm.empresaId || 0) || empresaFiltro || editando.empresa_id || undefined)
+        : undefined;
       if (editForm.password) {
-        await api.usuarios.cambiarPassword(editando.id, editForm.password);
+        await api.usuarios.cambiarPassword(editando.id, editForm.password, empresaDestino);
       }
 
       if (editForm.activo !== (Number(editando.activo) === 1)) {
-        await api.usuarios.cambiarEstado(editando.id, editForm.activo ? 1 : 0);
+        await api.usuarios.cambiarEstado(editando.id, editForm.activo ? 1 : 0, empresaDestino);
       }
 
       invalidarUsuarios();
@@ -352,7 +355,7 @@ export function UsersPage() {
     setGuardandoPassword(true);
     setErrorPassword(null);
     try {
-      await api.usuarios.cambiarPassword(passwordUsuario.id, password);
+      await api.usuarios.cambiarPassword(passwordUsuario.id, password, isDeveloper ? (passwordUsuario.empresa_id ?? empresaFiltro ?? undefined) : undefined);
       setPasswordUsuario(null);
       toast.ok('Contraseña actualizada');
     } catch (error) {
@@ -370,7 +373,7 @@ export function UsersPage() {
     const activar = Number(usuario.activo) !== 1;
     setCambiandoId(usuario.id);
     try {
-      await api.usuarios.cambiarEstado(usuario.id, activar ? 1 : 0);
+      await api.usuarios.cambiarEstado(usuario.id, activar ? 1 : 0, isDeveloper ? (usuario.empresa_id ?? empresaFiltro ?? undefined) : undefined);
       invalidarUsuarios();
       toast.ok(activar ? 'Usuario activado' : 'Usuario desactivado');
     } catch (error) {

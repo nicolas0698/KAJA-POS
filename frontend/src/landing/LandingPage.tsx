@@ -49,7 +49,7 @@ const SCREENS = [
     label: 'Factura DIAN',
     badge: 'Ticket Fiscal',
     icon: 'fa-receipt',
-    desc: 'Ticket térmico, cálculo automático de IVA (19%) y CUFE',
+    desc: 'Ticket térmico, IVA seleccionable (tasa de la empresa) y CUFE',
     component: InvoiceScreen
   }
 ];
@@ -65,7 +65,7 @@ const MODULES = [
     icon: 'fa-file-invoice-dollar',
     title: 'Facturacion',
     text: 'Generacion de facturas y vista directa para imprimir desde la pantalla.',
-    features: ['Facturas con IVA 19% automatico', 'Multiples metodos de pago', 'Anulacion con devolucion de stock', 'Ticket imprimible', 'Historial por caja y fecha']
+    features: ['Facturas con IVA seleccionable o sin IVA', 'Multiples metodos de pago', 'Anulacion con devolucion de stock', 'Ticket imprimible', 'Historial por caja y fecha']
   },
   {
     icon: 'fa-chart-column',
@@ -397,7 +397,7 @@ export function LandingPage() {
             <h2 className="mt-2 font-display text-2xl font-semibold text-white">KAJA unifica tu operacion</h2>
             <ul className="mt-4 space-y-2 text-sm text-slate-300">
               <li className="flex items-start gap-2"><i className="fa-solid fa-check mt-0.5 text-kaja-blue" aria-hidden="true" /> Inventario y alertas de stock en tiempo real</li>
-              <li className="flex items-start gap-2"><i className="fa-solid fa-check mt-0.5 text-kaja-blue" aria-hidden="true" /> Ventas rapidas con facturacion e IVA automatico</li>
+              <li className="flex items-start gap-2"><i className="fa-solid fa-check mt-0.5 text-kaja-blue" aria-hidden="true" /> Ventas rapidas con facturacion e IVA seleccionable</li>
               <li className="flex items-start gap-2"><i className="fa-solid fa-check mt-0.5 text-kaja-blue" aria-hidden="true" /> Reportes, top productos y exportacion a Excel</li>
               <li className="flex items-start gap-2"><i className="fa-solid fa-check mt-0.5 text-kaja-blue" aria-hidden="true" /> Roles y permisos por usuario y empresa</li>
             </ul>
@@ -809,3 +809,4 @@ export function LandingPage() {
     </div>
   );
 }
+

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, ApiError } from '../../lib/api';
 import type { MovimientoInventario } from '../../lib/types';
@@ -8,12 +8,28 @@ import { useAuth } from '../store/auth';
 import { Button, Card, Select, Spinner, useToast } from '../components/ui';
 
 export function AjusteInventarioPage() {
-  const { isGuest, isPrivileged, can } = useAuth();
+  const { empresa, isGuest, isPrivileged, can, isDeveloper } = useAuth();
   const toast = useToast();
   const queryClient = useQueryClient();
   const puede = !isGuest && (isPrivileged || can('INVENTARIO_AJUSTAR'));
 
-  const productosQuery = useProducts(!isGuest);
+  /* DESARROLLADOR TOTAL: ajustar inventario de otra empresa (empresa_id). */
+  const [empresaSel, setEmpresaSel] = useState<number | null>(null);
+  const empresasQuery = useQuery({
+    queryKey: ['empresas', 'lista'],
+    queryFn: api.empresas.listar,
+    enabled: isDeveloper && !isGuest,
+    staleTime: 60_000,
+    retry: 1
+  });
+  const empresas = empresasQuery.data || [];
+  const empresaPropia = empresa?.id != null ? Number(empresa.id) : null;
+  const eid = isDeveloper ? (empresaSel ?? empresaPropia ?? undefined) : undefined;
+
+  const productosQuery = useProducts(!isGuest, eid);
+
+  /* Cambiar de empresa resetea el producto seleccionado. */
+  useEffect(() => { setProductoId(''); }, [eid]);
   const productos = useMemo(() => productosQuery.data || [], [productosQuery.data]);
 
   const [productoId, setProductoId] = useState<number | ''>('');
@@ -28,8 +44,8 @@ export function AjusteInventarioPage() {
   const stockResultante = tipo === 'AUMENTAR' ? stockActual + cantidadNum : stockActual - cantidadNum;
 
   const kardexQuery = useQuery({
-    queryKey: ['products', 'movimientos', productoId],
-    queryFn: () => api.productos.movimientos(Number(productoId)),
+    queryKey: ['products', 'movimientos', productoId, eid ?? null],
+    queryFn: () => api.productos.movimientos(Number(productoId), eid),
     enabled: puede && productoId !== '',
     staleTime: 5_000
   });
@@ -50,7 +66,7 @@ export function AjusteInventarioPage() {
     const delta = tipo === 'AUMENTAR' ? cantidadNum : -cantidadNum;
     setEnviando(true);
     try {
-      const r = await api.inventario.ajuste(Number(productoId), delta, motivo || undefined);
+      const r = await api.inventario.ajuste(Number(productoId), delta, motivo || undefined, eid);
       toast.ok(r.mensaje || 'Ajuste aplicado');
       setCantidad('1'); setMotivo('');
       invalidar();
@@ -66,6 +82,21 @@ export function AjusteInventarioPage() {
       <div>
         <h1 className="text-2xl font-semibold text-white">Ajuste de inventario</h1>
         <p className="text-sm text-slate-400">Aumentar o descontar unidades de un producto específico. Queda registrado como movimiento <b>AJUSTE</b>.</p>
+        {isDeveloper ? (
+          <label className="mt-2 block">
+            <span className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-slate-400">Empresa</span>
+            <select
+              value={eid ?? ''}
+              onChange={(e) => setEmpresaSel(e.target.value ? Number(e.target.value) : null)}
+              className="h-9 rounded-kaja border border-slate-600/70 bg-slate-950/60 px-2 text-sm text-white"
+            >
+              {empresaPropia != null ? <option value={empresaPropia}>{empresa?.nombre || 'Empresa propia'} (propia)</option> : null}
+              {empresas.filter((emp) => Number(emp.id) !== empresaPropia).map((emp) => (
+                <option key={emp.id} value={Number(emp.id)}>{emp.nombre || `Empresa ${emp.id}`}</option>
+              ))}
+            </select>
+          </label>
+        ) : null}
       </div>
 
       <Card>

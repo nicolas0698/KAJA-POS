@@ -67,11 +67,19 @@ function esSinRed(error: unknown): boolean {
 /** Envio de una venta puntual. Lanza para que el llamador clasifique. */
 async function enviar(venta: VentaOffline): Promise<void> {
   await api.ventas.crear(
-    venta.items.map((item) => ({ producto_id: item.producto_id, cantidad: item.cantidad })),
+    venta.items.map((item) => ({
+      producto_id: item.producto_id,
+      cantidad: item.cantidad,
+      /* snapshot de precio: total tras sincronizar == ticket local */
+      precio_unitario: item.precio_unitario ?? item.precio
+    })),
     venta.metodo_pago,
     venta.caja,
     venta.pagos,
-    venta.client_uuid
+    venta.client_uuid,
+    /* IVA seleccionable: el backend no lo pone automaticamente; default false. */
+    venta.aplicar_iva ?? false,
+    venta.iva_tasa
   );
 }
 

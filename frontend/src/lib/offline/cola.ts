@@ -25,6 +25,9 @@ export interface VentaOfflineItem {
   cantidad: number;
   nombre?: string;
   precio?: number;
+  /* snapshot de precio al momento de la venta: se reenvia como precio_unitario
+     para que el total tras sincronizar coincida con el ticket local. */
+  precio_unitario?: number;
 }
 
 export interface VentaOffline {
@@ -39,6 +42,9 @@ export interface VentaOffline {
   subtotal: number;
   iva: number;
   total: number;
+  /* IVA seleccionable usado en el ticket local; se reenvia al sincronizar. */
+  aplicar_iva?: boolean;
+  iva_tasa?: number;
   estado: EstadoVentaOffline;
   intentos: number;
   ultimo_error?: string;

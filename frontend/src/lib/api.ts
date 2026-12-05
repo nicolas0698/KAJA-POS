@@ -258,62 +258,66 @@ export const api = {
     }>(`/reportes/resumen-dia${qs({ fecha })}`),
 
   productos: {
-    todos: async (): Promise<Producto[]> => {
-      const res = await request<Producto[] | Paged<Producto>>('/productos');
+    /* empresa_id opcional: SOLO el desarrollador puede apuntar a otra empresa
+       (backend empresaObjetivo); para el resto se ignora. */
+    todos: async (empresaId?: number | string | null): Promise<Producto[]> => {
+      const res = await request<Producto[] | Paged<Producto>>(`/productos${qs({ empresa_id: empresaId ?? undefined })}`);
       const lista = Array.isArray(res) ? res : res.data;
-      /* Respado local para que el SW sirva el catalogo cuando no haya red. */
-      void guardarSnapshotProductos(`${API_BASE}/productos`, lista);
+      /* Respado local para que el SW sirva el catalogo cuando no haya red.
+         NO se sobrescribe si se apunta a otra empresa (desarrollador). */
+      if (empresaId == null) void guardarSnapshotProductos(`${API_BASE}/productos`, lista);
       return lista;
     },
-    crear: (data: ProductoInput) =>
+    crear: (data: ProductoInput, empresaId?: number | string | null) =>
       request<{ mensaje: string; id: number; codigo: string }>('/productos', {
         method: 'POST',
-        body: data
+        body: { ...data, empresa_id: empresaId ?? undefined }
       }),
-    actualizar: (id: number, data: Partial<ProductoInput>) =>
-      request<{ mensaje: string }>(`/productos/${id}`, { method: 'PUT', body: data }),
-    eliminar: (id: number, forzar = false) =>
-      request<{ mensaje: string }>(`/productos/${id}${forzar ? '?forzar=1' : ''}`, {
+    actualizar: (id: number, data: Partial<ProductoInput>, empresaId?: number | string | null) =>
+      request<{ mensaje: string }>(`/productos/${id}`, { method: 'PUT', body: { ...data, empresa_id: empresaId ?? undefined } }),
+    eliminar: (id: number, forzar = false, empresaId?: number | string | null) =>
+      request<{ mensaje: string }>(`/productos/${id}${qs({ forzar: forzar ? 1 : undefined, empresa_id: empresaId ?? undefined })}`, {
         method: 'DELETE'
       }),
-    eliminarMasivo: (opciones: { ids?: number[]; definitivo?: boolean; todos?: boolean; confirmar?: string }) =>
+    eliminarMasivo: (opciones: { ids?: number[]; definitivo?: boolean; todos?: boolean; confirmar?: string }, empresaId?: number | string | null) =>
       request<{ mensaje: string; procesados?: number; noEncontrados?: number }>('/productos/eliminar-masivo', {
         method: 'POST',
-        body: opciones
+        body: { ...opciones, empresa_id: empresaId ?? undefined }
       }),
-    importar: (archivoBase64: string) =>
+    importar: (archivoBase64: string, empresaId?: number | string | null) =>
       request<{
         mensaje: string;
         creados: number;
         actualizados: number;
         omitidos: number;
         errores: Array<{ fila: number | string; mensaje: string }>;
-      }>('/productos/importar', { method: 'POST', body: { archivo: archivoBase64 } }),
-    movimientos: (id: number) => request<{ data: MovimientoInventario[] }>(`/productos/${id}/movimientos`),
-    plantilla: () => downloadFile('/productos/plantilla', 'plantilla-productos.xlsx'),
-    scanner: (codigo: string) =>
-      request<Record<string, unknown>>('/productos/scanner', { method: 'POST', body: { codigo } })
+      }>('/productos/importar', { method: 'POST', body: { archivo: archivoBase64, empresa_id: empresaId ?? undefined } }),
+    movimientos: (id: number, empresaId?: number | string | null) =>
+      request<{ data: MovimientoInventario[] }>(`/productos/${id}/movimientos${qs({ empresa_id: empresaId ?? undefined })}`),
+    plantilla: (empresaId?: number | string | null) => downloadFile(`/productos/plantilla${qs({ empresa_id: empresaId ?? undefined })}`, 'plantilla-productos.xlsx'),
+    scanner: (codigo: string, empresaId?: number | string | null) =>
+      request<Record<string, unknown>>('/productos/scanner', { method: 'POST', body: { codigo, empresa_id: empresaId ?? undefined } })
   },
 
   categorias: {
-    listar: (activo?: number) =>
-      request<Categoria[] | { data: Categoria[] }>(`/categorias${qs({ activo })}`).then((res) =>
+    listar: (activo?: number, empresaId?: number | string | null) =>
+      request<Categoria[] | { data: Categoria[] }>(`/categorias${qs({ activo, empresa_id: empresaId ?? undefined })}`).then((res) =>
         Array.isArray(res) ? res : res?.data || []
       ),
-    crear: (nombre: string, icono?: string) =>
+    crear: (nombre: string, icono?: string, empresaId?: number | string | null) =>
       request<{ mensaje: string; data: Categoria }>('/categorias', {
         method: 'POST',
-        body: { nombre, icono }
+        body: { nombre, icono, empresa_id: empresaId ?? undefined }
       }),
-    actualizar: (id: number, nombre: string, icono?: string) =>
+    actualizar: (id: number, nombre: string, icono?: string, empresaId?: number | string | null) =>
       request<{ mensaje: string }>(`/categorias/${id}`, {
         method: 'PUT',
-        body: { nombre, icono }
+        body: { nombre, icono, empresa_id: empresaId ?? undefined }
       }),
-    cambiarEstado: (id: number, activo: number) =>
+    cambiarEstado: (id: number, activo: number, empresaId?: number | string | null) =>
       request<{ mensaje: string }>(`/categorias/${id}/estado`, {
         method: 'PATCH',
-        body: { activo }
+        body: { activo, empresa_id: empresaId ?? undefined }
       })
   },
 
@@ -326,11 +330,14 @@ export const api = {
       metodo_pago: string,
       caja?: string,
       pagos?: Array<{ metodo_pago: string; monto: number }>,
-      client_uuid?: string
+      client_uuid?: string,
+      /* IVA seleccionable / no automatico: si no se envia, no se aplica. */
+      aplicar_iva?: boolean,
+      iva_tasa?: number
     ) =>
       request<{ mensaje: string; data: Venta; duplicada?: boolean }>('/ventas', {
         method: 'POST',
-        body: { items, metodo_pago, caja, pagos, client_uuid }
+        body: { items, metodo_pago, caja, pagos, client_uuid, aplicar_iva, iva_tasa }
       }),
     listar: (params: Record<string, unknown> = {}) =>
       request<Paged<Venta>>(`/ventas${qs(params)}`),
@@ -358,9 +365,9 @@ export const api = {
     abrirMesa: (mesaNumero: number) =>
       request<{ mensaje: string; data: Preventa }>(`/preventas/mesas/${mesaNumero}/abrir`, { method: 'POST' }),
     obtener: (id: number) => request<Preventa>(`/preventas/${id}`),
-    editar: (id: number, body: { items?: PreventaItemInput[]; notas?: string | null }) =>
+    editar: (id: number, body: { items?: PreventaItemInput[]; notas?: string | null; aplicar_iva?: boolean }) =>
       request<{ mensaje: string; data: Preventa }>(`/preventas/${id}`, { method: 'PUT', body }),
-    cerrar: (id: number, body: { metodo_pago?: string; pagos?: Array<{ metodo_pago: string; monto: number }>; caja?: string }) =>
+    cerrar: (id: number, body: { metodo_pago?: string; pagos?: Array<{ metodo_pago: string; monto: number }>; caja?: string; aplicar_iva?: boolean }) =>
       request<{ mensaje: string; data: Preventa; venta: Venta; facturacion?: unknown }>(
         `/preventas/${id}/cerrar`, { method: 'POST', body }
       ),
@@ -375,17 +382,18 @@ export const api = {
       fecha_compra?: string;
       notas?: string;
       items: Array<{ producto_id: number; cantidad: number; precio_compra?: number }>;
+      empresa_id?: number | string | null;
     }) => request<{ mensaje: string; data: unknown }>('/compras', { method: 'POST', body: data }),
-    listar: () => request<{ data: unknown[] }>('/compras'),
-    obtener: (id: number) => request<unknown>(`/compras/${id}`)
+    listar: (empresaId?: number | string | null) => request<{ data: unknown[] }>(`/compras${qs({ empresa_id: empresaId ?? undefined })}`),
+    obtener: (id: number, empresaId?: number | string | null) => request<unknown>(`/compras/${id}${qs({ empresa_id: empresaId ?? undefined })}`)
   },
 
   /* AJUSTE DE INVENTARIO: aumentar o descontar N unidades de un producto. */
   inventario: {
-    ajuste: (producto_id: number, delta: number, motivo?: string) =>
+    ajuste: (producto_id: number, delta: number, motivo?: string, empresa_id?: number | string | null) =>
       request<{ mensaje: string; data: unknown }>('/inventario/ajuste', {
         method: 'POST',
-        body: { producto_id, delta, motivo }
+        body: { producto_id, delta, motivo, empresa_id: empresa_id ?? undefined }
       })
   },
 
@@ -438,10 +446,10 @@ export const api = {
       request<{ mensaje: string; data: Usuario }>('/usuarios', { method: 'POST', body: data }),
     actualizar: (id: number, data: Record<string, unknown>) =>
       request<{ mensaje: string; data: Usuario }>(`/usuarios/${id}`, { method: 'PUT', body: data }),
-    cambiarEstado: (id: number, activo: number) =>
-      request<{ mensaje: string }>(`/usuarios/${id}/estado`, { method: 'PATCH', body: { activo } }),
-    cambiarPassword: (id: number, password: string) =>
-      request<{ mensaje: string }>(`/usuarios/${id}/password`, { method: 'PATCH', body: { password } }),
+    cambiarEstado: (id: number, activo: number, empresa_id?: number | string | null) =>
+      request<{ mensaje: string }>(`/usuarios/${id}/estado`, { method: 'PATCH', body: { activo, empresa_id: empresa_id ?? undefined } }),
+    cambiarPassword: (id: number, password: string, empresa_id?: number | string | null) =>
+      request<{ mensaje: string }>(`/usuarios/${id}/password`, { method: 'PATCH', body: { password, empresa_id: empresa_id ?? undefined } }),
     eliminar: (id: number, empresaId?: number) =>
       request<{ mensaje: string }>(`/usuarios/${id}`, {
         method: 'DELETE',

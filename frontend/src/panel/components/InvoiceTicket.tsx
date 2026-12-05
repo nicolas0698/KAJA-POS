@@ -170,7 +170,7 @@ export function InvoiceTicket({
           <strong>{formatMoney(subtotal)}</strong>
         </div>
         <div className="flex justify-between">
-          <span>IVA ({Number(factura.iva_tasa || 19)}%)</span>
+          <span>{Number(factura.iva_tasa ?? 19) === 0 && Number(factura.iva || 0) === 0 ? 'Sin IVA' : `IVA (${Number(factura.iva_tasa ?? 19)}%)`}</span>
           <strong>{formatMoney(iva)}</strong>
         </div>
         <div className="mt-2 flex items-baseline justify-between border-t-2 border-slate-600/80 pt-2 text-lg sm:text-2xl font-black text-kaja-yellow font-mono">

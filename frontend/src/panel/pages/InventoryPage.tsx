@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, ApiError } from '../../lib/api';
 import type { Categoria, MovimientoInventario, Producto } from '../../lib/types';
 import { formatDateTime, formatMoney, formatNumber, toNumber } from '../../lib/format';
@@ -126,7 +126,7 @@ function formDesdeProducto(producto: Producto): FormProducto {
 }
 
 export function InventoryPage() {
-  const { empresa, role, user, isGuest, isPrivileged, isPro, can } = useAuth();
+  const { empresa, role, user, isGuest, isPrivileged, isPro, can, isDeveloper } = useAuth();
   const toast = useToast();
   const queryClient = useQueryClient();
 
@@ -139,8 +139,23 @@ export function InventoryPage() {
     : user?.nombre || user?.username || user?.usuario || 'Usuario';
   const rolLabel = isGuest ? 'INVITADO' : String(role || 'USUARIO');
 
-  const productosQuery = useProducts(!isGuest);
-  const categoriasQuery = useCategories(!isGuest);
+  /* DESARROLLADOR TOTAL: puede elegir OTRA empresa para ver/gestionar su
+     inventario. empresaSel=null -> la empresa propia. eid se envia como
+     empresa_id; el backend solo lo honra para desarrollador. */
+  const [empresaSel, setEmpresaSel] = useState<number | null>(null);
+  const empresasQuery = useQuery({
+    queryKey: ['empresas', 'lista'],
+    queryFn: api.empresas.listar,
+    enabled: isDeveloper && !isGuest,
+    staleTime: 60_000,
+    retry: 1
+  });
+  const empresas = empresasQuery.data || [];
+  const empresaPropia = empresa?.id != null ? Number(empresa.id) : null;
+  const eid = isDeveloper ? (empresaSel ?? empresaPropia ?? undefined) : undefined;
+
+  const productosQuery = useProducts(!isGuest, eid);
+  const categoriasQuery = useCategories(!isGuest, eid);
 
   const productos = useMemo(() => productosQuery.data || [], [productosQuery.data]);
   const categorias = useMemo(() => categoriasQuery.data || [], [categoriasQuery.data]);
@@ -287,7 +302,7 @@ export function InventoryPage() {
 
       setBarcodeStatus({ texto: 'Procesando...', tono: 'warn' });
       try {
-        const resultado = await api.productos.scanner(limpio);
+        const resultado = await api.productos.scanner(limpio, eid);
         const ok = Boolean((resultado as { exito?: boolean }).exito);
         if (ok) {
           const nombre = String((resultado as { nombre?: string }).nombre || '');
@@ -342,7 +357,7 @@ export function InventoryPage() {
     setKardexData([]);
     setKardexLoading(true);
     try {
-      const respuesta = await api.productos.movimientos(Number(producto.id));
+      const respuesta = await api.productos.movimientos(Number(producto.id), eid);
       setKardexData(respuesta.data || []);
     } catch {
       toast.error('No se pudo cargar el kardex del producto.');
@@ -393,10 +408,10 @@ export function InventoryPage() {
     setGuardando(true);
     try {
       if (productoEditando?.id) {
-        await api.productos.actualizar(productoEditando.id, payload);
+        await api.productos.actualizar(productoEditando.id, payload, eid);
         toast.ok('Producto actualizado correctamente');
       } else {
-        await api.productos.crear(payload);
+        await api.productos.crear(payload, eid);
         toast.ok('Producto registrado correctamente');
       }
       setProductoModalOpen(false);
@@ -427,10 +442,10 @@ export function InventoryPage() {
 
     try {
       if (inactivo) {
-        await api.productos.eliminar(id, true);
+        await api.productos.eliminar(id, true, eid);
         toast.ok('Producto eliminado definitivamente');
       } else {
-        await api.productos.eliminar(id);
+        await api.productos.eliminar(id, false, eid);
         toast.ok('Producto desactivado (conserva su historial)');
       }
       if (inactivo) localStorage.setItem('kajaProductos', '[]');
@@ -515,7 +530,7 @@ export function InventoryPage() {
         definitivo: opciones.definitivo,
         todos: opciones.todos,
         confirmar
-      });
+      }, eid);
       toast.ok(respuesta.mensaje || 'Operación completada');
       limpiarSeleccion();
       refrescar();
@@ -534,7 +549,7 @@ export function InventoryPage() {
     if (!nombre) return;
     setCreandoCategoria(true);
     try {
-      await api.categorias.crear(nombre, inferCategoryIcon(nombre));
+      await api.categorias.crear(nombre, inferCategoryIcon(nombre), eid);
       setNuevaCategoria('');
       toast.ok('Categoría creada correctamente');
       refrescar();
@@ -550,7 +565,7 @@ export function InventoryPage() {
     const nombre = categoriaEditandoNombre.trim();
     if (!nombre) return;
     try {
-      await api.categorias.actualizar(categoriaEditandoId, nombre, inferCategoryIcon(nombre));
+      await api.categorias.actualizar(categoriaEditandoId, nombre, inferCategoryIcon(nombre), eid);
       setCategoriaEditandoId(null);
       setCategoriaEditandoNombre('');
       toast.ok('Categoría actualizada correctamente');
@@ -563,7 +578,7 @@ export function InventoryPage() {
   const desactivarCategoria = async (categoria: Categoria) => {
     if (!window.confirm(`¿Deseas desactivar la categoría "${categoria.nombre}"?`)) return;
     try {
-      await api.categorias.cambiarEstado(categoria.id, 0);
+      await api.categorias.cambiarEstado(categoria.id, 0, eid);
       toast.ok('Categoría desactivada');
       refrescar();
     } catch (error) {
@@ -590,7 +605,7 @@ export function InventoryPage() {
     setImportando(true);
     try {
       const base64 = await leerComoBase64(archivo);
-      const respuesta = await api.productos.importar(base64);
+      const respuesta = await api.productos.importar(base64, eid);
       const creados = Number(respuesta.creados || 0);
       const actualizados = Number(respuesta.actualizados || 0);
       const omitidos = Number(respuesta.omitidos || 0);
@@ -624,7 +639,7 @@ export function InventoryPage() {
 
   const descargarPlantilla = async () => {
     try {
-      await api.productos.plantilla();
+      await api.productos.plantilla(eid);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'No se pudo descargar la plantilla');
     }
@@ -645,6 +660,27 @@ export function InventoryPage() {
           </div>
           <h1 className="mt-1 text-2xl font-semibold text-white">Inventario</h1>
           <p className="text-sm text-slate-400">Productos registrados en la empresa</p>
+          {/* DESARROLLADOR TOTAL: elegir otra empresa para ver/gestionar su inventario */}
+          {isDeveloper ? (
+            <label className="mt-2 block">
+              <span className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-slate-400">Empresa</span>
+              <select
+                value={eid ?? ''}
+                onChange={(e) => setEmpresaSel(e.target.value ? Number(e.target.value) : null)}
+                className="h-9 rounded-kaja border border-slate-600/70 bg-slate-950/60 px-2 text-sm text-white"
+              >
+                {empresaPropia != null ? <option value={empresaPropia}>{empresa?.nombre || 'Empresa propia'} (propia)</option> : null}
+                {empresas
+                  .filter((emp) => Number(emp.id) !== empresaPropia)
+                  .map((emp) => (
+                    <option key={emp.id} value={Number(emp.id)}>
+                      {emp.nombre || `Empresa ${emp.id}`}{emp.nit ? ` · ${emp.nit}` : ''}
+                    </option>
+                  ))}
+              </select>
+              <span className="mt-1 block text-[11px] text-slate-500">Gestionando inventario de: {empresas.find((emp) => Number(emp.id) === Number(eid))?.nombre || empresa?.nombre || `Empresa ${eid}`}</span>
+            </label>
+          ) : null}
         </div>
 
         <div className="flex flex-wrap items-center gap-2">

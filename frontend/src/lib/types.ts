@@ -168,6 +168,13 @@ export interface Venta {
   usuario_nombre?: string | null;
   detalles?: VentaDetalle[];
   pagos?: Array<{ metodo_pago: string; monto: number | string }>;
+  /** IVA seleccionable usado en esta venta. */
+  aplicar_iva?: number | boolean;
+}
+
+export interface VentaPago {
+  metodo_pago: string;
+  monto: number;
 }
 
 export interface VentaItemInput {
@@ -212,6 +219,8 @@ export interface Preventa {
   subtotal: number | string;
   iva: number | string;
   iva_tasa?: number | string;
+  /** IVA seleccionable: 1/true = aplica IVA; 0/false = sin IVA. */
+  aplicar_iva?: number | boolean;
   total: number | string;
   venta_id?: number | null;
   notas?: string | null;

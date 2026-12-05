@@ -209,7 +209,7 @@ function buildInvoicePrintHtml(
 
       <div class="ticket-summary">
         <div><span>Subtotal base gravable</span><strong>${formatMoney(subtotal)}</strong></div>
-        <div><span>IVA (${Number(factura.iva_tasa || 19)}%)</span><strong>${formatMoney(iva)}</strong></div>
+        <div><span>IVA (${Number(factura.iva_tasa ?? 19)}%)</span><strong>${formatMoney(iva)}</strong></div>
         <div class="total"><span>TOTAL A PAGAR</span><strong>${formatMoney(total)}</strong></div>
       </div>
 
@@ -269,7 +269,7 @@ export function exportInvoiceCsv(factura: Partial<Venta>): void {
     csv += `${index + 1};"${item.nombre_producto || ''}";${cantidad};${precio};${precio * cantidad}\n`;
   });
   csv += `\n;;Subtotal:;${Number(factura.subtotal || 0)}\n`;
-  csv += `;;IVA (${Number(factura.iva_tasa || 19)}%):;${Number(factura.iva || 0)}\n`;
+  csv += `;;IVA (${Number(factura.iva_tasa ?? 19)}%):;${Number(factura.iva || 0)}\n`;
   csv += `;;Total:;${Number(factura.total || 0)}\n`;
 
   downloadBlob(new Blob([csv], { type: 'text/csv;charset=utf-8;' }), `factura-${numero}.csv`);
