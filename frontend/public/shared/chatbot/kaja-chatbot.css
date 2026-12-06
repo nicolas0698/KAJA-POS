@@ -2,7 +2,7 @@
    ASISTENTE VIRTUAL KAJA (widget flotante)
    Se carga en la pagina publica y en el panel interno.
    ========================================================================== */
-.kaja-chat { position: fixed; right: 20px; bottom: 20px; z-index: 9999; font-family: inherit; }
+.kaja-chat { position: fixed; right: 20px; bottom: 20px; z-index: 40; font-family: inherit; }
 
 /* --- Boton flotante: una sola burbuja circular, sin texto --- */
 .kaja-chat-fab {

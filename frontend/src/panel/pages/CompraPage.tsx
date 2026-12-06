@@ -128,7 +128,7 @@ export function CompraPage() {
   if (!puedeVerCompras) return <div className="kaja-panel p-6 text-sm text-red-200">No tienes permiso para ver facturas de compra.</div>;
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-5 pb-24">
       <div>
         <h1 className="text-2xl font-semibold text-white">Factura de compra</h1>
         <p className="text-sm text-slate-400">
@@ -207,7 +207,7 @@ export function CompraPage() {
       ) : null}
 
       {/* Historial + detalle qué se compró */}
-      <Card>
+      <Card className="pb-6 pr-24">
         <h3 className="mb-3 text-base font-semibold text-white">Facturas de compra recientes</h3>
         <div className="max-h-[30vh] overflow-y-auto text-sm">
           {compras.map((c) => (
@@ -215,7 +215,7 @@ export function CompraPage() {
               <span className="truncate">{String(c.proveedor || '—')} · {String(c.numero_factura || '')}</span>
               <span className="flex shrink-0 items-center gap-2">
                 <span className="text-slate-400">{formatMoney(Number(c.total || 0))}</span>
-                <Button size="sm" variant="secondary" onClick={() => setCompraSeleccionadaId(Number(c.id))}>Ver</Button>
+                <Button size="sm" variant="secondary" className="relative z-50" onClick={() => setCompraSeleccionadaId(Number(c.id))}>Ver</Button>
               </span>
             </div>
           ))}
