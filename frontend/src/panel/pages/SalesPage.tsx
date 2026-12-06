@@ -111,6 +111,9 @@ export function SalesPage() {
      ADMINISTRADOR + desarrollador) y ya NO borra fisicamente: la pasa a
      estado ANULADA con el stock devuelto. */
   const puedeEliminar = !isGuest && (isDeveloper || String(role || '').toUpperCase() === 'ADMINISTRADOR');
+  /* CIERRE DE CAJA DIARIO + ARQUEO: solo ADMINISTRADOR + desarrollador.
+     El CAJERO no ve ni puede hacer arqueo/cierre (el backend lo exige 403). */
+  const esAdminCierre = !isGuest && (isDeveloper || String(role || '').toUpperCase() === 'ADMINISTRADOR');
 
   const usuarioLabel = isGuest
     ? 'Invitado'
@@ -151,6 +154,7 @@ export function SalesPage() {
   const [exportando, setExportando] = useState(false);
   const [fullscreen, setFullscreen] = useState(false);
   const [arqueoOpen, setArqueoOpen] = useState(false);
+  const [cerrandoCaja, setCerrandoCaja] = useState(false);
 
   const [desde, setDesde] = useState(hoy);
   const [hasta, setHasta] = useState(hoy);
@@ -1207,23 +1211,52 @@ export function SalesPage() {
         <section className="kaja-panel p-4">
           <div className="mb-3 flex items-center justify-between gap-2">
             <h2 className="text-base font-bold text-white">Reporte diario</h2>
-            <div className="flex items-center gap-2">
-              <Button
-                size="sm"
-                variant="gold"
-                disabled={!puedeCrear || !puedeVer}
-                onClick={() => {
-                  if (colaHoy.pendientes > 0) {
-                    toast.warn(
-                      `Tienes ${colaHoy.pendientes} venta(s) sin sincronizar. Espera a que se envíen antes del arqueo.`
-                    );
-                    return;
-                  }
-                  setArqueoOpen(true);
-                }}
-              >
-                <i className="fa-solid fa-cash-register text-kaja-bg" aria-hidden="true" /> Arqueo del día
-              </Button>
+            <div className="flex flex-wrap items-center gap-2">
+              {/* CIERRE DE CAJA DIARIO + ARQUEO: solo admin */}
+              {esAdminCierre ? (
+                <>
+                  <Button
+                    size="sm"
+                    variant="gold"
+                    disabled={!puedeVer}
+                    onClick={() => {
+                      if (colaHoy.pendientes > 0) {
+                        toast.warn(
+                          `Tienes ${colaHoy.pendientes} venta(s) sin sincronizar. Espera a que se envíen antes del arqueo.`
+                        );
+                        return;
+                      }
+                      setArqueoOpen(true);
+                    }}
+                  >
+                    <i className="fa-solid fa-cash-register text-kaja-bg" aria-hidden="true" /> Arqueo del día
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    loading={cerrandoCaja}
+                    disabled={cerrandoCaja || !puedeVer}
+                    onClick={async () => {
+                      if (colaHoy.pendientes > 0) {
+                        toast.warn(`Tienes ${colaHoy.pendientes} venta(s) sin sincronizar. Espera antes del cierre diario.`);
+                        return;
+                      }
+                      setCerrandoCaja(true);
+                      try {
+                        const r = await api.caja.cierre();
+                        toast.ok(r.mensaje || 'Cierre diario registrado');
+                        queryClient.invalidateQueries({ queryKey: ['caja'] });
+                      } catch (e) {
+                        toast.error(e instanceof Error ? e.message : 'No se pudo registrar el cierre diario');
+                      } finally {
+                        setCerrandoCaja(false);
+                      }
+                    }}
+                  >
+                    <i className="fa-solid fa-lock" aria-hidden="true" /> Cierre diario
+                  </Button>
+                </>
+              ) : null}
               <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Hoy</span>
             </div>
           </div>

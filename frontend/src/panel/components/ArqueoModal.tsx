@@ -5,7 +5,11 @@ import { formatMoney, toNumber, todayISO } from '../../lib/format';
 import { Button, Modal, Spinner, useToast } from '../components/ui';
 
 /* =========================================================================
-   ARQUEO DEL DÕA ó conteo fÌsico, diferencia y ticket 80 mm.
+   ARQUEO / CIERRE DE CAJA DEL D√çA ‚Äî versi√≥n sencilla.
+   Por defecto solo pide UN campo: efectivo contado. Muestra esperado vs
+   contado vs diferencia. Lo avanzado (base inicial, ingresos/egresos,
+   conteo por denominaci√≥n, otro d√≠a) va colapsado en "Opciones avanzadas".
+   SOLO admin (el backend lo exige). No borra nada.
    ========================================================================= */
 export interface ArqueoDia {
   fecha: string;
@@ -97,7 +101,7 @@ export function ArqueoModal({
   const devoluciones = preview?.devoluciones ?? 0;
   const esperado = base + totalEfectivo + ing - egr - devoluciones;
 
-  // Conteo por denominaciÛn.
+  // Conteo por denominaci√≥n (opcional, en "Opciones avanzadas").
   const contadoDenom = useMemo(() => {
     let suma = 0;
     const lista: Array<{ valor: number; cantidad: number }> = [];
@@ -111,7 +115,10 @@ export function ArqueoModal({
     return { suma, lista };
   }, [cantidades]);
 
-  const efectivoContado = contadoDenom.suma > 0 ? contadoDenom.suma : (contadoManual.trim() !== '' ? toNumber(contadoManual) : null);
+  // Por defecto solo hace falta el total de efectivo contado.
+  const efectivoContado = contadoDenom.suma > 0
+    ? contadoDenom.suma
+    : (contadoManual.trim() !== '' ? toNumber(contadoManual) : null);
   const diferencia = efectivoContado === null ? null : efectivoContado - esperado;
 
   const r2 = (n: number) => Math.round(n * 100) / 100;
@@ -172,7 +179,7 @@ export function ArqueoModal({
   };
 
   return (
-    <Modal open={open} title="Arqueo del dÌa" onClose={onClose} size="lg"
+    <Modal open={open} title="Cerrar caja / Arqueo del d√≠a" onClose={onClose} size="lg"
       footer={
         <>
           <Button variant="secondary" onClick={onClose} disabled={guardando}>Cancelar</Button>
@@ -184,9 +191,10 @@ export function ArqueoModal({
       }
     >
       <div className="space-y-4">
+        {/* D√≠a (sencillo: hoy por defecto) */}
         <div className="flex flex-wrap items-end gap-3">
           <label className="text-xs font-semibold uppercase tracking-wide text-slate-400">
-            DÌa
+            D√≠a
             <input
               type="date"
               value={dia}
@@ -194,11 +202,10 @@ export function ArqueoModal({
               className="mt-1 block h-9 rounded-kaja border border-slate-600/70 bg-slate-950/60 px-2 text-sm text-white focus:border-kaja-blue focus:outline-none"
             />
           </label>
-          <Button variant="secondary" size="sm" onClick={() => void cargarPreview()}>Recalcular</Button>
-          {cargando ? <span className="flex items-center gap-2 text-xs text-slate-400"><Spinner className="h-4 w-4" /> CalculandoÖ</span> : null}
+          {cargando ? <span className="flex items-center gap-2 text-xs text-slate-400"><Spinner className="h-4 w-4" /> Calculando‚Ä¶</span> : null}
         </div>
 
-        {/* Resumen del servidor */}
+        {/* Resumen r√°pido del d√≠a */}
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
           <Resumen titulo="Facturas" valor={String(preview?.ventas ?? 0)} />
           <Resumen titulo="Total vendido" valor={formatMoney(preview?.total_general ?? 0)} accent />
@@ -206,83 +213,100 @@ export function ArqueoModal({
           <Resumen titulo="Devoluciones" valor={formatMoney(devoluciones)} />
         </div>
 
-        {/* Pagos por mÈtodo */}
-        <div className="rounded-kaja border border-slate-700/60 bg-slate-950/40 p-3">
-          <div className="mb-2 text-[11px] font-bold uppercase tracking-wide text-slate-400">Ventas por mÈtodo (dÌa)</div>
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-            {PAGOS_LABEL.map(([k, label]) => (
-              <div key={k} className="flex items-center justify-between rounded border border-slate-800/70 bg-slate-900/40 px-2 py-1.5 text-xs">
-                <span className="text-slate-400">{label}</span>
-                <b className="tabular-nums text-slate-100">{formatMoney(preview?.pagos?.[k] ?? (k === 'EFECTIVO' ? preview?.total_efectivo : k === 'NEQUI' ? preview?.total_nequi : k === 'TARJETA' ? preview?.total_tarjeta : 0) ?? 0)}</b>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        {/* Base + ingresos/egresos */}
-        <div className="grid gap-3 sm:grid-cols-3">
-          <Campo label="Base inicial (fondo de caja)" value={baseInicial} onChange={setBaseInicial} />
-          <Campo label="+ Ingresos de efectivo" value={ingresos} onChange={setIngresos} />
-          <Campo label="- Egresos de efectivo" value={egresos} onChange={setEgresos} />
-        </div>
-
-        {/* Conteo por denominaciones */}
-        <div className="rounded-kaja border border-slate-700/60 bg-slate-950/40 p-3">
-          <div className="mb-2 flex items-center justify-between">
-            <span className="text-[11px] font-bold uppercase tracking-wide text-slate-400">Conteo de efectivo por denominaciÛn</span>
-            <span className="text-xs tabular-nums text-kaja-yellow">Total: {formatMoney(contadoDenom.suma)}</span>
-          </div>
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
-            {DENOMINACIONES.map((valor) => (
-              <label key={valor} className="flex items-center justify-between gap-2 rounded border border-slate-800/70 bg-slate-900/40 px-2 py-1.5 text-xs">
-                <span className="tabular-nums text-slate-400">{formatMoney(valor)}</span>
-                <input
-                  type="number"
-                  min={0}
-                  inputMode="numeric"
-                  value={cantidades[valor] || ''}
-                  placeholder="0"
-                  onChange={(e) => setCantidades((prev) => ({ ...prev, [valor]: e.target.value }))}
-                  className="w-16 rounded border border-slate-600/70 bg-slate-950/60 px-2 py-1 text-right tabular-nums text-white focus:border-kaja-blue focus:outline-none"
-                />
-              </label>
-            ))}
-          </div>
-          <label className="mt-3 block text-[11px] font-semibold uppercase tracking-wide text-slate-400">
-            Öo escribe el efectivo contado total
+        {/* PASO √öNICO: efectivo contado */}
+        <div className="rounded-kaja border border-slate-700/60 bg-slate-950/40 p-3 space-y-3">
+          <label className="block text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+            Efectivo contado en caja
             <input
               type="number"
               min={0}
+              step={1}
+              inputMode="numeric"
               value={contadoManual}
               disabled={contadoDenom.suma > 0}
-              placeholder={contadoDenom.suma > 0 ? 'Usando conteo por denominaciÛn' : 'Efectivo contado'}
+              placeholder={contadoDenom.suma > 0 ? 'Usando conteo por denominaci√≥n' : '0'}
               onChange={(e) => setContadoManual(e.target.value)}
-              className="mt-1 block h-9 w-full max-w-xs rounded-kaja border border-slate-600/70 bg-slate-950/60 px-2 text-sm text-white focus:border-kaja-blue focus:outline-none disabled:opacity-50"
+              className="mt-1 block h-11 w-full rounded-kaja border border-slate-600/70 bg-slate-950/60 px-3 text-lg tabular-nums text-white focus:border-kaja-blue focus:outline-none disabled:opacity-50"
             />
           </label>
+
+          {/* Diferencia clara */}
+          <div className="grid grid-cols-3 gap-2">
+            <Resumen titulo="Esperado en caja" valor={formatMoney(r2(esperado))} accent />
+            <Resumen titulo="Contado" valor={efectivoContado === null ? '‚Äî' : formatMoney(r2(efectivoContado))} />
+            <Resumen
+              titulo="Diferencia"
+              valor={diferencia === null ? '‚Äî' : formatMoney(r2(diferencia))}
+              tono={diferencia === null ? 'slate' : diferencia < 0 ? 'red' : diferencia > 0 ? 'green' : 'slate'}
+            />
+          </div>
         </div>
 
-        {/* Diferencia */}
-        <div className="grid grid-cols-3 gap-2">
-          <Resumen titulo="Esperado en caja" valor={formatMoney(r2(esperado))} accent />
-          <Resumen titulo="Contado" valor={efectivoContado === null ? 'ó' : formatMoney(r2(efectivoContado))} />
-          <Resumen
-            titulo="Diferencia"
-            valor={diferencia === null ? 'ó' : formatMoney(r2(diferencia))}
-            tono={diferencia === null ? 'slate' : diferencia < 0 ? 'red' : diferencia > 0 ? 'green' : 'slate'}
-          />
-        </div>
-
+        {/* Notas (opcional) */}
         <label className="block text-[11px] font-semibold uppercase tracking-wide text-slate-400">
-          Notas del arqueo
+          Notas (opcional)
           <textarea
             value={notas}
             onChange={(e) => setNotas(e.target.value)}
             rows={2}
-            placeholder="Ej.: faltÛ cambio, venta anulada, propina retiradaÖ"
+            placeholder="Ej.: falt√≥ cambio, propina retirada‚Ä¶"
             className="mt-1 block w-full rounded-kaja border border-slate-600/70 bg-slate-950/60 px-3 py-2 text-sm text-white placeholder:text-slate-500 focus:border-kaja-blue focus:outline-none"
           />
         </label>
+
+        {/* ===================== OPCIONES AVANZADAS (colapsadas) ===================== */}
+        <details className="rounded-kaja border border-slate-700/60 bg-slate-950/30 p-3">
+          <summary className="cursor-pointer text-[11px] font-bold uppercase tracking-wide text-slate-400">
+            Opciones avanzadas
+          </summary>
+
+          <div className="mt-3 space-y-3">
+            {/* Base + ingresos/egresos */}
+            <div className="grid gap-3 sm:grid-cols-3">
+              <Campo label="Base inicial (fondo de caja)" value={baseInicial} onChange={setBaseInicial} />
+              <Campo label="+ Ingresos de efectivo" value={ingresos} onChange={setIngresos} />
+              <Campo label="- Egresos de efectivo" value={egresos} onChange={setEgresos} />
+            </div>
+
+            {/* Ventas por m√©todo */}
+            <div className="rounded-kaja border border-slate-700/60 bg-slate-950/40 p-3">
+              <div className="mb-2 text-[11px] font-bold uppercase tracking-wide text-slate-400">Ventas por m√©todo (d√≠a)</div>
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                {PAGOS_LABEL.map(([k, label]) => (
+                  <div key={k} className="flex items-center justify-between rounded border border-slate-800/70 bg-slate-900/40 px-2 py-1.5 text-xs">
+                    <span className="text-slate-400">{label}</span>
+                    <b className="tabular-nums text-slate-100">{formatMoney(preview?.pagos?.[k] ?? (k === 'EFECTIVO' ? preview?.total_efectivo : k === 'NEQUI' ? preview?.total_nequi : k === 'TARJETA' ? preview?.total_tarjeta : 0) ?? 0)}</b>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Conteo por denominaciones (opcional) */}
+            <div className="rounded-kaja border border-slate-700/60 bg-slate-950/40 p-3">
+              <div className="mb-2 flex items-center justify-between">
+                <span className="text-[11px] font-bold uppercase tracking-wide text-slate-400">Conteo de efectivo por denominaci√≥n</span>
+                <span className="text-xs tabular-nums text-kaja-yellow">Total: {formatMoney(contadoDenom.suma)}</span>
+              </div>
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
+                {DENOMINACIONES.map((valor) => (
+                  <label key={valor} className="flex items-center justify-between gap-2 rounded border border-slate-800/70 bg-slate-900/40 px-2 py-1.5 text-xs">
+                    <span className="tabular-nums text-slate-400">{formatMoney(valor)}</span>
+                    <input
+                      type="number"
+                      min={0}
+                      inputMode="numeric"
+                      value={cantidades[valor] || ''}
+                      placeholder="0"
+                      onChange={(e) => setCantidades((prev) => ({ ...prev, [valor]: e.target.value }))}
+                      className="w-16 rounded border border-slate-600/70 bg-slate-950/60 px-2 py-1 text-right tabular-nums text-white focus:border-kaja-blue focus:outline-none"
+                    />
+                  </label>
+                ))}
+              </div>
+              <p className="mt-2 text-[10px] text-slate-500">Si llenas denominaciones, se usa esta suma como efectivo contado.</p>
+            </div>
+          </div>
+        </details>
       </div>
     </Modal>
   );
