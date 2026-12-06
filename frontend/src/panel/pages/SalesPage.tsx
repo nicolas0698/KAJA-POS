@@ -256,7 +256,7 @@ export function SalesPage() {
         desde: rango.desde,
         hasta: rango.hasta,
         page: 1,
-        pageSize: 100
+        pageSize: 500
       }),
     enabled: puedeVer,
     staleTime: 10_000,

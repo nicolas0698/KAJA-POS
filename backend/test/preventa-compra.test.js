@@ -217,4 +217,27 @@ test('dos cierres consecutivos aparecen como ventas distintas', async () => {
   assert.equal(duplicados.rows[0].n, 2);
 });
 
+test('pago mixto con residual de decimales (2 decimales): ajusta automatico, suma==total', async () => {
+  const mesa = await Preventa.abrirMesa({ empresaId, mesaNumero: 6, usuarioId });
+  await Preventa.editar(mesa.id, empresaId, {
+    items: [{ producto_id: producto.id, cantidad: 1, precio_unitario: Number(producto.precio) }],
+    aplicar_iva: false
+  });
+  const total = round(Number((await pool.query('SELECT total FROM preventas WHERE id=$1', [mesa.id])).rows[0].total));
+
+  /* Pagos mixtos con 2 decimales y residual de +0.01 en el ultimo. */
+  const pagos = [
+    { metodo_pago: 'EFECTIVO', monto: round(total / 2) },
+    { metodo_pago: 'NEQUI', monto: round(total - round(total / 2) + 0.01) }
+  ];
+
+  const cierre = await Preventa.cerrar({ id: mesa.id, empresaId, usuarioId, metodo_pago: 'MIXTO', pagos, aplicar_iva: false });
+  const vid = cierre.venta.id;
+
+  const sumaPagos = await pool.query('SELECT COALESCE(SUM(monto),0)::float AS s FROM venta_pagos WHERE venta_id=$1', [vid]);
+  const ventaTotal = await pool.query('SELECT total::float AS t FROM ventas WHERE id=$1', [vid]);
+  assert.ok(Math.abs(Number(sumaPagos.rows[0].s) - Number(ventaTotal.rows[0].t)) < 0.001, 'suma(venta_pagos)==ventas.total');
+  assert.ok(Math.abs(Number(sumaPagos.rows[0].s) - total) < 0.001, 'suma==total de la mesa');
+});
+
 function round(n) { return Math.round((n + Number.EPSILON) * 100) / 100; }

@@ -7,6 +7,45 @@ const toBool = require('../utils/toBool');
 const roundMoney = (value) => Math.round(Number(value) + Number.EPSILON);
 const roundCOP = roundMoney;
 
+/* Redondeo a 2 decimales (venta_pagos.monto numeric(12,2)). */
+const round2 = (value) => Math.round(((Number(value) || 0) + Number.EPSILON) * 100) / 100;
+
+/* PAGO MIXTO: tolerancia para absorber residuos de decimales (ej. `.01`,`.99`,2 decimales
+   al final) en vez de bloquear el cierre. `total` sigue COP entero; se ajusta
+   el ULTIMO pago para que la suma == total exacto. */
+const TOLERANCIA_PAGO_ABSORCION = 0.02;
+
+/* Dado pagos [{metodo,monto}] y `total`, redondea `monto` a 2 decimales, valida
+   que no haya montos <=0, y si `suma` difiere de `total` por un residual
+   pequeno (<= TOLERANCIA_PAGO_ABSORCION) lo AJUSTA automaticamente en el ultimo
+   pago. Devuelve pagos con suma == total. Lanza si la diferencia es mayor. */
+const reconciliarPagosMixtos = (pagos, total) => {
+    const lista = (Array.isArray(pagos) ? pagos : []).map((pago) => ({
+        metodo: pago.metodo,
+        monto: round2(pago.monto)
+    }));
+    if (!lista.length) return [];
+    if (lista.some((pago) => pago.monto <= 0)) {
+        throw new Error(`Los pagos de la venta no son válidos: hay montos <= 0 (total=${roundMoney(total)})`);
+    }
+    const objetivo = roundMoney(total);
+    let suma = round2(lista.reduce((acc, pago) => acc + pago.monto, 0));
+    const diferencia = round2(objetivo - suma);
+    if (diferencia !== 0) {
+        if (Math.abs(diferencia) > TOLERANCIA_PAGO_ABSORCION) {
+            throw new Error(`Los pagos de la venta no son válidos: suma=${suma}, total=${objetivo}`);
+        }
+        /* AJUSTE AUTOMATICO del residual de decimales al ULTIMO pago. */
+        const ultimo = lista[lista.length - 1];
+        ultimo.monto = round2(ultimo.monto + diferencia);
+        if (ultimo.monto <= 0) {
+            throw new Error(`Los pagos de la venta no son válidos: ajuste deja monto<=0 (suma=${suma}, total=${objetivo})`);
+        }
+        suma = round2(lista.reduce((acc, pago) => acc + pago.monto, 0));
+    }
+    return lista;
+};
+
 const createInvoiceNumber = () => {
     /* Fecha HORA LOCAL del servidor (con TZ=America/Bogota fijada en el
        entorno). Antes usaba toISOString() (UTC): a partir de ~19:00 COT las
@@ -138,10 +177,12 @@ const crearInterno = async ({ empresaId, usuarioId, caja = 'Caja principal', ite
     const normalizedItems = normalizeItems(items);
     const uuidLimpio = clientUuid ? String(clientUuid).trim().slice(0, 64) : null;
     const metodo = normalizarMetodo(metodo_pago);
-    const pagosNormalizados = Array.isArray(pagos) && pagos.length
+    /* `let`: tras conocer `total`, se reconcilia con reconciliarPagosMixtos
+       (ajuste automatico de residual de decimales al ultimo pago). */
+    let pagosNormalizados = Array.isArray(pagos) && pagos.length
         ? pagos.map((pago) => ({
             metodo: normalizarMetodo(pago?.metodo_pago),
-            monto: roundMoney(Number(pago?.monto || 0))
+            monto: round2(Number(pago?.monto || 0))
           }))
         : [];
     const connection = await conexion.getConnection();
@@ -180,7 +221,7 @@ const crearInterno = async ({ empresaId, usuarioId, caja = 'Caja principal', ite
         const details = normalizedItems.map((item) => {
             const product = byId.get(item.id);
             if (!product || Number(product.activo) !== 1) throw new Error('Uno de los productos no está activo');
-            const price = item.precioUnitario != null ? roundMoney(item.precioUnitario) : Number(product.price ?? product.precio ?? 0);
+            const price = item.precioUnitario != null ? roundMoney(item.precioUnitario) : roundMoney(Number(product.price ?? product.precio ?? 0));
             return {
                 product,
                 cantidad: item.cantidad,
@@ -259,10 +300,9 @@ const crearInterno = async ({ empresaId, usuarioId, caja = 'Caja principal', ite
         const total = roundMoney(subtotal + iva);
         let metodoFinal = metodo;
         if (pagosNormalizados.length) {
-            const suma = roundMoney(pagosNormalizados.reduce((acc, pago) => acc + pago.monto, 0));
-            if (pagosNormalizados.some((pago) => pago.monto <= 0) || Math.abs(suma - total) > 0.02) {
-                throw new Error(`Los pagos de la venta no son válidos: suma=${suma}, total=${total}`);
-            }
+            /* AJUSTE AUTOMATICO: residual de decimales (<= tolerancia) se absorbe
+               en el ultimo pago; suma(venta_pagos) == ventas.total. */
+            pagosNormalizados = reconciliarPagosMixtos(pagosNormalizados, total);
             metodoFinal = pagosNormalizados.length > 1 ? 'MIXTO' : pagosNormalizados[0].metodo;
         }
         const numeroFactura = createInvoiceNumber();
@@ -318,7 +358,9 @@ const listar = async (empresaId, query = {}) => {
     if (query.usuario_id) { filters.push('v.usuario_id = ?'); params.push(query.usuario_id); }
     if (query.metodo_pago) { filters.push('v.metodo_pago = ?'); params.push(String(query.metodo_pago).toUpperCase()); }
     const page = Math.max(Number(query.page) || 1, 1);
-    const pageSize = Math.min(Math.max(Number(query.pageSize) || 25, 1), 100);
+    /* Tope 500 (antes 100): evita que el registro de facturas se corte al 100
+       cuando hay mas facturas; `page` sigue disponible. */
+    const pageSize = Math.min(Math.max(Number(query.pageSize) || 25, 1), 500);
     const where = filters.join(' AND ');
     /* LIMIT/OFFSET interpolados como enteros calculados (motores ligeros
        de desarrollo no parsean LIMIT ? con placeholders). */
