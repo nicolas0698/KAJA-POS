@@ -7,6 +7,7 @@ import {
   formatMoney,
   formatNumber,
   todayISO,
+  toISODate,
   toNumber
 } from '../../lib/format';
 import {
@@ -301,9 +302,9 @@ export function SalesPage({ onNavigate }: { onNavigate?: (section: Section) => v
     return () => document.removeEventListener('fullscreenchange', onFullscreenChange);
   }, []);
 
-  /* Día siguiente: la jornada del cierre (mismo día) se limpia. */
+  /* Día siguiente: la jornada del cierre (mismo día local) se limpia. */
   useEffect(() => {
-    if (jornadaDesde && jornadaDesde.slice(0, 10) !== hoy) setJornadaDesde(null);
+    if (jornadaDesde && toISODate(new Date(jornadaDesde)) !== hoy) setJornadaDesde(null);
   }, [hoy, jornadaDesde, setJornadaDesde]);
 
   /* -----------------------------------------------------------------------
@@ -803,9 +804,11 @@ export function SalesPage({ onNavigate }: { onNavigate?: (section: Section) => v
     return copia;
   }, [facturasQuery.data, buscarFactura, estadoFactura, sortFactura, sortDir]);
 
-  /* Conteo separado del `Reporte de facturas` (no mezclar con `facturasHoyCount`). */
-  const facturasEmitidas = facturas.filter((f) => f.estado === 'EMITIDA').length;
-  const facturasAnuladas = facturas.filter((f) => f.estado === 'ANULADA').length;
+  /* Conteo separado del `Reporte de facturas` (no mezclar con `facturasHoyCount`),
+     sobre el conjunto sin filtro de `estadoFactura`. */
+  const facturasTodas = facturasQuery.data?.data || [];
+  const facturasEmitidas = facturasTodas.filter((f) => f.estado === 'EMITIDA').length;
+  const facturasAnuladas = facturasTodas.filter((f) => f.estado === 'ANULADA').length;
 
   const pageCount = Math.max(1, Math.ceil(facturas.length / PAGE_FACTURAS));
   const currentPage = Math.min(pageFacturas, pageCount);
