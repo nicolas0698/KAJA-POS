@@ -336,7 +336,11 @@ export function SalesPage({ onNavigate }: { onNavigate?: (section: Section) => v
      asi el reporte deja de truncarse al sumar solo las primeras 100. */
   const resumenHoyQuery = useQuery({
     queryKey: ['sales', 'daily-resumen', hoy, jornadaDesde, empresa?.id ?? null],
-    queryFn: () => api.resumenDia(hoy, jornadaDesde ? { desde_ts: jornadaDesde } : undefined),
+    queryFn: () =>
+      api.resumenDia(hoy, {
+        empresa_id: empresa?.id ?? undefined,
+        ...(jornadaDesde ? { desde_ts: jornadaDesde } : {})
+      }),
     enabled: puedeVer,
     staleTime: 10_000,
     retry: 1

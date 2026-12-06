@@ -255,7 +255,7 @@ export const api = {
 
   /* P1.2: resumen del dia calculado EN EL SERVIDOR (total, conteo y
      desglose por metodo de pago solo de facturas EMITIDA). */
-  resumenDia: (fecha?: string, extra?: { desde_ts?: string; hasta_ts?: string }) =>
+  resumenDia: (fecha?: string, extra?: { desde_ts?: string; hasta_ts?: string; empresa_id?: number | string | null }) =>
     request<{
       fecha: string;
       total: number;
