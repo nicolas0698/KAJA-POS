@@ -7,6 +7,10 @@ import { calcularSubtotal, calcularTotales, ivaTasaEmpresa, leerAplicarIva, pars
 import { useProducts } from '../hooks/useInventario';
 import { useAuth } from '../store/auth';
 import { Badge, Button, Modal, Select, Spinner, useToast } from '../components/ui';
+import { InvoiceTicket } from '../components/InvoiceTicket';
+import { printPrefactura } from '../../lib/prefactura';
+import { printInvoice } from '../../lib/invoice';
+import type { Venta } from '../../lib/types';
 
 const METODOS_PAGO = ['EFECTIVO', 'NEQUI', 'DAVIPLATA', 'TRANSFERENCIA', 'TARJETA', 'BANCOLOMBIA'] as const;
 const MAX_MESAS = 12;
@@ -21,7 +25,7 @@ interface EditItem {
 }
 
 export function PreventaPage() {
-  const { empresa, isGuest, isPrivileged, can } = useAuth();
+  const { empresa, user, isGuest, isPrivileged, can } = useAuth();
   const toast = useToast();
   const queryClient = useQueryClient();
   const puedeVer = !isGuest && (isPrivileged || can('PREVENTA_VER'));
@@ -55,6 +59,9 @@ export function PreventaPage() {
   const [guardando, setGuardando] = useState(false);
   const [cerrando, setCerrando] = useState(false);
   const [cerrarOpen, setCerrarOpen] = useState(false);
+  /* Factura en pantalla tras cerrar. */
+  const [ultimaVenta, setUltimaVenta] = useState<Partial<Venta> | null>(null);
+  const [facturaOpen, setFacturaOpen] = useState(false);
 
   const mesas = mesasQuery.data?.data || [];
   const maxMesas = mesasQuery.data?.max_mesas || MAX_MESAS;
@@ -65,6 +72,8 @@ export function PreventaPage() {
     queryClient.invalidateQueries({ queryKey: ['products'] });
     queryClient.invalidateQueries({ queryKey: ['dashboard'] });
   };
+
+  const cajeroLabel = user?.nombre || user?.username || (user as { usuario?: string } | null)?.usuario || 'Cajero';
 
   /* Totales con el MISMO nucleo que el backend: total mostrado == total cobrado. */
   const ivaTasa = ivaTasaEmpresa(empresa);
@@ -123,6 +132,24 @@ export function PreventaPage() {
 
   const payloadItems = () => items.map((i) => ({ producto_id: i.producto_id, cantidad: i.cantidad, precio_unitario: i.precio_unitario }));
 
+  /* PREFACTURA antes de cerrar: sin crear venta ni tocar stock. */
+  const imprimirPrefactura = () => {
+    if (!preventa) return;
+    const ok = printPrefactura(
+      { ...preventa, subtotal, iva, total, iva_tasa: aplicarIva ? ivaTasa : 0, aplicar_iva: aplicarIva ? 1 : 0, detalles: items.map((i) => ({ id: i.producto_id, producto_id: i.producto_id, codigo: i.codigo, nombre_producto: i.nombre_producto, cantidad: i.cantidad, precio_unitario: i.precio_unitario, subtotal: i.precio_unitario * i.cantidad })) },
+      empresa,
+      cajeroLabel,
+      { items: payloadItems(), metodo_pago: metodoPago, caja: 'Caja principal', empresa_id: preventa.empresa_id }
+    );
+    if (!ok) toast.warn('El navegador bloqueó la ventana de impresión. Habilita las ventanas emergentes.');
+  };
+
+  /* Imprimir la factura ya generada. */
+  const imprimirVenta = () => {
+    if (!ultimaVenta) return;
+    if (!printInvoice(ultimaVenta, empresa, cajeroLabel)) toast.warn('El navegador bloqueó la ventana de impresión.');
+  };
+
   const guardar = async () => {
     if (!preventa) return;
     setGuardando(true);
@@ -172,6 +199,9 @@ export function PreventaPage() {
         aplicar_iva: aplicarIva
       });
       toast.ok(`Venta realizada${r.venta?.numero_factura ? ` · ${r.venta.numero_factura}` : ''}`);
+      /* Mostrar factura en pantalla + imprimible al cerrar. */
+      setUltimaVenta({ ...(r.venta as Venta) });
+      setFacturaOpen(true);
       setCerrarOpen(false);
       setPreventa(null);
       setItems([]);
@@ -326,6 +356,9 @@ export function PreventaPage() {
 
             <div className="mt-3 grid gap-2">
               <Button variant="secondary" loading={guardando} disabled={!puedeCrear} onClick={() => void guardar()}>Guardar (no descuenta stock)</Button>
+              <Button variant="secondary" disabled={items.length === 0} onClick={imprimirPrefactura}>
+                <i className="fa-solid fa-print" aria-hidden="true" /> Imprimir prefactura
+              </Button>
               <Button variant="gold" disabled={!puedeCerrar || items.length === 0} onClick={() => setCerrarOpen(true)}>Cerrar / cobrar</Button>
               <Button variant="danger" disabled={!puedeCrear} onClick={() => void cancelar()}>Cancelar preventa</Button>
             </div>
@@ -437,6 +470,15 @@ export function PreventaPage() {
             ) : null}
           </div>
         </div>
+      </Modal>
+
+      {/* FACTURA EN PANTALLA tras cerrar */}
+      <Modal open={facturaOpen} title="Factura generada" onClose={() => setFacturaOpen(false)} size="lg"
+        footer={<>
+          <Button variant="secondary" onClick={imprimirVenta}><i className="fa-solid fa-print" aria-hidden="true" /> Imprimir / PDF</Button>
+          <Button variant="gold" onClick={() => setFacturaOpen(false)}>Cerrar</Button>
+        </>}>
+        {ultimaVenta ? <InvoiceTicket factura={ultimaVenta} empresa={empresa} cajero={cajeroLabel} /> : null}
       </Modal>
 
       {mesasQuery.isLoading && !preventa ? <Spinner className="h-5 w-5" /> : null}

@@ -1,0 +1,82 @@
+/* PREFACTURA (proforma) DE MESA — antes de cerrar, sin stock ni factura.
+   Reutiliza printInvoice/InvoiceTicket. `estado='PREFACTURA'`. */
+import type { Empresa, Preventa, PreventaDetalle, Venta, VentaDetalle } from './types';
+import { printInvoice } from './invoice';
+
+/** Detalle de preventa -> VentaDetalle. */
+export function preventaDetalleToVentaDetalle(d: PreventaDetalle, ventaId = 0): VentaDetalle {
+  return {
+    id: d.id,
+    venta_id: ventaId,
+    producto_id: d.producto_id,
+    codigo: d.codigo || '',
+    nombre_producto: d.nombre_producto,
+    cantidad: Number(d.cantidad),
+    precio_unitario: Number(d.precio_unitario),
+    subtotal: Number(d.subtotal)
+  };
+}
+
+/** Construye una `Partial<Venta>` de previsualización desde una mesa/preventa
+   (o sus items locales). NO crea venta; no afecta stock. */
+export function preventaToPrefactura(
+  preventa: Partial<Preventa> | null | undefined,
+  opts: {
+    items?: Array<{ producto_id?: number | null; codigo?: string; nombre_producto?: string; cantidad: number; precio_unitario: number }>;
+    metodo_pago?: string;
+    caja?: string;
+    empresa_id?: number;
+  } = {}
+): Partial<Venta> {
+  const detallesBase: PreventaDetalle[] = opts.items
+    ? opts.items.map((it, idx) => ({
+        id: idx + 1,
+        producto_id: it.producto_id ?? null,
+        codigo: it.codigo || '',
+        nombre_producto: it.nombre_producto || '',
+        cantidad: Number(it.cantidad),
+        precio_unitario: Number(it.precio_unitario),
+        subtotal: Number((Number(it.precio_unitario) * Number(it.cantidad)).toFixed(2))
+      }))
+    : (preventa?.detalles || []);
+
+  const mesaLabel = preventa?.mesa_nombre || (preventa?.mesa_numero != null ? `Mesa ${preventa.mesa_numero}` : 'Mesa');
+  const numero = preventa?.numero_preventa || `PREF-${mesaLabel}`;
+
+  return {
+    id: preventa?.id ?? 0,
+    empresa_id: opts.empresa_id ?? preventa?.empresa_id ?? 0,
+    usuario_id: preventa?.usuario_id ?? null,
+    numero_factura: numero,
+    caja: opts.caja || 'Caja principal',
+    metodo_pago: opts.metodo_pago || 'EFECTIVO',
+    subtotal: Number(preventa?.subtotal ?? 0),
+    iva: Number(preventa?.iva ?? 0),
+    iva_tasa: Number(preventa?.iva_tasa ?? 0),
+    total: Number(preventa?.total ?? 0),
+    estado: 'EMITIDA', // se sobreescribe a PREFACTURA en printPrefactura
+    fecha_creacion: preventa?.fecha_creacion || new Date().toISOString(),
+    detalles: detallesBase.map((d) => preventaDetalleToVentaDetalle(d)),
+    /* `Pago`. */
+    ...(opts.items
+      ? {
+          subtotal: Number(opts.items.reduce((s, i) => s + Number(i.precio_unitario) * Number(i.cantidad), 0).toFixed(2)),
+          iva: Number(preventa?.iva ?? 0),
+          total: Number(preventa?.total ?? 0)
+        }
+      : {})
+  };
+}
+
+/** Imprime PREFACTURA (proforma) de la mesa antes de cerrar. Devuelve false si popup bloqueado. */
+export function printPrefactura(
+  preventa: Partial<Preventa> | null | undefined,
+  empresa: Empresa | null | undefined,
+  cajero = 'Usuario',
+  opts: Parameters<typeof preventaToPrefactura>[1] = {}
+): boolean {
+  const preview = preventaToPrefactura(preventa, opts);
+  preview.estado = 'EMITIDA'; // no afecta; título lo controla `numero_factura`
+  preview.numero_factura = `PREFACTURA-${preventa?.numero_preventa || `MESA${preventa?.mesa_numero ?? ''}`}`;
+  return printInvoice(preview, empresa, cajero);
+}
