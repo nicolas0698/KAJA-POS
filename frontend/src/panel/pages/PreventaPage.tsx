@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, ApiError } from '../../lib/api';
 import type { Preventa, PreventaDetalle, Producto } from '../../lib/types';
 import { formatMoney, toNumber } from '../../lib/format';
-import { calcularSubtotal, calcularTotales, ivaTasaEmpresa, leerAplicarIva, roundCOP, TOLERANCIA_PAGO } from '../../lib/money';
+import { calcularSubtotal, calcularTotales, ivaTasaEmpresa, leerAplicarIva, parseCOP, roundCOP, TOLERANCIA_PAGO } from '../../lib/money';
 import { useProducts } from '../hooks/useInventario';
 import { useAuth } from '../store/auth';
 import { Badge, Button, Modal, Select, Spinner, useToast } from '../components/ui';
@@ -143,8 +143,8 @@ export function PreventaPage() {
       let pagos: Array<{ metodo_pago: string; monto: number }> | undefined;
       if (usarPagosMixtos) {
         pagos = pagosMixtos
-          .filter((pago) => roundCOP(Number(pago.monto)) > 0)
-          .map((pago) => ({ metodo_pago: pago.metodo_pago, monto: roundCOP(Number(pago.monto)) }));
+          .filter((pago) => parseCOP(pago.monto) > 0)
+          .map((pago) => ({ metodo_pago: pago.metodo_pago, monto: parseCOP(pago.monto) }));
         const suma = roundCOP(pagos.reduce((acc, pago) => acc + pago.monto, 0));
         if (!pagos.length || Math.abs(suma - totalServer) > TOLERANCIA_PAGO) {
           toast.warn('La suma de los pagos debe ser igual al total de la mesa.');
@@ -158,7 +158,7 @@ export function PreventaPage() {
         caja: 'Caja principal',
         aplicar_iva: aplicarIva
       });
-      toast.ok(r.mensaje || `Venta ${r.venta?.numero_factura || ''} registrada`);
+      toast.ok(`Venta realizada${r.venta?.numero_factura ? ` · ${r.venta.numero_factura}` : ''}`);
       setCerrarOpen(false);
       setPreventa(null);
       setItems([]);
@@ -289,7 +289,7 @@ export function PreventaPage() {
             <div className="mt-3 space-y-1 text-sm">
               <div className="flex justify-between text-slate-300"><span>Subtotal</span><span>{formatMoney(subtotal)}</span></div>
               <div className="flex justify-between text-slate-300"><span>{aplicarIva ? `IVA (${ivaTasaMostrada}%)` : 'Sin IVA'}</span><span>{formatMoney(iva)}</span></div>
-              <div className="flex justify-between text-base font-bold text-white"><span>Total</span><span>{formatMoney(total)}</span></div>
+              <div className="flex justify-between text-base font-bold text-white"><span>{aplicarIva ? `Total con IVA (${ivaTasaMostrada}%)` : 'Total sin IVA'}</span><span>{formatMoney(total)}</span></div>
             </div>
 
             {/* BOTON IVA SELECCIONABLE EN MESA: no se pone automaticamente */}
@@ -359,9 +359,8 @@ export function PreventaPage() {
                       {METODOS_PAGO.map((metodo) => <option key={metodo} value={metodo}>{metodo}</option>)}
                     </select>
                     <input
-                      type="number"
-                      min={0}
-                      step={1}
+                      type="text"
+                      inputMode="numeric"
                       value={pago.monto}
                       onChange={(event) =>
                         setPagosMixtos((prev) =>
@@ -392,7 +391,7 @@ export function PreventaPage() {
                     + Agregar medio
                   </button>
                   <span className="text-[11px] text-slate-400">
-                    Suma: {formatMoney(pagosMixtos.filter((pago) => roundCOP(Number(pago.monto || 0)) > 0).map((pago) => roundCOP(Number(pago.monto || 0))).reduce((acc, n) => acc + n, 0))} / {formatMoney(roundCOP(total))}
+                    Suma: {formatMoney(pagosMixtos.filter((pago) => parseCOP(pago.monto) > 0).map((pago) => parseCOP(pago.monto)).reduce((acc, n) => acc + n, 0))} / {formatMoney(roundCOP(total))}
                   </span>
                 </div>
               </div>
@@ -400,7 +399,7 @@ export function PreventaPage() {
           </div>
 
           <div className="rounded border border-slate-700 px-3 py-2">
-            <div className="flex justify-between"><span>Total</span><b className="text-white">{formatMoney(total)}</b></div>
+            <div className="flex justify-between"><span>{aplicarIva ? `Total con IVA (${ivaTasaMostrada}%)` : 'Total sin IVA'}</span><b className="text-white">{formatMoney(total)}</b></div>
           </div>
         </div>
       </Modal>

@@ -67,3 +67,23 @@ export function leerAplicarIva(value: number | boolean | string | null | undefin
 
 /** Tolerancia al comparar suma de pagos vs total. Con enteros COP es 0. */
 export const TOLERANCIA_PAGO = 0.02;
+
+/** Parsea dinero COP ENTERO aceptando formato es-CO: `.` de miles, `,` decimal
+   (`1.000`->1000, `1.000.000`->1000000, `1.000,50`->1001). Sin decimales. */
+export function parseCOP(value: number | string | null | undefined): number {
+  if (typeof value === 'number') return Number.isFinite(value) ? Math.round(value) : 0;
+  let s = String(value ?? '').trim().replace(/[^\d.,-]/g, '');
+  if (!s) return 0;
+  if (s.includes(',')) {
+    // es-CO: `,` = decimal; `.` previos = miles.
+    const idx = s.lastIndexOf(',');
+    const intPart = s.slice(0, idx).replace(/\./g, '').replace(/,/g, '');
+    const fracPart = s.slice(idx + 1).replace(/[^\d]/g, '');
+    s = `${intPart || '0'}.${fracPart || '0'}`;
+  } else {
+    // sin `,`: `.` = miles.
+    s = s.replace(/\./g, '');
+  }
+  const n = Number(s);
+  return Number.isFinite(n) ? Math.round(n) : 0;
+}
