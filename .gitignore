@@ -47,3 +47,6 @@ Thumbs.db
 
 # Herramientas locales de editores/agentes
 .kombai/
+
+# Mapa del proyecto local: no subir a GitHub
+PROJECT_MAP.md

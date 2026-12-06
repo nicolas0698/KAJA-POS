@@ -12,6 +12,22 @@ Panel de gestión para inventario, ventas/POS, facturación, turnos, usuarios, e
 - pnpm **11.18.0** (`packageManager` en `package.json`).
 - PostgreSQL 15+ opcional: en desarrollo se puede usar `pg-mem` con `USE_PG_MEM=true`.
 
+## Migraciones
+
+SQL versionado en `backend/db/migrations/`. `backend/src/db/migrate.js` aplica `NNNN_*.sql` ordenado, una vez, transacción por archivo, registro `schema_migrations`, `up`, `status`; no DDL al arrancar salvo `MIGRATE_ON_BOOT`. Producción `MIGRATE_ON_BOOT=false`; migrar CI/pre-deploy. No modificar migraciones aplicadas.
+
+```bash
+pnpm -C backend migrate
+pnpm -C backend migrate:status
+```
+
+Supabase/PostgreSQL real: `USE_PG_MEM=false`, `DATABASE_SSL=true`, `DATABASE_URL`, `MIGRATE_ON_BOOT=false`; **backup antes**. No `pg-mem` en producción.
+
+Últimas migraciones:
+
+- `0023_factura_compra_ver_cajero.sql` — solo admin registra factura de compra; `CAJERO` `COMPRA_VER`; no `COMPRA_CREAR` cajero.
+- `0024_backfill_preventas_cerradas.sql` — backfill `PREVENTA CERRADA`; `venta_id`; `ventas EMITIDA`; `FAC-PREVENTA-*`; `venta_detalles`; `venta_pagos`; **no re-ajusta stock**; no `ABIERTA/CANCELADA`; no `PREFACTURA`; no `facturas_compra`.
+
 ## Arranque rápido
 
 ```bash
@@ -184,6 +200,21 @@ KAJA/
 - Endpoints principales: `/api/auth`, `/api/empresas`, `/api/usuarios`, `/api/roles`, `/api/categorias`, `/api/productos`, `/api/ventas`, `/api/preventas`, `/api/compras`, `/api/inventario`, `/api/turnos`, `/api/caja`, `/api/reportes`, `/api/exportaciones`, `/api/notificaciones`, `/api/chat`, `/api/app/status`, `/api/app/sync`.
 - `POST /api/chat` del chatbot estático intenta llamar a `/api/chat` y cae a respuestas locales; no es IA externa.
 
+### Mesas / preventa y `Reporte de facturas`
+
+- `PREVENTA ABIERTA` no crea venta; `PREFACTURA` no crea venta; `CANCELADA` no toca stock.
+- `POST /api/preventas/:id/cerrar` → `PREVENTA CERRADA`, `venta_id`, `Venta.crear`, `ventas EMITIDA`, `venta_detalles`, `venta_pagos`, `movimientos_inventario`, stock descuenta, `client_uuid='preventa-<id>'`, facturación opcional.
+- `Ventas → Reporte de facturas` usa `GET /api/ventas`; **no excluye mesas**; `Venta.listar` no filtra `preventa`; `PREVENTA CERRADA` aparece; `PREVENTA ABIERTA/CANCELADA` no.
+- `Ver` `GET /api/ventas/:id`; `Anular` `PATCH /api/ventas/:id/anular`; `VENTA_VER`, `VENTA_ANULAR`; anulación lógica `ANULADA`, stock vuelve; `PREVENTA.venta_id` no se desenlaza.
+- `PreventaPage` invalida/refetch `['sales']`, `['sales','list']`, `['sales','daily']`, `['sales','daily-resumen']`; `SalesPage` key incluye `empresa_id`; `await refrescarVentas`.
+- `facturas_compra` no es `Reporte de facturas`; es factura de compra separada.
+
+### Factura de compra
+
+- `POST /api/compras` solo `ADMINISTRADOR`, `DESARROLLADOR`, `DEVELOPER`; `CAJERO -> 403`; `COMPRA_CREAR` no cajero.
+- `GET /api/compras`, `GET /api/compras/:id` `COMPRA_VER`; `CAJERO` ve qué se compró; `empresa_id`.
+- Admin registra: transacción `facturas_compra`, `factura_compra_detalles`, stock +, `ENTRADA`, `precio_compra`, no `precio` venta; `CAJERO` solo ve aumento.
+
 ## 2.10 Código estructurado según buenas prácticas
 
 ### Nomenclatura
@@ -221,6 +252,10 @@ KAJA/
 - No dejar código comentado, comentarios obsoletos ni referencias a documentos eliminados.
 - Mantener estilo existente; no reformatear sin necesidad.
 
+### UI capas / notificaciones
+
+- `NotificationsBell` `z-[150]` + `createPortal`; `Modal` `z-[100]` + portal; `ToastProvider` `z-[140]` + portal; `CameraScanner` `z-[110]` + portal; chatbot `.kaja-chat z-index:10`; `Ver` `relative z-50`; `pb-24`, `pr-24`. Notificaciones/avisos delante de ventanas; no tapar `Ver factura de compra`.
+
 ### Calidad
 
 - `pnpm lint`
@@ -230,13 +265,16 @@ KAJA/
 - `pnpm -C backend test`
 - `pnpm -C frontend typecheck`
 - `git status --short`
+- `git diff --check`
+- `NODE_OPTIONS=--max-old-space-size=4096`, secuencial no paralelo, para evitar OOM.
 
 ## Limpieza del proyecto
 
 - No commitear `node_modules`, `dist`, `.env`, `.env.prod`, `.env.production`, logs ni temporales.
 - No usar `.kombai`, `kilo`, `KILO`, `KOMBAI`.
 - No commitear `.docx`.
-- No commitear `.md` adicionales; este `README.md` es la única documentación Markdown.
+- No commitear `.md` adicionales; este `README.md` es la única documentación Markdown commiteada.
+- `PROJECT_MAP.md` puede existir localmente como mapa, pero **no se sube a GitHub**; está en `.gitignore`.
 - `.dockerignore` excluye `*.md`, `docs`, `.kombai`, `node_modules`, `dist`, `.env*`.
 
 ## Credenciales de desarrollo
