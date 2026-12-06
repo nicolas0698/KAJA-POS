@@ -139,25 +139,41 @@ const dashboard = async (empresaId, query = {}) => {
 const inventario = async (empresaId, query = {}) => {
     /* P1.12: paginación validada con helper. Antes `Number('abc')` era NaN,
        OFFSET NaN tumbar la consulta con un 500. */
-    const { page, pageSize, limit, offset } = paginacion(query, { porDefecto: 25, maximo: 100 });
-    /* LIMIT/OFFSET se interpolan como enteros: son numeros calculados aqui,
-       nunca entrada libre del usuario, y algunos motores ligeros de
-       desarrollo (pg-mem) no parsean LIMIT ? con placeholders. */
+    /* `sinPaginacion` (exportación Excel "todo el inventario"): omite
+       LIMIT/OFFSET y devuelve todas las filas. El endpoint paginado
+       GET /reportes/inventario no cambia: sin el flag, `maximo: 100`. */
+    const sinPaginacion = query.sinPaginacion === true
+        || query.sinPaginacion === 'true'
+        || query.sinPaginacion === '1';
+    let page = 1;
+    let pageSize = null;
+    let limiteSql = '';
+    if (!sinPaginacion) {
+        const pag = paginacion(query, { porDefecto: 25, maximo: 100 });
+        page = pag.page;
+        pageSize = pag.pageSize;
+        /* LIMIT/OFFSET se interpolan como enteros: son numeros calculados aqui,
+           nunca entrada libre del usuario, y algunos motores ligeros de
+           desarrollo (pg-mem) no parsean LIMIT ? con placeholders. */
+        limiteSql = `LIMIT ${pag.limit} OFFSET ${pag.offset}`;
+    }
     const [rows] = await conexion.query(
         `SELECT p.id, p.codigo, p.nombre, COALESCE(c.nombre, 'General') AS categoria,
+                COALESCE(p.descripcion, '') AS descripcion,
                 COALESCE(p.precio_compra, 0) AS precio_compra,
                 COALESCE(p.precio, 0) AS precio,
                 (COALESCE(p.precio, 0) - COALESCE(p.precio_compra, 0)) AS utilidad,
                 p.stock, p.activo, p.fecha_creacion
          FROM productos_producto p LEFT JOIN categorias c ON c.id = p.categoria_id AND c.empresa_id = p.empresa_id
-         WHERE p.empresa_id = ? ORDER BY p.nombre LIMIT ${limit} OFFSET ${offset}`,
+         WHERE p.empresa_id = ? ORDER BY p.nombre ${limiteSql}`,
         [empresaId]
     );
     const [countRows] = await conexion.query(
         'SELECT COUNT(*) AS total FROM productos_producto WHERE empresa_id = ?',
         [empresaId]
     );
-    return { rows, total: countRows[0].total, page, pageSize };
+    const total = Number(countRows[0].total || 0);
+    return { rows, total, page, pageSize: sinPaginacion ? total : pageSize };
 };
 
 /* P1.2: RESUMEN DEL DÍA para el punto de venta, calculado EN EL SERVIDOR.

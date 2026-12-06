@@ -157,6 +157,38 @@ const categoriaPorNombre = async (empresaId, nombre, mapa, db) => {
     return idNuevo;
 };
 
+/* Columnas de la hoja "Inventario" (mismas que reconoce el importador).
+   Compartidas por la plantilla descargable y la exportación de inventario
+   para que ambos formatos sean idénticos. */
+const COLUMNAS_INVENTARIO = [
+    { header: 'codigo', key: 'codigo', width: 16 },
+    { header: 'nombre', key: 'nombre', width: 34 },
+    { header: 'categoria', key: 'categoria', width: 20 },
+    { header: 'precio_compra', key: 'precio_compra', width: 16 },
+    { header: 'precio', key: 'precio', width: 16 },
+    { header: 'stock', key: 'stock', width: 12 },
+    { header: 'descripcion', key: 'descripcion', width: 40 },
+    { header: 'activo', key: 'activo', width: 10 }
+];
+
+/* Nombre de la hoja principal; el importador lee `worksheets[0]`. */
+const HOJA_INVENTARIO = 'Inventario';
+
+/* Estilos comunes de la hoja: encabezado oscuro + negrita + centrado,
+   fila congelada, autofiltro A1:H1 y numFmt `#,##0.00` en precio_compra/precio. */
+const aplicarEstiloHojaInventario = (hoja) => {
+    hoja.views = [{ state: 'frozen', ySplit: 1 }];   /* deja el encabezado visible al desplazar */
+    const header = hoja.getRow(1);
+    header.font = { bold: true, color: { argb: 'FFFFFFFF' } };
+    header.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0F172A' } };
+    header.alignment = { vertical: 'middle', horizontal: 'center' };
+    header.height = 22;
+    /* Formato de numero con separador de miles para precios */
+    ['D', 'E'].forEach((col) => { hoja.getColumn(col).numFmt = '#,##0.00'; });
+    /* Autofiltro sobre el encabezado para facilitar el trabajo del usuario */
+    hoja.autoFilter = { from: 'A1', to: 'H1' };
+};
+
 /* Genera una plantilla .xlsx con los encabezados sugeridos, una fila de
    ejemplo guiada y una hoja de "Instrucciones" para que el usuario sepa
    exactamente que colocar en cada columna antes de importar. */
@@ -166,26 +198,9 @@ const plantilla = async () => {
     libro.created = new Date();
 
     /* ---------- HOJA 1: Inventario ---------- */
-    const hoja = libro.addWorksheet('Inventario', {
-        views: [{ state: 'frozen', ySplit: 1 }]   /* deja el encabezado visible al desplazar */
-    });
-
-    hoja.columns = [
-        { header: 'codigo', key: 'codigo', width: 16 },
-        { header: 'nombre', key: 'nombre', width: 34 },
-        { header: 'categoria', key: 'categoria', width: 20 },
-        { header: 'precio_compra', key: 'precio_compra', width: 16 },
-        { header: 'precio', key: 'precio', width: 16 },
-        { header: 'stock', key: 'stock', width: 12 },
-        { header: 'descripcion', key: 'descripcion', width: 40 },
-        { header: 'activo', key: 'activo', width: 10 }
-    ];
-
-    /* Encabezado oscuro y en negrilla */
-    hoja.getRow(1).font = { bold: true, color: { argb: 'FFFFFFFF' } };
-    hoja.getRow(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0F172A' } };
-    hoja.getRow(1).alignment = { vertical: 'middle', horizontal: 'center' };
-    hoja.getRow(1).height = 22;
+    const hoja = libro.addWorksheet(HOJA_INVENTARIO);
+    hoja.columns = COLUMNAS_INVENTARIO.map((columna) => ({ ...columna }));
+    aplicarEstiloHojaInventario(hoja);
 
     /* Fila de ejemplo (en cursiva gris) para que sirva de guia.
        El importador la tomara como un producto real si el usuario la deja,
@@ -203,14 +218,6 @@ const plantilla = async () => {
     const filaEjemplo = hoja.getRow(2);
     filaEjemplo.font = { italic: true, color: { argb: 'FF94A3B8' } };
     filaEjemplo.commit();
-
-    /* Formato de numero con separador de miles para precios */
-    ['D', 'E'].forEach((col) => {
-        hoja.getColumn(col).numFmt = '#,##0.00';
-    });
-
-    /* Autofiltro sobre el encabezado para facilitar el trabajo del usuario */
-    hoja.autoFilter = { from: 'A1', to: 'H1' };
 
     /* Nota aclaratoria debajo de los datos */
     hoja.mergeCells('A4:H4');
@@ -489,4 +496,11 @@ const importarInventario = async (empresaId, buffer) => {
     }
 };
 
-module.exports = { importarInventario, plantilla };
+module.exports = {
+    importarInventario,
+    plantilla,
+    /* Compartidos con la exportación de inventario (mismo formato que la plantilla). */
+    COLUMNAS_INVENTARIO,
+    HOJA_INVENTARIO,
+    aplicarEstiloHojaInventario
+};

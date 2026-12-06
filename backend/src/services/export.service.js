@@ -1,6 +1,11 @@
 const ExcelJS = require('exceljs');
 const conexion = require('../config/conexion');
 const Reporte = require('../models/reporte.model');
+const {
+    COLUMNAS_INVENTARIO,
+    HOJA_INVENTARIO,
+    aplicarEstiloHojaInventario
+} = require('./inventario-import.service');
 
 const applyHeaderStyle = (worksheet) => {
     const header = worksheet.getRow(1);
@@ -65,18 +70,29 @@ const ventas = async (empresaId, query = {}) => {
 };
 
 const inventario = async (empresaId) => {
-    /* Reporte.inventario devuelve { rows, total } (reporte paginado). */
-    const { rows } = await Reporte.inventario(empresaId);
-    return createWorkbook('Inventario', [
-        { header: 'ID', key: 'id' },
-        { header: 'Código', key: 'codigo' },
-        { header: 'Producto', key: 'nombre' },
-        { header: 'Categoría', key: 'categoria' },
-        { header: 'Precio', key: 'precio' },
-        { header: 'Stock', key: 'stock' },
-        { header: 'Activo', key: 'activo' },
-        { header: 'Creado', key: 'fecha_creacion' }
-    ], rows.map((row) => ({ ...row, activo: Number(row.activo) === 1 ? 'Activo' : 'Inactivo' })));
+    /* TODO el inventario (no solo la primera página): `sinPaginacion`. */
+    const { rows } = await Reporte.inventario(empresaId, { sinPaginacion: true });
+    /* Formato IDÉNTICO a la plantilla de importación (`plantilla-inventario-kaja.xlsx`):
+       hoja `Inventario`, 8 columnas en el mismo orden, mismos estilos; incluye
+       `precio_compra` (precio de compra) y `precio` (precio de venta).
+       Sin fila EJEMPLO. Re-importable con `importarInventario`. */
+    const libro = new ExcelJS.Workbook();
+    libro.creator = 'KAJA';
+    libro.created = new Date();
+    const hoja = libro.addWorksheet(HOJA_INVENTARIO);
+    hoja.columns = COLUMNAS_INVENTARIO.map((columna) => ({ ...columna }));
+    hoja.addRows(rows.map((row) => ({
+        codigo: row.codigo ?? '',
+        nombre: row.nombre ?? '',
+        categoria: row.categoria || 'General',
+        precio_compra: Number(row.precio_compra) || 0,
+        precio: Number(row.precio) || 0,
+        stock: Number(row.stock) || 0,
+        descripcion: row.descripcion ?? '',
+        activo: Number(row.activo) === 1 ? 1 : 0
+    })));
+    aplicarEstiloHojaInventario(hoja);
+    return libro;
 };
 
 const usuarios = async (empresaId) => {

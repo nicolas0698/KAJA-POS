@@ -14,6 +14,7 @@ import {
   EmptyState,
   Input,
   Modal,
+  Skeleton,
   Spinner,
   Textarea,
   useToast
@@ -211,6 +212,8 @@ export function InventoryPage() {
   const barcodeTimer = useRef<number | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [importando, setImportando] = useState(false);
+  /* EXPORTAR: mientras se genera el Excel completo, spinner + botón deshabilitado. */
+  const [exportando, setExportando] = useState(false);
 
   const refrescar = useCallback(() => {
     queryClient.invalidateQueries({ queryKey: ['products'] });
@@ -650,10 +653,13 @@ export function InventoryPage() {
   };
 
   const exportar = async () => {
+    setExportando(true);
     try {
       await api.exportaciones.inventario();
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'No se pudo exportar');
+    } finally {
+      setExportando(false);
     }
   };
 
@@ -726,7 +732,13 @@ export function InventoryPage() {
               >
                 <i className="fa-solid fa-file-arrow-up" aria-hidden="true" /> Importar Excel
               </Button>
-              <Button variant="secondary" size="sm" onClick={exportar}>
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => void exportar()}
+                loading={exportando}
+                aria-busy={exportando}
+              >
                 <i className="fa-solid fa-file-arrow-down" aria-hidden="true" /> Exportar
               </Button>
             </>
@@ -937,7 +949,7 @@ export function InventoryPage() {
         {/* TABLA */}
         <div className="mt-4 overflow-hidden rounded-kaja border border-slate-700/60 bg-slate-900/40 shadow-[0_8px_30px_rgba(0,0,0,0.25)]">
           <div className="max-h-[calc(100vh-380px)] overflow-auto">
-          <table className="w-full min-w-[980px] border-collapse text-sm">
+          <table className="w-full min-w-[980px] border-collapse text-sm" aria-busy={productosQuery.isLoading}>
             <thead className="sticky top-0 z-10 bg-slate-900/95 backdrop-blur">
               <tr className="text-[11px] uppercase tracking-wide text-slate-300">
                 <th className="border-b border-slate-700/60 px-3 py-2.5 text-left font-semibold">
@@ -1001,12 +1013,20 @@ export function InventoryPage() {
             </thead>
             <tbody>
               {productosQuery.isLoading ? (
-                <tr>
-                  <td colSpan={9} className="px-4 py-10 text-center text-slate-400">
-                    <Spinner className="mr-2 h-4 w-4 align-middle text-kaja-blue" />
-                    Cargando inventario...
-                  </td>
-                </tr>
+                /* SKELETON LOADING: placeholders con shimmer mientras carga el inventario */
+                Array.from({ length: 5 }).map((_, i) => (
+                  <tr key={`skeleton-${i}`} className="border-b border-slate-800/60" aria-hidden="true">
+                    <td className="px-3 py-2.5"><Skeleton className="h-4 w-4" /></td>
+                    <td className="px-3 py-2.5"><Skeleton className="h-4 w-8" /></td>
+                    <td className="px-3 py-2.5"><Skeleton className="h-4 w-24" /></td>
+                    <td className="px-3 py-2.5"><Skeleton className="h-4 w-32" /></td>
+                    <td className="px-3 py-2.5"><Skeleton className="h-4 w-20" /></td>
+                    <td className="px-3 py-2.5"><Skeleton className="h-4 w-12" /></td>
+                    <td className="px-3 py-2.5"><Skeleton className="h-4 w-16" /></td>
+                    <td className="px-3 py-2.5"><Skeleton className="h-4 w-16" /></td>
+                    <td className="px-3 py-2.5"><Skeleton className="h-4 w-16" /></td>
+                  </tr>
+                ))
               ) : productosQuery.isError ? (
                 <tr>
                   <td colSpan={9} className="px-4 py-10 text-center text-red-300">
