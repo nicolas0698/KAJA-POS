@@ -44,3 +44,6 @@ Thumbs.db
 # ==========================================================
 .idea/
 .vscode/
+
+# Herramientas locales de editores/agentes
+.kombai/

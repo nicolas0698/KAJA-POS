@@ -247,6 +247,32 @@ export interface PreventaItemInput {
   precio_unitario?: number;
 }
 
+export interface FacturaCompraDetalle {
+  id: number;
+  factura_compra_id: number;
+  producto_id: number | null;
+  codigo: string;
+  nombre_producto: string;
+  cantidad: number;
+  precio_compra: number | string;
+  subtotal: number | string;
+}
+
+export interface FacturaCompra {
+  id: number;
+  empresa_id: number;
+  usuario_id: number | null;
+  proveedor: string | null;
+  numero_factura: string | null;
+  fecha_compra: string | null;
+  subtotal: number | string;
+  iva: number | string;
+  total: number | string;
+  notas: string | null;
+  fecha_creacion: string;
+  detalles?: FacturaCompraDetalle[];
+}
+
 export interface Turno {
   id: number;
   empresa_id: number;

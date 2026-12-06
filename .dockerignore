@@ -5,6 +5,6 @@ node_modules
 **/dist
 *.md
 !backend/db/migrations/*.sql
-.env
-.env.*
+.env*
 docs
+.kombai

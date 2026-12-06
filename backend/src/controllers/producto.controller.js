@@ -1,5 +1,5 @@
 const ProductoService = require('../services/producto.service');
-const InventarioImportService = require('../services/inventarioImportService');
+const inventarioImportService = require('../services/inventario-import.service');
 const PlanService = require('../services/plan.service');
 const conexion = require('../config/conexion');
 
@@ -190,7 +190,7 @@ const importarInventario = async (req, res) => {
         if (!buffer || !buffer.length) {
             return res.status(400).json({ mensaje: 'No se recibio el archivo. Adjunta un .xlsx' });
         }
-        const resumen = await InventarioImportService.importarInventario(empresaId, buffer);
+        const resumen = await inventarioImportService.importarInventario(empresaId, buffer);
         return res.status(200).json({
             mensaje: `Inventario cargado: ${resumen.creados} nuevo(s), ${resumen.actualizados} actualizado(s)`,
             ...resumen
@@ -206,7 +206,7 @@ const importarInventario = async (req, res) => {
 
 const descargarPlantilla = async (req, res) => {
     try {
-        const buffer = await InventarioImportService.plantilla();
+        const buffer = await inventarioImportService.plantilla();
         res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
         res.setHeader('Content-Disposition', 'attachment; filename="plantilla-inventario-kaja.xlsx"');
         return res.status(200).send(Buffer.from(buffer));

@@ -44,7 +44,7 @@ const Notificacion = {
        VALUES (?, ?, ?, ?, ?)`,
       [empresaId, usuarioId, tipo, titulo, mensaje || null]
     );
-    require('../services/notificacionesEvents').emit('cambios', {
+    require('../services/notificaciones-events.service').emit('cambios', {
       empresaId,
       usuarioId: usuarioId != null ? usuarioId : undefined
     });
@@ -56,7 +56,7 @@ const Notificacion = {
       'UPDATE notificaciones SET leida = 1 WHERE id = ? AND empresa_id = ?',
       [id, empresaId]
     );
-    require('../services/notificacionesEvents').emit('cambios', { empresaId });
+    require('../services/notificaciones-events.service').emit('cambios', { empresaId });
   },
 
   async marcarTodasLeidas(empresaId) {
@@ -64,7 +64,7 @@ const Notificacion = {
       'UPDATE notificaciones SET leida = 1 WHERE empresa_id = ?',
       [empresaId]
     );
-    require('../services/notificacionesEvents').emit('cambios', { empresaId });
+    require('../services/notificaciones-events.service').emit('cambios', { empresaId });
   },
 
   async eliminar(id, empresaId) {
@@ -72,7 +72,7 @@ const Notificacion = {
       'DELETE FROM notificaciones WHERE id = ? AND empresa_id = ?',
       [id, empresaId]
     );
-    require('../services/notificacionesEvents').emit('cambios', { empresaId });
+    require('../services/notificaciones-events.service').emit('cambios', { empresaId });
     return Number(resultado?.affectedRows || 0);
   },
 
@@ -82,7 +82,7 @@ const Notificacion = {
     const [resultado] = soloLeidas
       ? await conexion.query('DELETE FROM notificaciones WHERE empresa_id = ? AND leida = 1', [empresaId])
       : await conexion.query('DELETE FROM notificaciones WHERE empresa_id = ?', [empresaId]);
-    require('../services/notificacionesEvents').emit('cambios', { empresaId });
+    require('../services/notificaciones-events.service').emit('cambios', { empresaId });
     return Number(resultado?.affectedRows || 0);
   }
 };

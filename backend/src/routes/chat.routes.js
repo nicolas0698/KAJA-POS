@@ -1,6 +1,6 @@
 const express = require('express');
 const rateLimit = require('express-rate-limit');
-const { chat } = require('../controllers/chatController');
+const { chat } = require('../controllers/chat.controller');
 
 const router = express.Router();
 

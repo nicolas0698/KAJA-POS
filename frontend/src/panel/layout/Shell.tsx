@@ -72,8 +72,9 @@ interface MenuLink {
   icono: string;
   texto: string;
   /** P1.8: la entrada solo se muestra si el usuario tiene este permiso
-     (el backend ya rechaza la accion; aqui se oculta tambien el acceso). */
-  permiso?: string;
+     (el backend ya rechaza la accion; aqui se oculta tambien el acceso).
+     Puede ser una lista; basta con tener uno. */
+  permiso?: string | string[];
 }
 
 const GRUPOS: Array<{ titulo: string; items: MenuLink[] }> = [
@@ -85,7 +86,7 @@ const GRUPOS: Array<{ titulo: string; items: MenuLink[] }> = [
       { section: 'mesas', icono: 'fa-utensils', texto: 'Mesas / Preventa', permiso: 'PREVENTA_VER' },
       { section: 'inventario', icono: 'fa-boxes-stacked', texto: 'Inventario', permiso: 'PRODUCTO_VER' },
       { section: 'ajuste-inventario', icono: 'fa-sliders', texto: 'Ajuste de inventario', permiso: 'INVENTARIO_AJUSTAR' },
-      { section: 'compras', icono: 'fa-file-invoice-dollar', texto: 'Factura de compra', permiso: 'COMPRA_CREAR' },
+      { section: 'compras', icono: 'fa-file-invoice-dollar', texto: 'Factura de compra', permiso: 'COMPRA_VER' },
       { section: 'turnos', icono: 'fa-calendar-days', texto: 'Turnos', permiso: 'TURNO_GESTIONAR' }
     ]
   },
@@ -212,7 +213,10 @@ export function Shell({
       titulo: grupo.titulo,
       items: grupo.items.filter((item) => {
         if (item.section === 'developer') return isDeveloper;
-        return !item.permiso || can(item.permiso);
+        if (!item.permiso) return true;
+        return Array.isArray(item.permiso)
+          ? item.permiso.some((permiso) => can(permiso))
+          : can(item.permiso);
       })
     })).filter((grupo) => grupo.items.length > 0);
   }, [isGuest, isDeveloper, can]);

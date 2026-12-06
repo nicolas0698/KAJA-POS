@@ -7,7 +7,7 @@ const { pool } = require('./db/pool');
 const { requestId } = require('./middlewares/requestId');
 const logger = require('./utils/logger');
 
-const authRoutes = require('./routes/authRoutes');
+const authRoutes = require('./routes/auth.routes');
 const empresaRoutes = require('./routes/empresa.routes');
 const usuarioRoutes = require('./routes/usuario.routes');
 const rolRoutes = require('./routes/rol.routes');
@@ -79,7 +79,7 @@ function createApp() {
   app.options(/.*/, cors(corsOptions));
 
   /* El cubo de fuerza bruta NO va aqui: se monta por ruta dentro de
-     authRoutes (login, company-login, forgot/reset). Aplicarlo a todo
+     auth.routes (login, company-login, forgot/reset). Aplicarlo a todo
      /api/auth bloqueaba /me y /password (autenticados) por IP compartida. */
 
   app.use(express.json({ limit: '12mb' }));

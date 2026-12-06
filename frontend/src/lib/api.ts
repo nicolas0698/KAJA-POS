@@ -19,7 +19,8 @@ import type {
   Turno,
   Usuario,
   Venta,
-  VentaItemInput
+  VentaItemInput,
+  FacturaCompra
 } from './types';
 import { guardarSnapshotProductos } from './offline/snapshot';
 
@@ -374,7 +375,7 @@ export const api = {
     cancelar: (id: number) => request<{ mensaje: string; data: Preventa }>(`/preventas/${id}/cancelar`, { method: 'POST' })
   },
 
-  /* FACTURA DE COMPRA (solo admin): aumenta inventario + notifica al cajero. */
+  /* FACTURA DE COMPRA (solo admin registra; COMPRA_VER cajero/admin ve detalle + inventario aumentado). */
   compras: {
     crear: (data: {
       proveedor?: string;
@@ -383,9 +384,9 @@ export const api = {
       notas?: string;
       items: Array<{ producto_id: number; cantidad: number; precio_compra?: number }>;
       empresa_id?: number | string | null;
-    }) => request<{ mensaje: string; data: unknown }>('/compras', { method: 'POST', body: data }),
-    listar: (empresaId?: number | string | null) => request<{ data: unknown[] }>(`/compras${qs({ empresa_id: empresaId ?? undefined })}`),
-    obtener: (id: number, empresaId?: number | string | null) => request<unknown>(`/compras/${id}${qs({ empresa_id: empresaId ?? undefined })}`)
+    }) => request<{ mensaje: string; data: { id?: number; numero_factura?: string; proveedor?: string | null; total?: number } }>('/compras', { method: 'POST', body: data }),
+    listar: (empresaId?: number | string | null) => request<{ data: FacturaCompra[] }>(`/compras${qs({ empresa_id: empresaId ?? undefined })}`),
+    obtener: (id: number, empresaId?: number | string | null) => request<FacturaCompra>(`/compras/${id}${qs({ empresa_id: empresaId ?? undefined })}`)
   },
 
   /* AJUSTE DE INVENTARIO: aumentar o descontar N unidades de un producto. */

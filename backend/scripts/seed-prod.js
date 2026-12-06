@@ -11,7 +11,7 @@ const env = require('../src/config/env');
 const main = async () => {
   if (ready) await ready.catch(() => {});
   // crear empresa casa + dev user sin ventas demo
-  const { crearEmpresaCasa } = require('../src/services/seedDev');
+  const { crearEmpresaCasa } = require('../src/services/seed-dev.service');
   const empresaId = await crearEmpresaCasa(pool);
   const usuario = env.devUser.trim();
   const existe = await pool.query('SELECT id FROM usuarios WHERE usuario = $1 LIMIT 1', [usuario]);

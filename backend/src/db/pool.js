@@ -109,7 +109,7 @@ if (process.env.USE_PG_MEM === 'true') {
       }
     }
     // Seed de desarrollo: empresa casa KAJA + usuario desarrollador.
-    const { runSeedDev } = require('../services/seedDev');
+    const { runSeedDev } = require('../services/seed-dev.service');
     await runSeedDev(pool);
   })();
 

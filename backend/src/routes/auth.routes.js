@@ -1,6 +1,6 @@
 const express = require('express');
 const rateLimit = require('express-rate-limit');
-const { login, companyLogin, me, changePassword, forgotPassword, resetPassword, mfaSetup, mfaVerify, mfaDisable, mfaStatus } = require('../controllers/authController');
+const { login, companyLogin, me, changePassword, forgotPassword, resetPassword, mfaSetup, mfaVerify, mfaDisable, mfaStatus } = require('../controllers/auth.controller');
 const authMiddleware = require('../middlewares/authMiddleware');
 const { validate, z } = require('../middlewares/validate');
 

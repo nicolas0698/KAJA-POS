@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const paginacion = require('../src/utils/paginacion');
 const toBool = require('../src/utils/toBool');
 const requirePermission = require('../src/middlewares/permisoMiddleware');
-const { responder } = require('../src/controllers/chatController');
+const { responder } = require('../src/controllers/chat.controller');
 
 test('paginacion: valores por defecto y límites', () => {
   const r = paginacion({});

@@ -1,4 +1,4 @@
-const authService = require('../services/authService');
+const authService = require('../services/auth.service');
 const PlanService = require('../services/plan.service');
 
 const login = async (req, res) => {

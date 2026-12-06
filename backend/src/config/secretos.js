@@ -3,7 +3,7 @@
    -------------------------------------------------------------------------
    `config/env.js` ya valida las variables obligatorias y falla al arrancar
    en produccion si falta JWT_SECRET. Este modulo mantiene los nombres que
-   usaba el backend legacy (`config/secretos.js`) para no tocar authService,
+   usaba el backend legacy (`config/secretos.js`) para no tocar auth.service,
    authMiddleware ni el resto de archivos portados.
    ========================================================================= */
 const env = require('./env');

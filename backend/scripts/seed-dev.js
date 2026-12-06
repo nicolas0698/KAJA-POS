@@ -1,5 +1,5 @@
 /* Crea (o actualiza) el usuario desarrollador de la plataforma y su empresa
-   casa matriz "KAJA". La logica vive en src/services/seedDev.js para que el
+   casa matriz "KAJA". La logica vive en src/services/seed-dev.service.js para que el
    arranque con pg-mem reutilice exactamente el mismo seed.
 
    - Con PostgreSQL real: ejecuta el seed directo.
@@ -12,7 +12,7 @@
    Requiere DEV_USER y DEV_PASSWORD en .env.
 */
 const { pool, ready } = require('../src/db/pool');
-const { runSeedDev } = require('../src/services/seedDev');
+const { runSeedDev } = require('../src/services/seed-dev.service');
 
 const usarPgMem = process.env.USE_PG_MEM === 'true';
 
