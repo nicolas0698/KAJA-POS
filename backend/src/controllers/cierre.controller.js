@@ -89,4 +89,24 @@ const detalleVentas = async (req, res) => {
     }
 };
 
-module.exports = { crear, listar, arqueoPreview, guardarArqueo, detalle, detalleVentas };
+/* ELIMINAR cierre (admin; CAJERO no llega aquí). Auditoría `CIERRE_ELIMINADO`. */
+const eliminar = async (req, res) => {
+    try {
+        const empresaId = req.usuario?.empresa_id;
+        if (!empresaId) return res.status(400).json({ mensaje: 'Empresa no válida' });
+        const resultado = await Cierre.eliminar({
+            cierreId: req.params.id,
+            empresaId,
+            usuarioId: req.usuario?.id ?? null,
+            usuarioNombre: req.usuario?.nombre || req.usuario?.usuario || null,
+            usuarioRol: req.usuario?.rol || null,
+            motivo: req.body?.motivo ?? req.query?.motivo ?? null
+        });
+        if (!resultado.eliminado) return res.status(404).json({ mensaje: 'Cierre no encontrado' });
+        return res.json({ mensaje: 'Cierre eliminado', data: resultado });
+    } catch {
+        return res.status(500).json({ mensaje: 'No se pudo eliminar el cierre' });
+    }
+};
+
+module.exports = { crear, listar, arqueoPreview, guardarArqueo, detalle, detalleVentas, eliminar };

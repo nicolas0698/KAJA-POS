@@ -487,7 +487,10 @@ export const api = {
     arqueo: (params: { fecha?: string; base_inicial?: number; ingresos_efectivo?: number; egresos_efectivo?: number } = {}) =>
       request<{ data: Record<string, unknown> }>(`/caja/arqueo${qs(params)}`),
     guardarArqueo: (body: Record<string, unknown>) =>
-      request<{ mensaje: string; data: Record<string, unknown> }>('/caja/arqueo', { method: 'POST', body })
+      request<{ mensaje: string; data: Record<string, unknown> }>('/caja/arqueo', { method: 'POST', body }),
+    /* ELIMINAR cierre/arqueo: SOLO admin (backend soloAdmin); CAJERO 403. */
+    eliminar: (id: number | string) =>
+      request<{ mensaje: string; data: Record<string, unknown> }>(`/caja/${id}`, { method: 'DELETE' })
   },
 
   exportaciones: {

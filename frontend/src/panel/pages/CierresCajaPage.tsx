@@ -1,15 +1,16 @@
 import { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../lib/api';
 import type { CierreCaja, CierreVenta } from '../../lib/types';
 import { formatDateTime, formatMoney, toNumber } from '../../lib/format';
-import { Badge, Card, EmptyState, Skeleton, Spinner } from '../components/ui';
+import { Badge, Button, Card, EmptyState, Skeleton, Spinner, useToast } from '../components/ui';
+import { useAuth } from '../store/auth';
 
 /* =========================================================================
    CIERRES DE CAJA — historial (panel izquierdo, sección `cierres-caja`).
-   Solo lectura. Cada cierre (cierres_caja) con `fecha` + `fecha_creacion`
-   tiene snapshot discriminado de TODAS las ventas del día (cierre_ventas):
-   estado EMITIDA/ANULADA, método, montos, venta_pagos, cajero/caja.
+   Cajero ve. SOLO ADMIN elimina cierre/arqueo (`DELETE /api/caja/:id`,
+   `soloAdmin`, CAJERO 403; auditoría `CIERRE_ELIMINADO`). Cada cierre con
+   `fecha` + `fecha_creacion` tiene snapshot `cierre_ventas`. No se borran `ventas`.
    ========================================================================= */
 
 const TIPO_LABEL: Record<string, string> = { CIERRE: 'Cierre diario', ARQUEO: 'Arqueo' };
@@ -126,12 +127,34 @@ function Resumen({ titulo, valor, tono = 'white' }: { titulo: string; valor: str
 
 export function CierresCajaPage() {
   const [expandido, setExpandido] = useState<number | null>(null);
+  const { isGuest, isDeveloper, role } = useAuth();
+  const toast = useToast();
+  const queryClient = useQueryClient();
+  const [eliminando, setEliminando] = useState<number | null>(null);
+  /* SOLO admin puede eliminar cierres/arqueos; cajero no (ni el suyo). */
+  const esAdmin = !isGuest && (isDeveloper || String(role || '').toUpperCase() === 'ADMINISTRADOR');
   const q = useQuery({
     queryKey: ['caja', 'historial'],
     queryFn: () => api.caja.historial(200),
     staleTime: 15_000
   });
   const cierres = (q.data?.data || []) as unknown as CierreCaja[];
+
+  const eliminar = async (c: CierreCaja) => {
+    const id = Number(c.id);
+    if (!esAdmin) return;
+    if (!window.confirm(`¿Eliminar el ${TIPO_LABEL[c.tipo] || c.tipo} del ${c.fecha}? Se borrará su registro y sus ventas discriminadas del cierre (NO se borran las ventas). Queda en auditoría.`)) return;
+    setEliminando(id);
+    try {
+      await api.caja.eliminar(id);
+      toast.ok('Cierre eliminado');
+      queryClient.invalidateQueries({ queryKey: ['caja'] });
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'No se pudo eliminar el cierre');
+    } finally {
+      setEliminando(null);
+    }
+  };
 
   return (
     <div className="space-y-5">
@@ -188,6 +211,22 @@ export function CierresCajaPage() {
                     <i className={`fa-solid fa-chevron-${abierto ? 'up' : 'down'} text-slate-500`} aria-hidden="true" />
                   </div>
                 </button>
+
+                {/* SOLO admin elimina; cajero no. */}
+                {esAdmin ? (
+                  <div className="flex justify-end px-4 pb-2">
+                    <Button
+                      variant="danger"
+                      size="sm"
+                      loading={eliminando === id}
+                      disabled={eliminando !== null}
+                      onClick={() => void eliminar(c)}
+                      aria-label={`Eliminar cierre ${id}`}
+                    >
+                      <i className="fa-solid fa-trash" aria-hidden="true" /> Eliminar
+                    </Button>
+                  </div>
+                ) : null}
 
                 <div className="grid grid-cols-2 gap-2 px-4 pb-3 sm:grid-cols-4">
                   <Resumen titulo="Efectivo" valor={money(c.total_efectivo)} />

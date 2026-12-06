@@ -1,4 +1,5 @@
 const conexion = require('../config/conexion');
+const auditoriaService = require('../services/auditoria.service');
 const { hoyISO: hoyISOLocal, esFechaISO } = require('../utils/fecha');
 
 const hoyISO = () => hoyISOLocal(new Date());
@@ -272,4 +273,72 @@ const obtener = async (cierreId, empresaId) => {
   return rows[0] || null;
 };
 
-module.exports = { crear, listar, hoyISO, obtenerArqueo, guardarArqueo, registrarVentasCierre, detalleVentas, obtener };
+/* ELIMINAR un cierre (admin). Hard delete; `cierre_ventas` CASCADE; `ventas`
+   intactas. Auditoría `CIERRE_ELIMINADO` con snapshot `antes` + `cierre_ventas`. */
+const eliminar = async ({ cierreId, empresaId, usuarioId = null, usuarioNombre = null, usuarioRol = null, motivo = null }) => {
+  const id = Math.trunc(Number(cierreId)) || 0;
+  // 1) snapshot antes de borrar
+  const [existRows] = await conexion.query(
+    'SELECT * FROM cierres_caja WHERE id = ? AND empresa_id = ? LIMIT 1',
+    [id, empresaId]
+  );
+  const cierre = existRows[0] || null;
+  if (!cierre) return { eliminado: false, id, empresaId };
+
+  let cierreVentas = 0;
+  try {
+    const [cv] = await conexion.query('SELECT COUNT(*) AS total FROM cierre_ventas WHERE cierre_id = ?', [id]);
+    cierreVentas = Number(cv[0]?.total ?? cv[0]?.n ?? 0) || 0;
+  } catch { cierreVentas = 0; }
+
+  const antes = { ...cierre, cierre_ventas_count: cierreVentas };
+
+  // 2) hard delete (cierre_ventas ON DELETE CASCADE). NO toca `ventas`.
+  const [result] = await conexion.query(
+    'DELETE FROM cierres_caja WHERE id = ? AND empresa_id = ?',
+    [id, empresaId]
+  );
+  const eliminado = Number(result?.affectedRows ?? result?.rowCount ?? 0) > 0;
+
+  // 3) auditoría de eliminación
+  if (eliminado) {
+    await auditoriaService.registrar({
+      empresaId,
+      usuarioId,
+      accion: 'CIERRE_ELIMINADO',
+      entidad: 'cierre_caja',
+      entidad_id: id,
+      forzar: true,
+      detalle: {
+        cierre_id: id,
+        empresa_id: empresaId,
+        tipo: antes.tipo ?? null,
+        estado: antes.estado ?? null,
+        fecha: antes.fecha ?? null,
+        fecha_creacion: antes.fecha_creacion ?? null,
+        total_efectivo: Number(antes.total_efectivo) || 0,
+        total_nequi: Number(antes.total_nequi) || 0,
+        total_tarjeta: Number(antes.total_tarjeta) || 0,
+        total_otros: Number(antes.total_otros) || 0,
+        total_general: Number(antes.total_general) || 0,
+        ventas: Number(antes.ventas) || 0,
+        anuladas_total: Number(antes.anuladas_total) || 0,
+        anuladas_count: Number(antes.anuladas_count) || 0,
+        devoluciones: Number(antes.devoluciones) || 0,
+        diferencia: antes.diferencia ?? null,
+        notas: antes.notas ?? null,
+        usuario_nombre_cierre: antes.usuario_nombre ?? null,
+        cierre_ventas_count: cierreVentas,
+        eliminado_por_usuario_id: usuarioId,
+        eliminado_por_usuario: usuarioNombre,
+        eliminado_por_rol: usuarioRol,
+        motivo: motivo ? String(motivo).slice(0, 500) : null,
+        antes
+      }
+    });
+  }
+
+  return { eliminado, id, empresaId, antes };
+};
+
+module.exports = { crear, listar, hoyISO, obtenerArqueo, guardarArqueo, registrarVentasCierre, detalleVentas, obtener, eliminar };
