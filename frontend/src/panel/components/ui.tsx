@@ -8,6 +8,7 @@ import {
   useRef,
   useState
 } from 'react';
+import { createPortal } from 'react-dom';
 import type {
   ButtonHTMLAttributes,
   InputHTMLAttributes,
@@ -290,9 +291,9 @@ export function Modal({
 
   const width = size === 'sm' ? 'max-w-md' : size === 'lg' ? 'max-w-4xl' : 'max-w-xl';
 
-  return (
+  return createPortal(
     <div
-      className="fixed inset-0 z-[70] flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-[100] flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
       aria-label={title}
@@ -319,7 +320,8 @@ export function Modal({
           </div>
         ) : null}
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
 
@@ -397,7 +399,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   return (
     <ToastContext.Provider value={value}>
       {children}
-      <div className="pointer-events-none fixed bottom-24 right-5 z-[90] flex w-[min(92vw,360px)] flex-col gap-2">
+      {createPortal(
+      <div className="pointer-events-none fixed bottom-24 right-5 z-[140] flex w-[min(92vw,360px)] flex-col gap-2" aria-live="polite">
         {toasts.map((toast) => (
           <div
             key={toast.id}
@@ -418,7 +421,9 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             </button>
           </div>
         ))}
-      </div>
+      </div>,
+      document.body
+      )}
     </ToastContext.Provider>
   );
 }

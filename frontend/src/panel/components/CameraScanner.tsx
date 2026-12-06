@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Button } from './ui';
 
 /* Escáner por cámara. Usa BarcodeDetector cuando el navegador lo expone
@@ -66,8 +67,8 @@ export function CameraScanner({ onCodigo }: { onCodigo: (codigo: string) => void
       <Button size="sm" variant="secondary" onClick={abrir} title="Escanear con la cámara">
         <i className="fa-solid fa-camera" aria-hidden="true" />
       </Button>
-      {abierto ? (
-        <div className="fixed inset-0 z-[90] flex items-center justify-center bg-black/80 p-4" role="dialog" aria-label="Escanear código">
+      {abierto ? createPortal(
+        <div className="fixed inset-0 z-[110] flex items-center justify-center bg-black/80 p-4" role="dialog" aria-modal="true" aria-label="Escanear código">
           <div className="w-full max-w-md rounded-kaja border border-slate-700 bg-slate-950 p-4">
             <div className="flex items-center justify-between">
               <h2 className="text-sm font-semibold text-white">Escanear código de barras</h2>
@@ -81,7 +82,8 @@ export function CameraScanner({ onCodigo }: { onCodigo: (codigo: string) => void
               <Button size="sm" variant="secondary" onClick={cerrar}>Cerrar</Button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       ) : null}
     </>
   );

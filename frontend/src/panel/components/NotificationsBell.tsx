@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../lib/api';
 import type { Notificacion } from '../../lib/types';
@@ -84,8 +85,8 @@ export function NotificationsBell() {
         ) : null}
       </button>
 
-      {open ? (
-        <div className="absolute right-0 top-10 z-50 w-[min(90vw,340px)] overflow-hidden rounded-kaja border border-slate-700/60 bg-slate-950 shadow-kaja-soft">
+      {open ? createPortal(
+        <div className="fixed right-4 top-16 z-[150] w-[min(90vw,340px)] overflow-hidden rounded-kaja border border-slate-700/60 bg-slate-950 shadow-kaja-soft" role="dialog" aria-label="Notificaciones">
           <div className="flex items-center justify-between border-b border-slate-800 px-4 py-2.5">
             <span className="text-xs font-bold uppercase tracking-wide text-slate-300">Notificaciones</span>
             <span className="flex items-center gap-3">
@@ -150,7 +151,8 @@ export function NotificationsBell() {
               ))
             )}
           </div>
-        </div>
+        </div>,
+        document.body
       ) : null}
     </div>
   );
