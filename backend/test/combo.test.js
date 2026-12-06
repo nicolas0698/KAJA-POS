@@ -36,10 +36,10 @@ test('crear combo con componentes (Producto.crear)', async () => {
   assert.equal(Number(items.find((i) => Number(i.producto_id) === b).cantidad), 2);
 });
 
-test('vender combo N descuenta N*componente de cada componente; combo no toca su stock', async () => {
+test('vender combo N descuenta N*componente + N del producto principal (combo)', async () => {
   const a = await mk('C1', 1000, 50);
   const b = await mk('C2', 500, 50);
-  const comboRes = await Producto.crear({ nombre: 'Combo X', precio: 2200, stock: 0, es_combo: 1, combo_items: [{ producto_id: a, cantidad: 1 }, { producto_id: b, cantidad: 3 }] }, empresaId);
+  const comboRes = await Producto.crear({ nombre: 'Combo X', precio: 2200, stock: 10, es_combo: 1, combo_items: [{ producto_id: a, cantidad: 1 }, { producto_id: b, cantidad: 3 }] }, empresaId);
   const comboId = comboRes.insertId;
   const comboStockAntes = await stock(comboId);
 
@@ -49,12 +49,14 @@ test('vender combo N descuenta N*componente de cada componente; combo no toca su
   // componentes: A -2*1, B -2*3
   assert.equal(await stock(a), 48);
   assert.equal(await stock(b), 44);
-  assert.equal(await stock(comboId), comboStockAntes, 'combo no descuenta su propio stock');
-  // kardex VENTA sobre componentes
+  // producto principal (combo): -N (antes no se tocaba)
+  assert.equal(await stock(comboId), comboStockAntes - 2, 'producto principal se descuenta N');
+  // kardex VENTA sobre componentes + producto principal
   const movs = (await pool.query("SELECT producto_id, cantidad FROM movimientos_inventario WHERE referencia=$1 AND tipo='VENTA'", [v.numero_factura])).rows;
-  assert.equal(movs.length, 2);
+  assert.equal(movs.length, 3);
   assert.ok(movs.some((m) => Number(m.producto_id) === a && Number(m.cantidad) === 2));
   assert.ok(movs.some((m) => Number(m.producto_id) === b && Number(m.cantidad) === 6));
+  assert.ok(movs.some((m) => Number(m.producto_id) === comboId && Number(m.cantidad) === 2));
   // venta_detalles: linea combo
   const det = (await pool.query('SELECT producto_id, cantidad FROM venta_detalles WHERE venta_id=$1', [v.id])).rows;
   assert.equal(det.length, 1);
@@ -69,13 +71,17 @@ test('stock insuficiente de componente rechaza (atomico)', async () => {
   assert.equal(await stock(a), 1);
 });
 
-test('anular combo restaura stock de componentes', async () => {
+test('anular combo restaura stock de componentes + producto principal', async () => {
   const a = await mk('C4', 1000, 10);
-  const comboRes = await Producto.crear({ nombre: 'Combo Z', precio: 1000, stock: 0, es_combo: 1, combo_items: [{ producto_id: a, cantidad: 2 }] }, empresaId);
-  const v = await Venta.crear({ empresaId, usuarioId, items: [{ producto_id: comboRes.insertId, cantidad: 1 }], aplicar_iva: false });
+  const comboRes = await Producto.crear({ nombre: 'Combo Z', precio: 1000, stock: 10, es_combo: 1, combo_items: [{ producto_id: a, cantidad: 2 }] }, empresaId);
+  const comboId = comboRes.insertId;
+  const comboAntes = await stock(comboId);
+  const v = await Venta.crear({ empresaId, usuarioId, items: [{ producto_id: comboId, cantidad: 1 }], aplicar_iva: false });
   assert.equal(await stock(a), 8);
+  assert.equal(await stock(comboId), comboAntes - 1);
   await Venta.anular(v.id, empresaId, usuarioId);
   assert.equal(await stock(a), 10, 'anular restaura componente');
+  assert.equal(await stock(comboId), comboAntes, 'anular restaura producto principal');
 });
 
 test('no se permite combo anidado ni auto-inclusion', async () => {

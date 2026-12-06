@@ -230,9 +230,9 @@ const crearInterno = async ({ empresaId, usuarioId, caja = 'Caja principal', ite
             };
         });
 
-        /* COMBOS: armar demanda de inventario sobre COMPONENTES.
+        /* COMBOS: armar demanda de inventario sobre COMPONENTES + PRODUCTO PRINCIPAL.
            Vender un combo N unidades descuenta N * componente.cantidad de cada
-           componente. El propio combo NO descuenta su `stock`. */
+           componente Y N del propio `producto principal` (combo). */
         const comboIds = [...new Set(details.filter((d) => Number(d.product.es_combo) === 1).map((d) => d.product.id))];
         const comboMap = new Map();
         const componentById = new Map();
@@ -271,6 +271,8 @@ const crearInterno = async ({ empresaId, usuarioId, caja = 'Caja principal', ite
                     if (Number(prod.es_combo) === 1) throw new Error('No se permiten combos anidados');
                     movimientos.push({ producto_id: c.producto_id, cantidad: detail.cantidad * c.cantidad, nombre: prod.nombre });
                 }
+                /* PRODUCTO PRINCIPAL (combo): también se descuenta N. */
+                movimientos.push({ producto_id: detail.product.id, cantidad: detail.cantidad, nombre: detail.product.nombre });
             } else {
                 movimientos.push({ producto_id: detail.product.id, cantidad: detail.cantidad, nombre: detail.product.nombre });
             }
@@ -404,7 +406,7 @@ const anular = async (id, empresaId, usuarioId) => {
         const sale = sales[0];
         if (!sale) throw new Error('Venta no encontrada');
         if (sale.estado === 'ANULADA') throw new Error('La venta ya está anulada');
-        /* Restaurar stock leyendo movimientos VENTA (componentes de combo incluidos). */
+        /* Restaurar stock leyendo movimientos VENTA (componentes de combo + producto principal incluidos). */
         const [movs] = await connection.query(
             "SELECT producto_id, cantidad FROM movimientos_inventario WHERE empresa_id = ? AND referencia = ? AND tipo = 'VENTA'",
             [empresaId, sale.numero_factura]
@@ -447,7 +449,7 @@ const eliminar = async (id, empresaId, usuarioId) => {
         const [details] = await connection.query('SELECT * FROM venta_detalles WHERE venta_id = ?', [id]);
 
         /* El stock todavía está descontado: se devuelve con su movimiento.
-           Se leen movimientos VENTA (componentes de combo incluidos). */
+           Se leen movimientos VENTA (componentes de combo + producto principal incluidos). */
         const [movs] = await connection.query(
             "SELECT producto_id, cantidad FROM movimientos_inventario WHERE empresa_id = ? AND referencia = ? AND tipo = 'VENTA'",
             [empresaId, sale.numero_factura]
