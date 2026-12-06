@@ -74,6 +74,13 @@ export function PreventaPage() {
   );
   const { iva, total } = calcularTotales({ subtotal, ivaTasa, aplicarIva });
   const ivaTasaMostrada = aplicarIva ? ivaTasa : 0;
+  const sumaPagosMixtos = useMemo(
+    () => roundCOP(pagosMixtos
+      .filter((pago) => parseCOP(pago.monto) > 0)
+      .reduce((acc, pago) => acc + parseCOP(pago.monto), 0)),
+    [pagosMixtos]
+  );
+  const diferenciaPagosMixtos = roundCOP(sumaPagosMixtos - roundCOP(total));
 
   const cargarPreventa = (p: Preventa) => {
     setPreventa(p);
@@ -147,7 +154,13 @@ export function PreventaPage() {
           .map((pago) => ({ metodo_pago: pago.metodo_pago, monto: parseCOP(pago.monto) }));
         const suma = roundCOP(pagos.reduce((acc, pago) => acc + pago.monto, 0));
         if (!pagos.length || Math.abs(suma - totalServer) > TOLERANCIA_PAGO) {
-          toast.warn('La suma de los pagos debe ser igual al total de la mesa.');
+          const diferencia = roundCOP(suma - totalServer);
+          const detalle = diferencia > 0
+            ? `Sobra ${formatMoney(diferencia)}.`
+            : diferencia < 0
+              ? `Falta ${formatMoney(Math.abs(diferencia))}.`
+              : 'Agrega al menos un medio de pago.';
+          toast.warn(`La suma de los pagos debe ser igual al total de la mesa. ${detalle}`);
           return; // `finally` apaga `cerrando`
         }
       }
@@ -391,8 +404,23 @@ export function PreventaPage() {
                     + Agregar medio
                   </button>
                   <span className="text-[11px] text-slate-400">
-                    Suma: {formatMoney(pagosMixtos.filter((pago) => parseCOP(pago.monto) > 0).map((pago) => parseCOP(pago.monto)).reduce((acc, n) => acc + n, 0))} / {formatMoney(roundCOP(total))}
+                    Suma: {formatMoney(sumaPagosMixtos)} / {formatMoney(roundCOP(total))}
                   </span>
+                </div>
+                <div className={`mt-2 rounded border px-3 py-2 text-xs font-semibold ${
+                  diferenciaPagosMixtos === 0 && sumaPagosMixtos > 0
+                    ? 'border-emerald-500/60 bg-emerald-950/40 text-emerald-300'
+                    : diferenciaPagosMixtos > 0
+                      ? 'border-amber-500/60 bg-amber-950/40 text-amber-300'
+                      : 'border-slate-600/70 bg-slate-950/40 text-slate-300'
+                }`}>
+                  {diferenciaPagosMixtos === 0 && sumaPagosMixtos > 0
+                    ? 'Coincide con el total: puede generar la factura.'
+                    : diferenciaPagosMixtos > 0
+                      ? `Sobra ${formatMoney(diferenciaPagosMixtos)} sobre el total.`
+                      : diferenciaPagosMixtos < 0
+                        ? `Falta ${formatMoney(Math.abs(diferenciaPagosMixtos))} para completar el total.`
+                        : 'Ingresa los montos de los medios de pago.'}
                 </div>
               </div>
             ) : null}
@@ -400,6 +428,13 @@ export function PreventaPage() {
 
           <div className="rounded border border-slate-700 px-3 py-2">
             <div className="flex justify-between"><span>{aplicarIva ? `Total con IVA (${ivaTasaMostrada}%)` : 'Total sin IVA'}</span><b className="text-white">{formatMoney(total)}</b></div>
+            {usarPagosMixtos ? (
+              <div className="mt-1 text-xs text-slate-400">
+                {diferenciaPagosMixtos === 0
+                  ? '✔️ Total de pagos mixtos coincide con el total de la mesa.'
+                  : `⚠️ Ajustar pagos mixtos: diferencia de ${formatMoney(Math.abs(diferenciaPagosMixtos))}.`}
+              </div>
+            ) : null}
           </div>
         </div>
       </Modal>

@@ -208,7 +208,7 @@ const crearInterno = async ({ empresaId, usuarioId, caja = 'Caja principal', ite
         if (pagosNormalizados.length) {
             const suma = roundMoney(pagosNormalizados.reduce((acc, pago) => acc + pago.monto, 0));
             if (pagosNormalizados.some((pago) => pago.monto <= 0) || Math.abs(suma - total) > 0.02) {
-                throw new Error('Los pagos de la venta no son válidos');
+                throw new Error(`Los pagos de la venta no son válidos: suma=${suma}, total=${total}`);
             }
             metodoFinal = pagosNormalizados.length > 1 ? 'MIXTO' : pagosNormalizados[0].metodo;
         }

@@ -105,6 +105,39 @@ test('pago mixto con BANCOLOMBIA: suma==total, metodo MIXTO', async () => {
   assert.deepEqual(metodos, ['BANCOLOMBIA', 'EFECTIVO']);
 });
 
+test('pago mixto exacto en COP entero: 5750 + 4960 = 10710', async () => {
+  const v = await Venta.crear({
+    empresaId,
+    usuarioId,
+    items: [{ producto_id: producto.id, cantidad: 2, precio_unitario: 5355 }],
+    aplicar_iva: false,
+    metodo_pago: 'MIXTO',
+    pagos: [
+      { metodo_pago: 'EFECTIVO', monto: 5750 },
+      { metodo_pago: 'BANCOLOMBIA', monto: 4960 }
+    ]
+  });
+
+  assert.equal(round2(v.total), 10710);
+  assert.equal(v.metodo_pago, 'MIXTO');
+  assert.ok(Math.abs((await sumaPagos(v.id)) - 10710) < 0.02);
+
+  await assert.rejects(
+    () => Venta.crear({
+      empresaId,
+      usuarioId,
+      items: [{ producto_id: producto.id, cantidad: 2, precio_unitario: 5355 }],
+      aplicar_iva: false,
+      metodo_pago: 'MIXTO',
+      pagos: [
+        { metodo_pago: 'EFECTIVO', monto: 5750 },
+        { metodo_pago: 'BANCOLOMBIA', monto: 5000 }
+      ]
+    }),
+    /suma=10750, total=10710/
+  );
+});
+
 test('pago mixto con suma != total rechazado', async () => {
   await assert.rejects(
     () => Venta.crear({
