@@ -20,6 +20,7 @@ import { useAuth } from '../store/auth';
 import { Badge, Button, Modal, Select, Spinner, useToast } from '../components/ui';
 import { InvoiceTicket } from '../components/InvoiceTicket';
 import { ArqueoModal } from '../components/ArqueoModal';
+import type { Section } from '../layout/Shell';
 import { encolarVenta, resumenColaHoy, suscribirCola, type VentaOffline } from '../../lib/offline/cola';
 import { sincronizarCola } from '../../lib/offline/sync';
 import { calcularSubtotal, calcularTotales, ivaTasaEmpresa, roundCOP, TOLERANCIA_PAGO } from '../../lib/money';
@@ -99,7 +100,7 @@ function leerProductosInvitado(): Producto[] {
   }
 }
 
-export function SalesPage() {
+export function SalesPage({ onNavigate }: { onNavigate?: (section: Section) => void }) {
   const { empresa, role, user, isGuest, isPrivileged, isDeveloper, can } = useAuth();
   const toast = useToast();
   const queryClient = useQueryClient();
@@ -120,7 +121,20 @@ export function SalesPage() {
     : user?.nombre || user?.username || user?.usuario || 'Usuario';
   const rolLabel = isGuest ? 'INVITADO' : String(role || 'USUARIO');
 
-  const hoy = useMemo(todayISO, []);
+  /* `hoy` recalculable: al cerrar caja se recomputa (listo para el nuevo día)
+     y al recuperar foco/visibilidad, para no quedar pegado a un día viejo. */
+  const [hoy, setHoy] = useState<string>(todayISO);
+  const refrescarHoy = useCallback(() => setHoy(todayISO()), []);
+  useEffect(() => {
+    const onFocus = () => refrescarHoy();
+    const onVisible = () => { if (document.visibilityState === 'visible') refrescarHoy(); };
+    window.addEventListener('focus', onFocus);
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      window.removeEventListener('focus', onFocus);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, [refrescarHoy]);
   const productosQuery = useProducts(!isGuest);
 
   const productos = useMemo(() => {
@@ -220,6 +234,38 @@ export function SalesPage() {
     else sessionStorage.removeItem(INVOICE_KEY);
   }, []);
 
+  /* CERRAR CAJA: vaciar lo que hay en pantalla + invalidar + listo para el
+     nuevo día. NO borra ventas ni cierres en BD; el cierre queda guardado
+     (pestaña Cierres de caja). */
+  const reiniciarParaNuevoDia = useCallback(() => {
+    // carrito
+    setCart([]);
+    try { sessionStorage.removeItem(CART_KEY); } catch { /* noop */ }
+    // pago
+    setMetodoPago('EFECTIVO');
+    setUsarPagosMixtos(false);
+    setPagosMixtos([{ metodo_pago: 'EFECTIVO', monto: '' }]);
+    setRecibido('');
+    setAplicarIva(true);
+    // búsqueda / factura / devolución
+    setBusqueda('');
+    guardarFactura(null);
+    setFacturaModal(false);
+    setDevolucionItems({});
+    setDevolucionMotivo('');
+    setDevolucionNota('');
+    // nuevo día
+    setArqueoOpen(false);
+    refrescarHoy();
+    // refrescar datos
+    queryClient.invalidateQueries({ queryKey: ['caja'] });
+    queryClient.invalidateQueries({ queryKey: ['sales'] });
+    queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+    queryClient.invalidateQueries({ queryKey: ['resumen-dia'] });
+    queryClient.invalidateQueries({ queryKey: ['products'] });
+    queryClient.invalidateQueries({ queryKey: ['inventory'] });
+  }, [guardarFactura, queryClient, refrescarHoy]);
+
   useEffect(() => {
     const onFullscreenChange = () => {
       setFullscreen(document.fullscreenElement === posRef.current);
@@ -233,7 +279,7 @@ export function SalesPage() {
      ----------------------------------------------------------------------- */
   const ventasHoyQuery = useQuery({
     queryKey: ['sales', 'daily', hoy],
-    queryFn: () => api.ventas.listar({ desde: hoy, hasta: hoy, page: 1, pageSize: 100 }),
+    queryFn: () => api.ventas.listar({ desde: hoy, hasta: hoy, page: 1, pageSize: 500 }),
     enabled: puedeVer,
     staleTime: 10_000,
     retry: 1
@@ -1245,7 +1291,8 @@ export function SalesPage() {
                       try {
                         const r = await api.caja.cierre();
                         toast.ok(r.mensaje || 'Cierre diario registrado');
-                        queryClient.invalidateQueries({ queryKey: ['caja'] });
+                        reiniciarParaNuevoDia();          /* vaciar pantalla + nuevo día */
+                        onNavigate?.('cierres-caja');     /* queda en la pestaña de cierres */
                       } catch (e) {
                         toast.error(e instanceof Error ? e.message : 'No se pudo registrar el cierre diario');
                       } finally {
@@ -1599,6 +1646,8 @@ export function SalesPage() {
         bloquearSiOffline={colaHoy.pendientes > 0}
         onSaved={() => {
           queryClient.invalidateQueries({ queryKey: ['caja'] });
+          reiniciarParaNuevoDia();            /* vaciar pantalla + nuevo día */
+          onNavigate?.('cierres-caja');       /* queda en la pestaña de cierres */
         }}
       />
 

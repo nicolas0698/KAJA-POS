@@ -481,7 +481,9 @@ export const api = {
 
   caja: {
     cierre: (notas?: string) => request<{ mensaje: string; data: Record<string, unknown> }>('/caja', { method: 'POST', body: { notas } }),
-    historial: () => request<{ data: Array<Record<string, unknown>> }>('/caja'),
+    historial: (limit?: number) => request<{ data: Array<Record<string, unknown>> }>(`/caja${qs({ limit })}`),
+    detalle: (id: number | string) => request<{ data: Record<string, unknown> }>(`/caja/${id}`),
+    ventasCierre: (id: number | string) => request<{ data: Array<Record<string, unknown>> }>(`/caja/${id}/ventas`),
     arqueo: (params: { fecha?: string; base_inicial?: number; ingresos_efectivo?: number; egresos_efectivo?: number } = {}) =>
       request<{ data: Record<string, unknown> }>(`/caja/arqueo${qs(params)}`),
     guardarArqueo: (body: Record<string, unknown>) =>

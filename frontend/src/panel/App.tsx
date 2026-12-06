@@ -8,6 +8,7 @@ import { PreventaPage } from './pages/PreventaPage';
 import { CompraPage } from './pages/CompraPage';
 import { AjusteInventarioPage } from './pages/AjusteInventarioPage';
 import { TurnosPage } from './pages/TurnosPage';
+import { CierresCajaPage } from './pages/CierresCajaPage';
 import { CompaniesPage } from './pages/CompaniesPage';
 import { UsersPage } from './pages/UsersPage';
 import { RolesPage } from './pages/RolesPage';
@@ -24,6 +25,7 @@ const SECCIONES: Section[] = [
   'ajuste-inventario',
   'compras',
   'turnos',
+  'cierres-caja',
   'empresas',
   'usuarios',
   'roles',
@@ -75,9 +77,11 @@ export function App() {
       ) : section === 'compras' ? (
         <CompraPage />
       ) : section === 'ventas' ? (
-        <SalesPage />
+        <SalesPage onNavigate={navegar} />
       ) : section === 'turnos' ? (
         <TurnosPage />
+      ) : section === 'cierres-caja' ? (
+        <CierresCajaPage />
       ) : section === 'empresas' ? (
         <CompaniesPage />
       ) : section === 'usuarios' ? (

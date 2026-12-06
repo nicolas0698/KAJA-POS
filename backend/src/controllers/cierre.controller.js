@@ -28,7 +28,7 @@ const listar = async (req, res) => {
 const arqueoPreview = async (req, res) => {
     try {
         const empresaId = req.usuario?.empresa_id;
-        if (!empresaId) return res.status(400).json({ mensaje: 'Empresa no v�lida' });
+        if (!empresaId) return res.status(400).json({ mensaje: 'Empresa no válida' });
         const fecha = req.query?.fecha || req.query?.dia;
         const num = (v) => Number(v) || 0;
         const data = await Cierre.obtenerArqueo(empresaId, fecha, {
@@ -45,7 +45,7 @@ const arqueoPreview = async (req, res) => {
 const guardarArqueo = async (req, res) => {
     try {
         const empresaId = req.usuario?.empresa_id;
-        if (!empresaId) return res.status(400).json({ mensaje: 'Empresa no v�lida' });
+        if (!empresaId) return res.status(400).json({ mensaje: 'Empresa no válida' });
         const b = req.body || {};
         const data = await Cierre.guardarArqueo({
             empresaId,
@@ -59,10 +59,34 @@ const guardarArqueo = async (req, res) => {
             denominaciones: b.denominaciones ?? b.detalle_denominaciones ?? null,
             notas: b.notas ?? null
         });
-        return res.status(201).json({ mensaje: 'Arqueo del d�a registrado', data });
+        return res.status(201).json({ mensaje: 'Arqueo del día registrado', data });
     } catch (error) {
         return res.status(500).json({ mensaje: 'No se pudo registrar el arqueo', detalle: error.message });
     }
 };
 
-module.exports = { crear, listar, arqueoPreview, guardarArqueo };
+const detalle = async (req, res) => {
+    try {
+        const empresaId = req.usuario?.empresa_id;
+        if (!empresaId) return res.status(400).json({ mensaje: 'Empresa no válida' });
+        const cierre = await Cierre.obtener(req.params.id, empresaId);
+        if (!cierre) return res.status(404).json({ mensaje: 'Cierre no encontrado' });
+        return res.json({ data: cierre });
+    } catch {
+        return res.status(500).json({ mensaje: 'No se pudo cargar el cierre' });
+    }
+};
+
+const detalleVentas = async (req, res) => {
+    try {
+        const empresaId = req.usuario?.empresa_id;
+        if (!empresaId) return res.status(400).json({ mensaje: 'Empresa no válida' });
+        const cierre = await Cierre.obtener(req.params.id, empresaId);
+        if (!cierre) return res.status(404).json({ mensaje: 'Cierre no encontrado' });
+        return res.json({ data: await Cierre.detalleVentas(req.params.id, empresaId) });
+    } catch {
+        return res.status(500).json({ mensaje: 'No se pudieron cargar las ventas del cierre' });
+    }
+};
+
+module.exports = { crear, listar, arqueoPreview, guardarArqueo, detalle, detalleVentas };

@@ -1,0 +1,221 @@
+import { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { api } from '../../lib/api';
+import type { CierreCaja, CierreVenta } from '../../lib/types';
+import { formatDateTime, formatMoney, toNumber } from '../../lib/format';
+import { Badge, Card, EmptyState, Skeleton, Spinner } from '../components/ui';
+
+/* =========================================================================
+   CIERRES DE CAJA — historial (panel izquierdo, sección `cierres-caja`).
+   Solo lectura. Cada cierre (cierres_caja) con `fecha` + `fecha_creacion`
+   tiene snapshot discriminado de TODAS las ventas del día (cierre_ventas):
+   estado EMITIDA/ANULADA, método, montos, venta_pagos, cajero/caja.
+   ========================================================================= */
+
+const TIPO_LABEL: Record<string, string> = { CIERRE: 'Cierre diario', ARQUEO: 'Arqueo' };
+
+function money(v: number | string | null | undefined): string {
+  return formatMoney(toNumber(v ?? 0));
+}
+
+function CierresCajaSkeleton() {
+  return (
+    <div className="space-y-3" aria-hidden="true">
+      {Array.from({ length: 4 }).map((_, i) => (
+        <Card key={i} className="space-y-3">
+          <div className="flex items-center justify-between gap-3">
+            <Skeleton className="h-5 w-40" />
+            <Skeleton className="h-5 w-20" />
+          </div>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            <Skeleton className="h-12" />
+            <Skeleton className="h-12" />
+            <Skeleton className="h-12" />
+            <Skeleton className="h-12" />
+          </div>
+        </Card>
+      ))}
+    </div>
+  );
+}
+
+function VentasDiscriminadas({ cierreId }: { cierreId: number }) {
+  const q = useQuery({
+    queryKey: ['caja', 'cierre-ventas', cierreId],
+    queryFn: () => api.caja.ventasCierre(cierreId),
+    staleTime: 30_000
+  });
+  const ventas = (q.data?.data || []) as unknown as CierreVenta[];
+
+  if (q.isLoading) {
+    return (
+      <div className="flex items-center gap-2 px-4 py-4 text-sm text-slate-400">
+        <Spinner className="h-4 w-4" /> Cargando ventas…
+      </div>
+    );
+  }
+  if (q.isError) {
+    return <div className="px-4 py-4 text-sm text-red-300">No se pudieron cargar las ventas del cierre.</div>;
+  }
+  if (ventas.length === 0) {
+    return <div className="px-4 py-4 text-sm text-slate-500">Sin ventas registradas ese día.</div>;
+  }
+
+  return (
+    <div className="max-h-[420px] overflow-auto border-t border-slate-800/60">
+      <table className="w-full min-w-[820px] border-collapse text-xs">
+        <thead className="sticky top-0 bg-slate-900/95 backdrop-blur">
+          <tr className="text-[10px] uppercase tracking-wide text-slate-400">
+            <th className="px-3 py-2 text-left">Factura</th>
+            <th className="px-3 py-2 text-left">Hora</th>
+            <th className="px-3 py-2 text-left">Cajero</th>
+            <th className="px-3 py-2 text-left">Caja</th>
+            <th className="px-3 py-2 text-left">Método</th>
+            <th className="px-3 py-2 text-left">Estado</th>
+            <th className="px-3 py-2 text-right">Subtotal</th>
+            <th className="px-3 py-2 text-right">IVA</th>
+            <th className="px-3 py-2 text-right">Total</th>
+          </tr>
+        </thead>
+        <tbody>
+          {ventas.map((v) => {
+            const anulada = v.estado === 'ANULADA';
+            return (
+              <tr key={v.id} className={`border-b border-slate-800/50 ${anulada ? 'opacity-60' : ''}`}>
+                <td className="px-3 py-1.5 font-semibold text-white">{v.numero_factura}</td>
+                <td className="px-3 py-1.5 text-slate-400">{v.fecha_creacion ? formatDateTime(v.fecha_creacion) : '—'}</td>
+                <td className="px-3 py-1.5 text-slate-300">{v.usuario_nombre || '—'}</td>
+                <td className="px-3 py-1.5 text-slate-400">{v.caja || '—'}</td>
+                <td className="px-3 py-1.5">
+                  {v.metodo_pago || '—'}
+                  {v.pagos_detalle ? <span className="ml-1 text-[10px] text-slate-500" title={pagosTitle(v.pagos_detalle)}>·mixto</span> : null}
+                </td>
+                <td className="px-3 py-1.5">
+                  <Badge tone={anulada ? 'red' : 'green'}>{anulada ? 'Anulada' : 'Emitida'}</Badge>
+                </td>
+                <td className="px-3 py-1.5 text-right tabular-nums">{money(v.subtotal)}</td>
+                <td className="px-3 py-1.5 text-right tabular-nums">{money(v.iva)}</td>
+                <td className="px-3 py-1.5 text-right font-semibold tabular-nums text-white">{money(v.total)}</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function pagosTitle(raw: string): string {
+  try {
+    const pagos = JSON.parse(raw) as Array<{ metodo_pago: string; monto: number }>;
+    return pagos.map((p) => `${p.metodo_pago}: ${money(p.monto)}`).join(' · ');
+  } catch {
+    return raw;
+  }
+}
+
+function Resumen({ titulo, valor, tono = 'white' }: { titulo: string; valor: string; tono?: 'white' | 'green' | 'red' }) {
+  const color = tono === 'green' ? 'text-emerald-300' : tono === 'red' ? 'text-red-300' : 'text-white';
+  return (
+    <div className="rounded-kaja border border-slate-800/70 bg-slate-950/50 px-3 py-2">
+      <span className="block text-[10px] font-bold uppercase tracking-wide text-slate-500">{titulo}</span>
+      <strong className={`text-sm tabular-nums ${color}`}>{valor}</strong>
+    </div>
+  );
+}
+
+export function CierresCajaPage() {
+  const [expandido, setExpandido] = useState<number | null>(null);
+  const q = useQuery({
+    queryKey: ['caja', 'historial'],
+    queryFn: () => api.caja.historial(200),
+    staleTime: 15_000
+  });
+  const cierres = (q.data?.data || []) as unknown as CierreCaja[];
+
+  return (
+    <div className="space-y-5">
+      <div>
+        <h1 className="text-2xl font-semibold text-white">Cierres de caja</h1>
+        <p className="text-sm text-slate-400">
+          Cada cierre queda guardado con fecha y discrimina todas las ventas del día. No se borra nada.
+        </p>
+      </div>
+
+      {q.isLoading ? (
+        <div aria-busy="true">
+          <CierresCajaSkeleton />
+        </div>
+      ) : q.isError ? (
+        <Card className="text-sm text-red-300">No se pudieron cargar los cierres de caja.</Card>
+      ) : cierres.length === 0 ? (
+        <EmptyState
+          icon="fa-lock"
+          title="Sin cierres todavía"
+          description="Al cerrar caja (Cierre diario o Arqueo del día) aparecerá aquí cada cierre con fecha y sus ventas del día."
+        />
+      ) : (
+        <div className="space-y-3">
+          {cierres.map((c) => {
+            const id = Number(c.id);
+            const abierto = expandido === id;
+            const diferencia = c.diferencia === null || c.diferencia === undefined ? null : toNumber(c.diferencia);
+            return (
+              <Card key={c.id} className="overflow-hidden p-0">
+                <button
+                  type="button"
+                  onClick={() => setExpandido(abierto ? null : id)}
+                  aria-expanded={abierto}
+                  className="flex w-full flex-wrap items-center justify-between gap-3 p-4 text-left transition hover:bg-white/5"
+                >
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <i className="fa-solid fa-lock text-kaja-blue" aria-hidden="true" />
+                      <strong className="text-white">{formatDateTime(c.fecha_creacion || `${c.fecha}T00:00:00`)}</strong>
+                      <Badge tone="slate">{c.fecha}</Badge>
+                      <Badge tone={c.tipo === 'ARQUEO' ? 'blue' : 'slate'}>{TIPO_LABEL[c.tipo] || c.tipo}</Badge>
+                      <Badge tone="green">{c.estado}</Badge>
+                    </div>
+                    <div className="mt-1 text-xs text-slate-400">
+                      {Number(c.ventas) || 0} venta(s) emitida(s)
+                      {Number(c.anuladas_count) ? ` · ${Number(c.anuladas_count)} anulada(s)` : ''}
+                      {c.usuario_nombre ? ` · ${c.usuario_nombre}` : ''}
+                      {c.notas ? ` · ${c.notas}` : ''}
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <strong className="text-lg tabular-nums text-white">{money(c.total_general)}</strong>
+                    <i className={`fa-solid fa-chevron-${abierto ? 'up' : 'down'} text-slate-500`} aria-hidden="true" />
+                  </div>
+                </button>
+
+                <div className="grid grid-cols-2 gap-2 px-4 pb-3 sm:grid-cols-4">
+                  <Resumen titulo="Efectivo" valor={money(c.total_efectivo)} />
+                  <Resumen titulo="Nequi/Daviplata" valor={money(c.total_nequi)} />
+                  <Resumen titulo="Tarjeta" valor={money(c.total_tarjeta)} />
+                  <Resumen titulo="Otros" valor={money(c.total_otros)} />
+                </div>
+                <div className="grid grid-cols-2 gap-2 px-4 pb-3 sm:grid-cols-4">
+                  <Resumen titulo="Total" valor={money(c.total_general)} />
+                  <Resumen titulo="Anuladas" valor={money(c.anuladas_total)} />
+                  <Resumen titulo="Devoluciones" valor={money(c.devoluciones)} />
+                  {c.tipo === 'ARQUEO' ? (
+                    <Resumen
+                      titulo="Diferencia"
+                      valor={diferencia === null ? '—' : money(diferencia)}
+                      tono={diferencia === null ? 'white' : diferencia < 0 ? 'red' : diferencia > 0 ? 'green' : 'white'}
+                    />
+                  ) : (
+                    <Resumen titulo="Ventas" valor={String(Number(c.ventas) || 0)} />
+                  )}
+                </div>
+
+                {abierto ? <VentasDiscriminadas cierreId={id} /> : null}
+              </Card>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}

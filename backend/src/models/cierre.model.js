@@ -5,33 +5,32 @@ const hoyISO = () => hoyISOLocal(new Date());
 
 const crear = async ({ empresaId, usuarioId, notas }) => {
   const fecha = hoyISO();
-  const [totales] = await conexion.query(
-    `SELECT metodo_pago, COUNT(*) AS ventas, COALESCE(SUM(total), 0) AS total
-     FROM ventas WHERE empresa_id = ? AND estado = 'EMITIDA' AND fecha_creacion >= ? AND fecha_creacion <= ?
-     GROUP BY metodo_pago`,
-    [empresaId, `${fecha} 00:00:00`, `${fecha} 23:59:59`]
-  );
-  let totalGeneral = 0, totalEfectivo = 0, totalNequi = 0, totalTarjeta = 0, ventas = 0;
-  for (const row of totales) {
-    const t = Number(row.total || 0);
-    totalGeneral += t;
-    ventas += Number(row.ventas || 0);
-    const metodo = String(row.metodo_pago || '').toUpperCase();
-    if (metodo === 'EFECTIVO') totalEfectivo += t;
-    else if (metodo === 'NEQUI' || metodo === 'DAVIPLATA') totalNequi += t;
-    else if (metodo === 'TARJETA') totalTarjeta += t;
-  }
+  /* Reutiliza el arqueo completo (TODAS las ventas del día, sin LIMIT; por
+     método vía venta_pagos; anuladas informativas; devoluciones). Sin base
+     inicial ni conteo en el "cierre diario" simple. */
+  const previo = await obtenerArqueo(empresaId, fecha, { baseInicial: 0, ingresosEfectivo: 0, egresosEfectivo: 0 });
   const [result] = await conexion.query(
-    `INSERT INTO cierres_caja (empresa_id, usuario_id, fecha, total_efectivo, total_nequi, total_tarjeta, total_general, ventas, notas)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO cierres_caja (
+       empresa_id, usuario_id, fecha, total_efectivo, total_nequi, total_tarjeta, total_otros, total_general, ventas,
+       estado, notas, tipo, base_inicial, esperado_efectivo, diferencia, devoluciones,
+       anuladas_total, anuladas_count, ingresos_efectivo, egresos_efectivo
+     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [empresaId, usuarioId || null, fecha,
-      Math.round(totalEfectivo * 100) / 100,
-      Math.round(totalNequi * 100) / 100,
-      Math.round(totalTarjeta * 100) / 100,
-      Math.round(totalGeneral * 100) / 100,
-      ventas, notas || null]
+      previo.total_efectivo, previo.total_nequi, previo.total_tarjeta, previo.total_otros, previo.total_general, previo.ventas,
+      'CERRADA', notas ? String(notas).slice(0, 200) : null, 'CIERRE',
+      0, previo.esperado_efectivo, null, previo.devoluciones,
+      previo.anuladas_total, previo.anuladas_count, 0, 0]
   );
-  return { id: result.insertId, fecha, totalEfectivo, totalNequi, totalTarjeta, totalGeneral, ventas };
+  const id = result.insertId;
+  /* Snapshot discriminado de CADA venta del día (EMITIDA + ANULADA). */
+  await registrarVentasCierre(id, empresaId, fecha);
+
+  return {
+    id, fecha,
+    totalEfectivo: previo.total_efectivo, totalNequi: previo.total_nequi, totalTarjeta: previo.total_tarjeta,
+    totalOtros: previo.total_otros, totalGeneral: previo.total_general, ventas: previo.ventas,
+    anuladas_total: previo.anuladas_total, anuladas_count: previo.anuladas_count, devoluciones: previo.devoluciones
+  };
 };
 
 const listar = async (empresaId, limit = 30) => {
@@ -202,7 +201,75 @@ const guardarArqueo = async ({ empresaId, usuarioId, usuarioNombre, fecha, baseI
       usuarioNombre ? String(usuarioNombre).slice(0, 120) : null]
   );
 
+  /* Snapshot discriminado de CADA venta del día (EMITIDA + ANULADA). */
+  await registrarVentasCierre(result.insertId, empresaId, dia);
   return { id: result.insertId, ...previo, efectivo_contado: contadoRaw, diferencia, detalle_denominaciones: detalleDenom, notas: notas || null };
 };
 
-module.exports = { crear, listar, hoyISO, obtenerArqueo, guardarArqueo };
+/* Snapshot discriminado: inserta CADA venta del día (sin LIMIT; EMITIDA +
+   ANULADA; sin estado se suma solo EMITIDA en totales pero se conserva aquí),
+   con método, montos y `venta_pagos` (JSON texto). Append-only. */
+const registrarVentasCierre = async (cierreId, empresaId, dia) => {
+  const rango = [empresaId, `${dia} 00:00:00`, `${dia} 23:59:59`];
+  const [ventas] = await conexion.query(
+    `SELECT v.id AS venta_id, v.numero_factura, v.fecha_creacion, v.usuario_id, v.caja,
+            v.metodo_pago, v.subtotal, v.iva, v.total, v.estado
+     FROM ventas v
+     WHERE v.empresa_id = ? AND v.fecha_creacion >= ? AND v.fecha_creacion <= ?
+     ORDER BY v.fecha_creacion ASC, v.id ASC`,
+    rango
+  );
+  for (const v of ventas) {
+    let pagosDetalle = null;
+    try {
+      const [pagos] = await conexion.query(
+        'SELECT metodo_pago, monto FROM venta_pagos WHERE venta_id = ? ORDER BY id ASC',
+        [v.venta_id]
+      );
+      if (pagos.length) {
+        pagosDetalle = JSON.stringify(pagos.map((p) => ({ metodo_pago: p.metodo_pago, monto: Number(p.monto) || 0 })));
+      }
+    } catch { pagosDetalle = null; }
+    let usuarioNombre = null;
+    if (v.usuario_id) {
+      try {
+        const [u] = await conexion.query('SELECT nombre, usuario FROM usuarios WHERE id = ?', [v.usuario_id]);
+        usuarioNombre = u[0]?.nombre || u[0]?.usuario || null;
+      } catch { usuarioNombre = null; }
+    }
+    await conexion.query(
+      `INSERT INTO cierre_ventas (
+         cierre_id, empresa_id, venta_id, numero_factura, fecha_creacion, usuario_id, usuario_nombre,
+         caja, metodo_pago, subtotal, iva, total, estado, pagos_detalle
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [cierreId, empresaId, v.venta_id ?? null, v.numero_factura, v.fecha_creacion ?? null, v.usuario_id ?? null,
+        usuarioNombre, v.caja ?? null, v.metodo_pago ?? null, r2(v.subtotal), r2(v.iva), r2(v.total),
+        v.estado || 'EMITIDA', pagosDetalle]
+    );
+  }
+  return ventas.length;
+};
+
+/* Ventas discriminadas de un cierre. */
+const detalleVentas = async (cierreId, empresaId) => {
+  const [rows] = await conexion.query(
+    `SELECT id, cierre_id, empresa_id, venta_id, numero_factura, fecha_creacion, usuario_id, usuario_nombre,
+            caja, metodo_pago, subtotal, iva, total, estado, pagos_detalle, creado_en
+     FROM cierre_ventas
+     WHERE cierre_id = ? AND empresa_id = ?
+     ORDER BY fecha_creacion ASC, id ASC`,
+    [Math.trunc(Number(cierreId)) || 0, empresaId]
+  );
+  return rows;
+};
+
+/* Un cierre por id (y empresa). */
+const obtener = async (cierreId, empresaId) => {
+  const [rows] = await conexion.query(
+    'SELECT * FROM cierres_caja WHERE id = ? AND empresa_id = ? LIMIT 1',
+    [Math.trunc(Number(cierreId)) || 0, empresaId]
+  );
+  return rows[0] || null;
+};
+
+module.exports = { crear, listar, hoyISO, obtenerArqueo, guardarArqueo, registrarVentasCierre, detalleVentas, obtener };

@@ -359,3 +359,51 @@ export interface DashboardData {
   alertas: Array<{ id: number; codigo: string; nombre: string; stock: number }>;
   ventas_por_categoria: Array<{ categoria: string; total: number | string }>;
 }
+
+/* CIERRE DE CAJA (cierres_caja). */
+export interface CierreCaja {
+  id: number;
+  empresa_id: number;
+  usuario_id?: number | null;
+  fecha: string;
+  total_efectivo: number | string;
+  total_nequi: number | string;
+  total_tarjeta: number | string;
+  total_otros: number | string;
+  total_general: number | string;
+  ventas: number;
+  estado: string;
+  notas?: string | null;
+  fecha_creacion: string;
+  tipo: string;
+  base_inicial: number | string;
+  efectivo_contado?: number | string | null;
+  esperado_efectivo: number | string;
+  diferencia?: number | string | null;
+  devoluciones: number | string;
+  anuladas_total: number | string;
+  anuladas_count: number;
+  ingresos_efectivo: number | string;
+  egresos_efectivo: number | string;
+  detalle_denominaciones?: string | null;
+  usuario_nombre?: string | null;
+}
+
+export interface CierreVenta {
+  id: number;
+  cierre_id: number;
+  empresa_id: number;
+  venta_id?: number | null;
+  numero_factura: string;
+  fecha_creacion?: string | null;
+  usuario_id?: number | null;
+  usuario_nombre?: string | null;
+  caja?: string | null;
+  metodo_pago?: string | null;
+  subtotal: number | string;
+  iva: number | string;
+  total: number | string;
+  estado: string;
+  pagos_detalle?: string | null;
+  creado_en: string;
+}

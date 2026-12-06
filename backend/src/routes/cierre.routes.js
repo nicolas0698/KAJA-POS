@@ -23,5 +23,8 @@ router.get('/', requirePermission('VENTA_VER'), controller.listar);
 router.get('/arqueo', requirePermission('VENTA_VER'), controller.arqueoPreview);
 router.post('/arqueo', soloAdminCierre, controller.guardarArqueo);
 router.post('/', soloAdminCierre, controller.crear);
+/* Historial: detalle de un cierre + ventas discriminadas (después de /arqueo). */
+router.get('/:id/ventas', requirePermission('VENTA_VER'), controller.detalleVentas);
+router.get('/:id', requirePermission('VENTA_VER'), controller.detalle);
 
 module.exports = router;

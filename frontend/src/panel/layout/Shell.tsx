@@ -16,6 +16,7 @@ export type Section =
   | 'ajuste-inventario'
   | 'compras'
   | 'turnos'
+  | 'cierres-caja'
   | 'empresas'
   | 'usuarios'
   | 'roles'
@@ -57,6 +58,11 @@ export const SECTION_META: Record<Section, { titulo: string; subtitulo: string; 
     subtitulo: 'Gestion de turnos del equipo',
     topbar: false
   },
+  'cierres-caja': {
+    titulo: 'Cierres de caja',
+    subtitulo: 'Historial de cierres diarios y arqueos con todas las ventas del día',
+    topbar: false
+  },
   empresas: { titulo: 'Empresas', subtitulo: 'Gestion de companias', topbar: false },
   usuarios: { titulo: 'Usuarios', subtitulo: 'Accesos y permisos del sistema', topbar: false },
   roles: { titulo: 'Roles', subtitulo: 'Permisos por perfil', topbar: false },
@@ -87,7 +93,8 @@ const GRUPOS: Array<{ titulo: string; items: MenuLink[] }> = [
       { section: 'inventario', icono: 'fa-boxes-stacked', texto: 'Inventario', permiso: 'PRODUCTO_VER' },
       { section: 'ajuste-inventario', icono: 'fa-sliders', texto: 'Ajuste de inventario', permiso: 'INVENTARIO_AJUSTAR' },
       { section: 'compras', icono: 'fa-file-invoice-dollar', texto: 'Factura de compra', permiso: 'COMPRA_VER' },
-      { section: 'turnos', icono: 'fa-calendar-days', texto: 'Turnos', permiso: 'TURNO_GESTIONAR' }
+      { section: 'turnos', icono: 'fa-calendar-days', texto: 'Turnos', permiso: 'TURNO_GESTIONAR' },
+      { section: 'cierres-caja', icono: 'fa-lock', texto: 'Cierres de caja', permiso: 'VENTA_VER' }
     ]
   },
   {
