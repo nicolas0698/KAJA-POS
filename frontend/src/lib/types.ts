@@ -357,6 +357,7 @@ export interface DashboardData {
     total: number | string | null;
   };
   alertas: Array<{ id: number; codigo: string; nombre: string; stock: number }>;
+  stock_critico_total?: number | string;
   ventas_por_categoria: Array<{ categoria: string; total: number | string }>;
 }
 

@@ -18,8 +18,10 @@ const kpisQuery = async (where, params) => {
         params
     );
     const [utilidadVentas] = await conexion.query(
-        `SELECT COALESCE(SUM(CASE WHEN v.estado = 'EMITIDA' THEN d.cantidad * (COALESCE(d.precio_unitario, 0) - COALESCE(p.precio_compra, 0)) ELSE 0 END), 0) AS utilidad_total,
-                COALESCE(SUM(CASE WHEN v.estado = 'EMITIDA' THEN d.cantidad * COALESCE(p.precio_compra, 0) ELSE 0 END), 0) AS costo_total
+        /* Utilidad REAL: precio de compra SNAPSHOT al vender (d.precio_compra_unitario);
+           fallback al precio_compra actual del producto para ventas antiguas. */
+        `SELECT COALESCE(SUM(CASE WHEN v.estado = 'EMITIDA' THEN d.cantidad * (COALESCE(d.precio_unitario, 0) - COALESCE(d.precio_compra_unitario, p.precio_compra, 0)) ELSE 0 END), 0) AS utilidad_total,
+                COALESCE(SUM(CASE WHEN v.estado = 'EMITIDA' THEN d.cantidad * COALESCE(d.precio_compra_unitario, p.precio_compra, 0) ELSE 0 END), 0) AS costo_total
          FROM venta_detalles d
          INNER JOIN ventas v ON v.id = d.venta_id
          LEFT JOIN productos_producto p ON p.id = d.producto_id
@@ -52,7 +54,7 @@ const dashboard = async (empresaId, query = {}) => {
     const [topProducts] = await conexion.query(
         `SELECT d.producto_id, d.nombre_producto AS nombre, SUM(d.cantidad) AS unidades,
                 SUM(d.subtotal) AS total,
-                SUM(d.cantidad * (COALESCE(d.precio_unitario, 0) - COALESCE(p.precio_compra, 0))) AS utilidad
+                SUM(d.cantidad * (COALESCE(d.precio_unitario, 0) - COALESCE(d.precio_compra_unitario, p.precio_compra, 0))) AS utilidad
          FROM venta_detalles d
          INNER JOIN ventas v ON v.id = d.venta_id
          INNER JOIN productos_producto p ON p.id = d.producto_id AND p.empresa_id = v.empresa_id
@@ -74,6 +76,13 @@ const dashboard = async (empresaId, query = {}) => {
          FROM productos_producto p
          WHERE p.empresa_id = ? AND p.activo = 1 AND p.stock <= 10
          ORDER BY p.stock ASC, p.nombre LIMIT 10`,
+        [empresaId]
+    );
+    /* Stock crítico REAL total (no capado por el LIMIT 10 de `alertas`). */
+    const [criticalCount] = await conexion.query(
+        `SELECT COUNT(*) AS total
+         FROM productos_producto p
+         WHERE p.empresa_id = ? AND p.activo = 1 AND p.stock <= 10`,
         [empresaId]
     );
     /* VENTAS POR CATEGORIA: tambien INNER JOIN para no inventar la categoria "General"
@@ -132,6 +141,7 @@ const dashboard = async (empresaId, query = {}) => {
         top_productos: topProducts,
         stock_por_nivel: stock[0],
         alertas: critical,
+        stock_critico_total: Number(criticalCount[0]?.total || 0),
         ventas_por_categoria: byCategory
     };
 };

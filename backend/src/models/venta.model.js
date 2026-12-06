@@ -315,9 +315,9 @@ const crearInterno = async ({ empresaId, usuarioId, caja = 'Caja principal', ite
         for (const detail of details) {
             await connection.query(
                 `INSERT INTO venta_detalles
-                 (venta_id, producto_id, codigo, nombre_producto, cantidad, precio_unitario, subtotal)
-                 VALUES (?, ?, ?, ?, ?, ?, ?)`,
-                [saleResult.insertId, detail.product.id, detail.product.codigo, detail.product.nombre, detail.cantidad, detail.precioUnitario, detail.subtotal]
+                 (venta_id, producto_id, codigo, nombre_producto, cantidad, precio_unitario, subtotal, precio_compra_unitario)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+                [saleResult.insertId, detail.product.id, detail.product.codigo, detail.product.nombre, detail.cantidad, detail.precioUnitario, detail.subtotal, Number(detail.product.precio_compra ?? 0) || 0]
             );
         }
 

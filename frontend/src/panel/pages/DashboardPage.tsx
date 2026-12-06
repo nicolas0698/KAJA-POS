@@ -80,7 +80,7 @@ function ultimos30(): { desde: string; hasta: string } {
 }
 
 export function DashboardPage({ onNavigate }: { onNavigate: (section: Section) => void }) {
-  const { isGuest } = useAuth();
+  const { isGuest, can } = useAuth();
   const inicial = ultimos30();
 
   const [desde, setDesde] = useState(inicial.desde);
@@ -113,20 +113,69 @@ export function DashboardPage({ onNavigate }: { onNavigate: (section: Section) =
 
   const ventasQuery = useQuery({
     queryKey: ['sales', 'dashboard-recent', filtro],
-    queryFn: () => api.ventas.listar({ page: 1, pageSize: 5, desde: filtro.desde, hasta: filtro.hasta }),
+    /* Actividad reciente: solo EMITIDA (no contar anuladas como venta). */
+    queryFn: () => api.ventas.listar({ page: 1, pageSize: 5, desde: filtro.desde, hasta: filtro.hasta, estado: 'EMITIDA' }),
     enabled: !isGuest,
     staleTime: 30_000,
     retry: 0
   });
   const ventas: Venta[] = ventasQuery.data?.data || [];
 
+  /* RESUMEN DEL DÍA REAL (servidor, solo EMITIDA, hoy). */
+  const hoy = todayISO();
+  const resumenDiaQuery = useQuery({
+    queryKey: ['sales', 'dashboard-resumen-dia', hoy],
+    queryFn: () => api.resumenDia(hoy),
+    enabled: !isGuest,
+    staleTime: 30_000,
+    retry: 1
+  });
+  const resumenHoy = resumenDiaQuery.data;
+
+  /* USUARIOS POR ROL (real) */
+  const puedeUsuarios = !isGuest && can('USUARIO_VER');
+  const usuariosQuery = useQuery({
+    queryKey: ['usuarios', 'dashboard-roles'],
+    queryFn: () => api.usuarios.listar({ page: 1, pageSize: 500, activo: 1 }),
+    enabled: puedeUsuarios,
+    staleTime: 30_000,
+    retry: 1
+  });
+  const usuariosLista = usuariosQuery.data?.data || [];
+  const usuariosPorRol = useMemo(() => {
+    const mapa = new Map<string, number>();
+    for (const u of usuariosLista) {
+      const rol = String(u.rol || 'SIN_ROL').toUpperCase();
+      mapa.set(rol, (mapa.get(rol) || 0) + 1);
+    }
+    return Array.from(mapa.entries()).sort((a, b) => b[1] - a[1]);
+  }, [usuariosLista]);
+  const usuariosActivos = usuariosLista.filter((u) => Number(u.activo) === 1).length;
+
+  /* KAJA APP: estado real del backend (no placeholder). */
+  const appQuery = useQuery({
+    queryKey: ['app', 'status'],
+    queryFn: () => api.app.status(),
+    enabled: !isGuest,
+    staleTime: 30_000,
+    retry: 1
+  });
+  const appStatus = appQuery.data;
+
+  /* Productos ACTIVOS para inventario/gráficos (los inactivos no cuentan stock/valor). */
+  const productosActivos = useMemo(() => productos.filter((p) => Number(p.activo) === 1), [productos]);
+
   const inventario = useMemo(() => {
     const activosProductos = productos.filter((p) => Number(p.activo) === 1);
     const total = activosProductos.length;
     const stock = activosProductos.reduce((sum, p) => sum + toNumber(p.stock), 0);
+    /* valor a PRECIO DE VENTA */
     const valor = activosProductos.reduce((sum, p) => sum + toNumber(p.precio) * toNumber(p.stock), 0);
-    const disponibilidad = total ? Math.round((activosProductos.length / productos.length) * 100) : 0;
-    return { total, activos: activosProductos.length, stock, valor, disponibilidad };
+    /* valor a PRECIO DE COSTO (precio_compra) */
+    const valorCosto = activosProductos.reduce((sum, p) => sum + toNumber(p.precio_compra ?? 0) * toNumber(p.stock), 0);
+    /* disponibilidad = activos / total registrados */
+    const disponibilidad = productos.length ? Math.round((activosProductos.length / productos.length) * 100) : 0;
+    return { total, activos: activosProductos.length, totalRegistrados: productos.length, stock, valor, valorCosto, disponibilidad };
   }, [productos]);
 
   const kpis = data?.kpis;
@@ -220,7 +269,7 @@ export function DashboardPage({ onNavigate }: { onNavigate: (section: Section) =
         <KpiCard
           icono="fa-chart-line"
           tono="green"
-          titulo="Ganancias diarias"
+          titulo="Utilidad del periodo"
           valor={formatMoney(kpis?.utilidad)}
           delta={deltaPct(kpis?.utilidad, kpisAnt?.utilidad)}
           onClick={() => onNavigate('ventas')}
@@ -230,7 +279,7 @@ export function DashboardPage({ onNavigate }: { onNavigate: (section: Section) =
       {/* CENTRO ESTADISTICO */}
       <StatViewer
         data={data}
-        productos={productos}
+        productos={productosActivos}
         onOpenSales={() => onNavigate('ventas')}
       />
 
@@ -275,7 +324,7 @@ export function DashboardPage({ onNavigate }: { onNavigate: (section: Section) =
           <span className="min-w-0">
             <span className="block text-[11px] font-bold uppercase tracking-wide text-slate-400">Valor inventario</span>
             <strong className="block truncate text-lg font-bold text-white">{formatMoney(inventario.valor)}</strong>
-            <span className="block text-[10px] text-slate-500">a precio de venta</span>
+            <span className="block text-[10px] text-slate-500">a precio de venta · costo {formatMoney(inventario.valorCosto)}</span>
           </span>
         </button>
         <button
@@ -288,7 +337,7 @@ export function DashboardPage({ onNavigate }: { onNavigate: (section: Section) =
           </span>
           <span className="min-w-0">
             <span className="block text-[11px] font-bold uppercase tracking-wide text-slate-400">Stock critico</span>
-            <strong className="block truncate text-lg font-bold text-white">{formatNumber(data?.alertas?.length || 0)}</strong>
+            <strong className="block truncate text-lg font-bold text-white">{formatNumber(toNumber(data?.stock_critico_total ?? data?.alertas?.length ?? 0))}</strong>
             <span className="block text-[10px] text-slate-500">productos a revisar</span>
           </span>
         </button>
@@ -515,10 +564,26 @@ export function DashboardPage({ onNavigate }: { onNavigate: (section: Section) =
           onClick={() => onNavigate('usuarios')}
           className="kaja-panel p-4 text-left transition hover:border-kaja-blue/60"
         >
-          <PanelHeader titulo="Usuarios por rol" tag="Accesos activos" />
-          <p className="text-sm text-slate-400">
-            Administra los accesos del equipo y sus permisos desde la seccion Usuarios.
-          </p>
+          <PanelHeader titulo="Usuarios por rol" tag={puedeUsuarios ? `${formatNumber(usuariosActivos)} activos` : 'Accesos activos'} />
+          {puedeUsuarios ? (
+            usuariosPorRol.length ? (
+              <div className="space-y-1.5 text-sm">
+                {usuariosPorRol.slice(0, 5).map(([rol, count]) => (
+                  <div key={rol} className="flex items-center justify-between gap-2">
+                    <span className="truncate text-slate-400">{rol}</span>
+                    <b className="tabular-nums text-white">{formatNumber(count)}</b>
+                  </div>
+                ))}
+                <p className="pt-1 text-xs text-slate-500">Administra accesos en Usuarios.</p>
+              </div>
+            ) : (
+              <p className="text-sm text-slate-400">Sin usuarios activos.</p>
+            )
+          ) : (
+            <p className="text-sm text-slate-400">
+              Administra los accesos del equipo y sus permisos desde la seccion Usuarios.
+            </p>
+          )}
         </button>
 
         <button
@@ -528,19 +593,25 @@ export function DashboardPage({ onNavigate }: { onNavigate: (section: Section) =
         >
           <PanelHeader titulo="Resumen del dia" tag="Operacion" />
           <div className="grid grid-cols-2 gap-2 text-sm">
-            <ResumenItem label="Ventas" valor={formatMoney(kpis?.ventas)} />
-            <ResumenItem label="Facturas" valor={formatNumber(kpis?.facturas)} />
-            <ResumenItem label="Ticket" valor={formatMoney(kpis?.ticket_promedio)} />
-            <ResumenItem label="Utilidad" valor={formatMoney(kpis?.utilidad)} />
+            <ResumenItem label="Ventas hoy" valor={formatMoney(resumenHoy?.total)} />
+            <ResumenItem label="Facturas hoy" valor={formatNumber(resumenHoy?.count)} />
+            <ResumenItem label="Ventas periodo" valor={formatMoney(kpis?.ventas)} />
+            <ResumenItem label="Utilidad periodo" valor={formatMoney(kpis?.utilidad)} />
           </div>
         </button>
       </div>
 
       <div className="kaja-panel border border-dashed border-kaja-blue/40 bg-gradient-to-r from-kaja-blue/10 to-kaja-yellow/10 p-4">
-        <PanelHeader titulo="KAJA APP" tag="Proximamente" />
+        <PanelHeader
+          titulo="KAJA APP"
+          tag={appQuery.isError ? 'Sin conexion' : appStatus ? 'Conectado' : 'Verificando'}
+        />
         <p className="text-xs text-slate-300">
-          Puente backend listo en <b>/api/app/status</b> y <b>/api/app/sync</b>. El modulo movil queda
-          reservado para una proxima integracion.
+          {appQuery.isLoading
+            ? 'Consultando /api/app/status...'
+            : appQuery.isError
+              ? 'No se pudo conectar con la API movil.'
+              : `Puente backend /api/app/status y /api/app/sync listo${appStatus ? ` · ${String((appStatus as Record<string, unknown>).mensaje ?? (appStatus as Record<string, unknown>).status ?? 'OK')}` : ''}.`}
         </p>
       </div>
 
