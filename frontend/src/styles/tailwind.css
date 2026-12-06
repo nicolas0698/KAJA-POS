@@ -81,6 +81,25 @@
     color: #111827;
   }
 
+  /* Calendario en fondo oscuro: icono de seleccion BLANCO.
+     `<input type="date">` (Chrome/Safari WebKit) pinta el indicador oscuro. */
+  input[type="date"]::-webkit-calendar-picker-indicator {
+    filter: invert(1);            /* blanco */
+    opacity: 1;
+    cursor: pointer;
+  }
+  input[type="date"]::-webkit-calendar-picker-indicator:hover {
+    filter: invert(1) brightness(1.2);
+  }
+  input[type="date"]::-webkit-inner-spin-button,
+  input[type="date"]::-webkit-clear-button {
+    filter: invert(1);
+    opacity: 1;
+  }
+  /* `color-scheme: dark`: controles nativos claros sobre fondo negro. */
+  html { color-scheme: dark; }
+  input[type="date"] { color-scheme: dark; }
+
   /* Barra de scroll discreta, igual que el panel legacy */
   ::-webkit-scrollbar {
     width: 10px;

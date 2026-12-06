@@ -1,13 +1,13 @@
 const express = require('express');
 const authMiddleware = require('../middlewares/authMiddleware');
 const requireEmpresa = require('../middlewares/empresaMiddleware');
-const requirePermission = require('../middlewares/permisoMiddleware');
-/* Solo un ADMINISTRADOR genera factura de compra (el cajero NO).
-   El cajero sí puede visualizarla con COMPRA_VER. */
+/* FACTURA DE COMPRA: SOLO ADMINISTRADOR.
+   CAJERO no puede registrar ni VISUALIZAR facturas de compra (-> 403).
+   `COMPRA_VER` a CAJERO (`0020`/`0023`) se revoca en `0028`. */
 const soloAdminCompra = (req, res, next) => {
     const rol = String(req.usuario?.rol || '').toUpperCase();
     if (!['ADMINISTRADOR', 'DESARROLLADOR', 'DEVELOPER'].includes(rol)) {
-        return res.status(403).json({ mensaje: 'Solo un administrador puede generar una factura de compra' });
+        return res.status(403).json({ mensaje: 'Solo un administrador puede ver/registrar facturas de compra' });
     }
     return next();
 };
@@ -52,14 +52,14 @@ router.post('/', soloAdminCompra, async (req, res) => {
     }
 });
 
-router.get('/', requirePermission('COMPRA_VER'), async (req, res) => {
+router.get('/', soloAdminCompra, async (req, res) => {
     try {
         const data = await FacturaCompra.listar(empresaObjetivo(req, req.query));
         return res.json({ data });
     } catch { return res.status(500).json({ mensaje: 'No se pudieron cargar las facturas de compra' }); }
 });
 
-router.get('/:id', requirePermission('COMPRA_VER'), async (req, res) => {
+router.get('/:id', soloAdminCompra, async (req, res) => {
     try {
         const data = await FacturaCompra.getById(req.params.id, empresaObjetivo(req, req.query));
         return data ? res.json(data) : res.status(404).json({ mensaje: 'Factura de compra no encontrada' });
