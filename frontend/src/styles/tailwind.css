@@ -101,7 +101,6 @@
   input[type="week"]::-webkit-calendar-picker-indicator,
   input[type="time"]::-webkit-calendar-picker-indicator,
   input[type="datetime"]::-webkit-calendar-picker-indicator {
-    filter: invert(1) !important;   /* dark -> white */
     opacity: 1 !important;
     cursor: pointer;
   }
@@ -110,14 +109,14 @@
   input[type="month"]::-webkit-calendar-picker-indicator:hover,
   input[type="week"]::-webkit-calendar-picker-indicator:hover,
   input[type="time"]::-webkit-calendar-picker-indicator:hover {
-    filter: invert(1) brightness(1.2) !important;
+    /* hover handled by browser; keep white */
   }
   /* Chrome tambien pinta botones internos; claros sobre fondo negro. */
   input[type="date"]::-webkit-inner-spin-button,
   input[type="date"]::-webkit-clear-button,
   input[type="datetime-local"]::-webkit-inner-spin-button,
   input[type="time"]::-webkit-inner-spin-button {
-    filter: invert(1);
+
     opacity: 1;
   }
 
