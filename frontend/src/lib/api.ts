@@ -255,13 +255,13 @@ export const api = {
 
   /* P1.2: resumen del dia calculado EN EL SERVIDOR (total, conteo y
      desglose por metodo de pago solo de facturas EMITIDA). */
-  resumenDia: (fecha?: string) =>
+  resumenDia: (fecha?: string, extra?: { desde_ts?: string; hasta_ts?: string }) =>
     request<{
       fecha: string;
       total: number;
       count: number;
       por_metodo: Array<{ metodo_pago: string; count: number; total: number }>;
-    }>(`/reportes/resumen-dia${qs({ fecha })}`),
+    }>(`/reportes/resumen-dia${qs({ fecha, ...extra })}`),
 
   productos: {
     /* empresa_id opcional: SOLO el desarrollador puede apuntar a otra empresa

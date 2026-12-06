@@ -183,7 +183,11 @@ const resumenDia = async (empresaId, query = {}) => {
     const fecha = /^\d{4}-\d{2}-\d{2}$/.test(String(query.fecha || ''))
         ? String(query.fecha)
         : new Date().toLocaleDateString('en-CA'); /* YYYY-MM-DD en hora local (TZ del backend). */
-    const rango = [empresaId, `${fecha} 00:00:00`, `${fecha} 23:59:59`];
+    /* Jornada: `desde_ts`/`hasta_ts` (timestamps) acotan a ventas POSTERIORES
+       al último cierre; sin ellos, día completo. `fecha` sigue devolviéndose. */
+    const desdeTs = query.desde_ts ? String(query.desde_ts) : `${fecha} 00:00:00`;
+    const hastaTs = query.hasta_ts ? String(query.hasta_ts) : `${fecha} 23:59:59`;
+    const rango = [empresaId, desdeTs, hastaTs];
     const [totales] = await conexion.query(
         `SELECT COUNT(*) AS count, COALESCE(SUM(total), 0) AS total
          FROM ventas

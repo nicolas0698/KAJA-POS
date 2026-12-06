@@ -42,6 +42,7 @@ import { calcularSubtotal, calcularTotales, ivaTasaEmpresa, roundCOP, TOLERANCIA
 
 const CART_KEY = 'kajaVentaActual';
 const INVOICE_KEY = 'kajaFacturaActual';
+const JORNADA_KEY = 'kajaJornadaDesde';
 const PAGE_FACTURAS = 10;
 
 const METODOS_PAGO = ['EFECTIVO', 'NEQUI', 'DAVIPLATA', 'TRANSFERENCIA', 'TARJETA', 'BANCOLOMBIA'] as const;
@@ -172,8 +173,19 @@ export function SalesPage({ onNavigate }: { onNavigate?: (section: Section) => v
 
   const [desde, setDesde] = useState(hoy);
   const [hasta, setHasta] = useState(hoy);
+  /* JORNADA: timestamp del último cierre; el reporte diario se acota a ventas
+     POSTERIORES al cierre (sin borrar ventas; el cierre ya guardó su snapshot).
+     Persistida en sessionStorage para sobrevivir al desmontar (pestaña Cierres). */
+  const [jornadaDesde, setJornadaDesdeState] = useState<string | null>(() => {
+    try { return sessionStorage.getItem(JORNADA_KEY); } catch { return null; }
+  });
+  const setJornadaDesde = useCallback((value: string | null) => {
+    setJornadaDesdeState(value);
+    try { if (value) sessionStorage.setItem(JORNADA_KEY, value); else sessionStorage.removeItem(JORNADA_KEY); } catch { /* noop */ }
+  }, []);
   const [rango, setRango] = useState({ desde: hoy, hasta: hoy });
   const [buscarFactura, setBuscarFactura] = useState('');
+  const [estadoFactura, setEstadoFactura] = useState<'todas' | 'EMITIDA' | 'ANULADA'>('todas');
   const [sortFactura, setSortFactura] = useState<'fecha' | 'total'>('fecha');
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc');
   const [pageFacturas, setPageFacturas] = useState(1);
@@ -254,17 +266,32 @@ export function SalesPage({ onNavigate }: { onNavigate?: (section: Section) => v
     setDevolucionItems({});
     setDevolucionMotivo('');
     setDevolucionNota('');
-    // nuevo día
+    // filtros del "Reporte de facturas"
+    setRango({ desde: hoy, hasta: hoy });
+    setDesde(hoy);
+    setHasta(hoy);
+    setBuscarFactura('');
+    setEstadoFactura('todas');
+    setPageFacturas(1);
+    // offline
+    setColaHoy({ pendientes: 0, conflictos: 0, total: 0, ventas: [] });
+    // nuevo día + JORNADA: reporte diario vacío tras el cierre (datos intactos)
     setArqueoOpen(false);
     refrescarHoy();
-    // refrescar datos
+    setJornadaDesde(new Date().toISOString());
+    // VACIAR el reporte diario/facturas sin re-poblar de BD; cancelar refetch.
+    queryClient.cancelQueries({ queryKey: ['sales', 'daily', hoy] });
+    queryClient.cancelQueries({ queryKey: ['sales', 'daily-resumen', hoy] });
+    queryClient.removeQueries({ queryKey: ['sales', 'daily'] });
+    queryClient.removeQueries({ queryKey: ['sales', 'daily-resumen'] });
+    queryClient.removeQueries({ queryKey: ['sales', 'list'] });
+    // refrescar datos (NO 'sales': la jornada controla el reporte diario)
     queryClient.invalidateQueries({ queryKey: ['caja'] });
-    queryClient.invalidateQueries({ queryKey: ['sales'] });
     queryClient.invalidateQueries({ queryKey: ['dashboard'] });
     queryClient.invalidateQueries({ queryKey: ['resumen-dia'] });
     queryClient.invalidateQueries({ queryKey: ['products'] });
     queryClient.invalidateQueries({ queryKey: ['inventory'] });
-  }, [guardarFactura, queryClient, refrescarHoy]);
+  }, [guardarFactura, queryClient, refrescarHoy, setJornadaDesde, hoy]);
 
   useEffect(() => {
     const onFullscreenChange = () => {
@@ -274,12 +301,24 @@ export function SalesPage({ onNavigate }: { onNavigate?: (section: Section) => v
     return () => document.removeEventListener('fullscreenchange', onFullscreenChange);
   }, []);
 
+  /* Día siguiente: la jornada del cierre (mismo día) se limpia. */
+  useEffect(() => {
+    if (jornadaDesde && jornadaDesde.slice(0, 10) !== hoy) setJornadaDesde(null);
+  }, [hoy, jornadaDesde, setJornadaDesde]);
+
   /* -----------------------------------------------------------------------
      CONSULTAS
      ----------------------------------------------------------------------- */
   const ventasHoyQuery = useQuery({
-    queryKey: ['sales', 'daily', hoy],
-    queryFn: () => api.ventas.listar({ desde: hoy, hasta: hoy, page: 1, pageSize: 500 }),
+    queryKey: ['sales', 'daily', hoy, jornadaDesde],
+    queryFn: () =>
+      api.ventas.listar({
+        desde: hoy,
+        hasta: hoy,
+        page: 1,
+        pageSize: 500,
+        ...(jornadaDesde ? { desde_ts: jornadaDesde } : {})
+      }),
     enabled: puedeVer,
     staleTime: 10_000,
     retry: 1
@@ -288,8 +327,8 @@ export function SalesPage({ onNavigate }: { onNavigate?: (section: Section) => v
   /* P1.2: total del dia calculado EN EL SERVIDOR (solo facturas EMITIDA),
      asi el reporte deja de truncarse al sumar solo las primeras 100. */
   const resumenHoyQuery = useQuery({
-    queryKey: ['sales', 'daily-resumen', hoy],
-    queryFn: () => api.resumenDia(hoy),
+    queryKey: ['sales', 'daily-resumen', hoy, jornadaDesde],
+    queryFn: () => api.resumenDia(hoy, jornadaDesde ? { desde_ts: jornadaDesde } : undefined),
     enabled: puedeVer,
     staleTime: 10_000,
     retry: 1
@@ -735,10 +774,13 @@ export function SalesPage({ onNavigate }: { onNavigate?: (section: Section) => v
      OFFLINE: se suman las ventas todavia encoladas para que el reporte local
      no muestre menos ventas de las que la caja realmente hizo. */
   const resumenHoy = resumenHoyQuery.data;
+  /* Solo EMITIDA suma; ANULADA es informativa. No mezclar con `facturas`. */
+  const ventasHoyEmitidas = ventasHoy.filter((v) => v.estado === 'EMITIDA');
   const totalHoy =
-    (resumenHoy?.total ?? ventasHoy.reduce((suma, venta) => suma + toNumber(venta.total), 0)) +
+    (resumenHoy?.total ??
+      ventasHoyEmitidas.reduce((suma, venta) => suma + toNumber(venta.total), 0)) +
     colaHoy.total;
-  const facturasHoyCount = (resumenHoy?.count ?? ventasHoy.length) + colaHoy.pendientes;
+  const facturasHoyCount = (resumenHoy?.count ?? ventasHoyEmitidas.length) + colaHoy.pendientes;
   /* Ventas de hoy aun encoladas, mostradas primero en la lista del reporte. */
   const colaHoyVentas = colaHoy.ventas;
 
@@ -746,6 +788,7 @@ export function SalesPage({ onNavigate }: { onNavigate?: (section: Section) => v
     let rows = facturasQuery.data?.data || [];
     const q = normalizar(buscarFactura);
     if (q) rows = rows.filter((venta) => normalizar(venta.numero_factura).includes(q));
+    if (estadoFactura !== 'todas') rows = rows.filter((venta) => venta.estado === estadoFactura);
 
     const copia = [...rows];
     copia.sort((a, b) => {
@@ -758,7 +801,11 @@ export function SalesPage({ onNavigate }: { onNavigate?: (section: Section) => v
       return sortDir === 'asc' ? fa - fb : fb - fa;
     });
     return copia;
-  }, [facturasQuery.data, buscarFactura, sortFactura, sortDir]);
+  }, [facturasQuery.data, buscarFactura, estadoFactura, sortFactura, sortDir]);
+
+  /* Conteo separado del `Reporte de facturas` (no mezclar con `facturasHoyCount`). */
+  const facturasEmitidas = facturas.filter((f) => f.estado === 'EMITIDA').length;
+  const facturasAnuladas = facturas.filter((f) => f.estado === 'ANULADA').length;
 
   const pageCount = Math.max(1, Math.ceil(facturas.length / PAGE_FACTURAS));
   const currentPage = Math.min(pageFacturas, pageCount);
@@ -1418,7 +1465,11 @@ export function SalesPage({ onNavigate }: { onNavigate?: (section: Section) => v
             <h2 className="text-base font-bold text-white">Reporte de facturas</h2>
             <p className="text-[11px] text-slate-500">Guardadas en el servidor</p>
           </div>
-          <Badge tone="slate">{formatNumber(facturas.length)} factura(s)</Badge>
+          <span className="flex flex-wrap items-center gap-1.5">
+            <Badge tone="green">{formatNumber(facturasEmitidas)} emitida(s)</Badge>
+            <Badge tone="red">{formatNumber(facturasAnuladas)} anulada(s)</Badge>
+            <Badge tone="slate">{formatNumber(facturas.length)} total</Badge>
+          </span>
         </div>
 
         <div className="mt-3 flex flex-wrap items-center gap-2">
@@ -1436,6 +1487,16 @@ export function SalesPage({ onNavigate }: { onNavigate?: (section: Section) => v
             aria-label="Fecha final"
             className="h-9 rounded-kaja border border-slate-600/70 bg-slate-950/60 px-2 text-sm text-white focus:border-kaja-blue focus:outline-none"
           />
+          <select
+            value={estadoFactura}
+            onChange={(event) => { setEstadoFactura(event.target.value as 'todas' | 'EMITIDA' | 'ANULADA'); setPageFacturas(1); }}
+            aria-label="Filtrar por estado"
+            className="h-9 rounded-kaja border border-slate-600/70 bg-slate-950/60 px-2 text-sm text-white focus:border-kaja-blue focus:outline-none"
+          >
+            <option value="todas">Todas</option>
+            <option value="EMITIDA">Emitida</option>
+            <option value="ANULADA">Anulada</option>
+          </select>
           <input
             type="text"
             value={buscarFactura}

@@ -354,6 +354,9 @@ const listar = async (empresaId, query = {}) => {
     const params = [empresaId];
     if (query.desde) { filters.push('v.fecha_creacion >= ?'); params.push(`${query.desde} 00:00:00`); }
     if (query.hasta) { filters.push('v.fecha_creacion <= ?'); params.push(`${query.hasta} 23:59:59`); }
+    /* Jornada: timestamps exactos (no `desde/hasta` por día). */
+    if (query.desde_ts) { filters.push('v.fecha_creacion >= ?'); params.push(String(query.desde_ts)); }
+    if (query.hasta_ts) { filters.push('v.fecha_creacion <= ?'); params.push(String(query.hasta_ts)); }
     if (query.estado) { filters.push('v.estado = ?'); params.push(query.estado); }
     if (query.usuario_id) { filters.push('v.usuario_id = ?'); params.push(query.usuario_id); }
     if (query.metodo_pago) { filters.push('v.metodo_pago = ?'); params.push(String(query.metodo_pago).toUpperCase()); }
