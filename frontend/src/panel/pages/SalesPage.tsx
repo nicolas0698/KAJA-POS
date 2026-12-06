@@ -246,7 +246,7 @@ export function SalesPage() {
   });
 
   const facturasQuery = useQuery({
-    queryKey: ['sales', 'list', rango.desde, rango.hasta],
+    queryKey: ['sales', 'list', rango.desde, rango.hasta, empresa?.id ?? null],
     queryFn: () =>
       api.ventas.listar({
         desde: rango.desde,
@@ -557,7 +557,7 @@ export function SalesPage() {
 
     try {
       const respuesta = await api.ventas.anular(id);
-      refrescarVentas();
+      await refrescarVentas();
       if (ultimaFactura?.id === id) guardarFactura(respuesta.data);
       toast.ok('Factura anulada y stock devuelto');
     } catch (error) {

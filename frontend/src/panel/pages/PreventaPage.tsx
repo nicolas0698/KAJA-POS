@@ -66,11 +66,15 @@ export function PreventaPage() {
   const mesas = mesasQuery.data?.data || [];
   const maxMesas = mesasQuery.data?.max_mesas || MAX_MESAS;
 
-  const invalidar = () => {
+  const invalidar = async () => {
     queryClient.invalidateQueries({ queryKey: ['preventas'] });
     queryClient.invalidateQueries({ queryKey: ['sales'] });
+    queryClient.invalidateQueries({ queryKey: ['sales', 'list'] });
+    queryClient.invalidateQueries({ queryKey: ['sales', 'daily'] });
+    queryClient.invalidateQueries({ queryKey: ['sales', 'daily-resumen'] });
     queryClient.invalidateQueries({ queryKey: ['products'] });
     queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+    await queryClient.refetchQueries({ queryKey: ['sales'], type: 'active' });
   };
 
   const cajeroLabel = user?.nombre || user?.username || (user as { usuario?: string } | null)?.usuario || 'Cajero';
@@ -208,7 +212,7 @@ export function PreventaPage() {
       setNotas('');
       setUsarPagosMixtos(false);
       setPagosMixtos([{ metodo_pago: 'EFECTIVO', monto: '' }]);
-      invalidar();
+      await invalidar();
     } catch (e) { toast.error(e instanceof ApiError ? e.message : 'No se pudo cerrar (revisa inconsistencias de stock/producto)'); }
     finally { setCerrando(false); }
   };
