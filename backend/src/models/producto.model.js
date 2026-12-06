@@ -35,6 +35,44 @@ const resolverCategoriaId = async (empresa_id, { categoria_id, categoria }) => {
 
 const existingUnique = (rows) => new Set((rows || []).map((row) => Number(row.id)));
 
+/* Adjunta `combo_items` a los combos (componentes + cantidad). */
+const attachComboItems = async (rows) => {
+    const lista = rows || [];
+    const comboIds = [...new Set(lista.filter((r) => Number(r.es_combo) === 1).map((r) => Number(r.id)))];
+    if (!comboIds.length) return lista;
+    const [items] = await conexion.query(
+        `SELECT combo_id, producto_id, cantidad FROM combo_items WHERE combo_id IN (${comboIds.map(() => '?').join(', ')})`,
+        comboIds
+    );
+    const porCombo = new Map();
+    for (const it of items) {
+        const k = Number(it.combo_id);
+        if (!porCombo.has(k)) porCombo.set(k, []);
+        porCombo.get(k).push({ producto_id: Number(it.producto_id), cantidad: Math.trunc(Number(it.cantidad)) });
+    }
+    return lista.map((r) => ({ ...r, combo_items: Number(r.es_combo) === 1 ? (porCombo.get(Number(r.id)) || []) : [] }));
+};
+
+/* Guarda componentes de un combo. Valida que existan en la misma empresa,
+   esten activos, no sean el propio combo y cantidad entera >0. No permite
+   combos anidados (un componente que sea combo). */
+const guardarComboItems = async (executor, empresa_id, comboId, comboItems) => {
+    await executor.query('DELETE FROM combo_items WHERE combo_id = ?', [comboId]);
+    if (!Array.isArray(comboItems) || !comboItems.length) return;
+    const comboIdNum = Number(comboId);
+    for (const item of comboItems) {
+        const productoId = Number(item?.producto_id ?? item?.productoId ?? item?.id);
+        const cantidad = Math.trunc(Number(item?.cantidad ?? 1));
+        if (!Number.isInteger(productoId) || productoId <= 0) throw Object.assign(new Error('Componente de combo invalido'), { status: 400 });
+        if (!Number.isInteger(cantidad) || cantidad <= 0) throw Object.assign(new Error('Cantidad de componente debe ser entero > 0'), { status: 400 });
+        if (productoId === comboIdNum) throw Object.assign(new Error('Un combo no puede incluirse a si mismo'), { status: 400 });
+        const [prod] = await executor.query('SELECT id, activo, es_combo FROM productos_producto WHERE id = ? AND empresa_id = ? LIMIT 1', [productoId, empresa_id]);
+        if (!prod.length || Number(prod[0].activo) !== 1) throw Object.assign(new Error(`Componente no existe o inactivo (#${productoId})`), { status: 400 });
+        if (Number(prod[0].es_combo) === 1) throw Object.assign(new Error('No se permiten combos anidados'), { status: 400 });
+        await executor.query('INSERT INTO combo_items (empresa_id, combo_id, producto_id, cantidad) VALUES (?, ?, ?, ?)', [empresa_id, comboIdNum, productoId, cantidad]);
+    }
+};
+
 const generarCodigoAutomatico = async (empresa_id) => {
     const [rows] = await conexion.query(
         'SELECT COALESCE(MAX(id), 0) + 1 AS siguiente FROM productos_producto WHERE empresa_id = ?',
@@ -73,7 +111,7 @@ const Producto = {
 
         if (page === '' || pageSize === '') {
             const [rows] = await conexion.query(baseSelect, params);
-            return rows;
+            return attachComboItems(rows);
         }
 
         const safePage = Math.max(Number(page) || 1, 1);
@@ -85,7 +123,7 @@ const Producto = {
             `${baseSelect} LIMIT ${Math.trunc(safePageSize)} OFFSET ${Math.trunc((safePage - 1) * safePageSize)}`,
             params
         );
-        return { rows, total: Number(countRows[0]?.total || 0), page: safePage, pageSize: safePageSize };
+        return { rows: await attachComboItems(rows), total: Number(countRows[0]?.total || 0), page: safePage, pageSize: safePageSize };
     },
 
     async crear(producto, empresa_id) {
@@ -94,11 +132,12 @@ const Producto = {
         const precioCompra = Number(producto.precio_compra ?? producto.precioCompra ?? 0);
         const precioVenta = Number(producto.precio ?? producto.precioVenta ?? 0);
         const stockInicial = Math.trunc(Number(producto.stock ?? 0)) || 0;
+        const esCombo = producto.es_combo === true || Number(producto.es_combo) === 1 ? 1 : 0;
         const [resultado] = await conexion.query(
             `INSERT INTO productos_producto
-             (empresa_id, categoria_id, codigo, nombre, descripcion, precio_compra, precio, stock, activo, fecha_creacion)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, now())`,
-            [empresa_id, categoriaId, codigoGenerado, producto.nombre, producto.descripcion || '', precioCompra, precioVenta, stockInicial, producto.activo ?? 1]
+             (empresa_id, categoria_id, codigo, nombre, descripcion, precio_compra, precio, stock, activo, es_combo, fecha_creacion)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, now())`,
+            [empresa_id, categoriaId, codigoGenerado, producto.nombre, producto.descripcion || '', precioCompra, precioVenta, stockInicial, producto.activo ?? 1, esCombo]
         );
         /* KARDEX: el stock inicial queda como ENTRADA (no stock sin movimiento). */
         if (stockInicial > 0 && resultado.insertId != null) {
@@ -107,6 +146,9 @@ const Producto = {
                  VALUES (?, ?, NULL, 'ENTRADA', ?, 'STOCK_INICIAL')`,
                 [empresa_id, resultado.insertId, stockInicial]
             );
+        }
+        if (esCombo && resultado.insertId != null) {
+            await guardarComboItems(conexion, empresa_id, resultado.insertId, producto.combo_items);
         }
         return resultado;
     },
@@ -117,7 +159,7 @@ const Producto = {
            `codigo` o sin `precio_compra` los sobrescribia con null/0 — error
            "not-null constraint" en PostgreSQL real. */
         const [actuales] = await conexion.query(
-            `SELECT codigo, nombre, descripcion, categoria_id, precio_compra, precio, stock, activo
+            `SELECT codigo, nombre, descripcion, categoria_id, precio_compra, precio, stock, activo, es_combo
              FROM productos_producto WHERE id = ? AND empresa_id = ? LIMIT 1`,
             [id, empresa_id]
         );
@@ -147,13 +189,20 @@ const Producto = {
             : Number(previo.precio ?? 0);
         const stock = producto.stock != null ? Number(producto.stock) : Number(previo.stock ?? 0);
         const activo = producto.activo != null ? (Number(producto.activo) ? 1 : 0) : Number(previo.activo ?? 1);
+        const esCombo = producto.es_combo !== undefined
+            ? (producto.es_combo === true || Number(producto.es_combo) === 1 ? 1 : 0)
+            : Number(previo.es_combo ?? 0);
 
         const [resultado] = await conexion.query(
             `UPDATE productos_producto
-             SET categoria_id = ?, codigo = ?, nombre = ?, descripcion = ?, precio_compra = ?, precio = ?, stock = ?, activo = ?
+             SET categoria_id = ?, codigo = ?, nombre = ?, descripcion = ?, precio_compra = ?, precio = ?, stock = ?, activo = ?, es_combo = ?
              WHERE id = ? AND empresa_id = ?`,
-            [categoriaId, codigo, nombre, descripcion, precioCompra, precioVenta, stock, activo, id, empresa_id]
+            [categoriaId, codigo, nombre, descripcion, precioCompra, precioVenta, stock, activo, esCombo, id, empresa_id]
         );
+
+        if (producto.es_combo !== undefined || producto.combo_items !== undefined) {
+            await guardarComboItems(conexion, empresa_id, id, esCombo ? producto.combo_items : []);
+        }
         /* KARDEX (I3): si el stock cambia por edicion directa, registra AJUSTE.
            Preferible usar POST /api/inventario/ajuste, pero nunca stock sin movimiento. */
         const stockAnterior = Math.trunc(Number(previo.stock ?? 0));

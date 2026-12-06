@@ -95,6 +95,9 @@ interface FormProducto {
   precio: string;
   stock: string;
   activo: boolean;
+  /* COMBO: agrupa componentes; al vender descuenta inventario de componentes. */
+  es_combo: boolean;
+  combo_items: Array<{ producto_id: number; cantidad: number }>;
 }
 
 function formVacio(productos: Producto[]): FormProducto {
@@ -107,7 +110,9 @@ function formVacio(productos: Producto[]): FormProducto {
     precio_compra: '0',
     precio: '0',
     stock: '0',
-    activo: true
+    activo: true,
+    es_combo: false,
+    combo_items: []
   };
 }
 
@@ -121,7 +126,9 @@ function formDesdeProducto(producto: Producto): FormProducto {
     precio_compra: String(Number(producto.precio_compra || 0)),
     precio: String(Number(producto.precio || 0)),
     stock: String(Number(producto.stock || 0)),
-    activo: Number(producto.activo ?? 1) === 1
+    activo: Number(producto.activo ?? 1) === 1,
+    es_combo: Number(producto.es_combo ?? 0) === 1 || producto.es_combo === true,
+    combo_items: (producto.combo_items || []).map((c) => ({ producto_id: Number(c.producto_id), cantidad: Math.max(1, Math.trunc(Number(c.cantidad || 1))) }))
   };
 }
 
@@ -402,8 +409,20 @@ export function InventoryPage() {
       precio_compra: Number(form.precio_compra || 0),
       precio: Number(form.precio || 0),
       stock: Number(form.stock || 0),
-      activo: form.activo ? 1 : 0
+      activo: form.activo ? 1 : 0,
+      /* COMBO */
+      es_combo: form.es_combo ? 1 : 0,
+      combo_items: form.es_combo
+        ? form.combo_items.filter((c) => c.producto_id && c.cantidad > 0).map((c) => ({ producto_id: Number(c.producto_id), cantidad: Math.max(1, Math.trunc(Number(c.cantidad || 1))) }))
+        : []
     };
+
+    if (form.es_combo) {
+      const comps = form.combo_items.filter((c) => c.producto_id && c.cantidad > 0);
+      const selfId = productoEditando?.id != null ? Number(productoEditando.id) : null;
+      if (!comps.length) { toast.warn('Un combo necesita al menos un componente válido (producto + cantidad).'); return; }
+      if (selfId != null && comps.some((c) => Number(c.producto_id) === selfId)) { toast.warn('Un combo no puede incluirse a sí mismo.'); return; }
+    }
 
     setGuardando(true);
     try {
@@ -1303,6 +1322,69 @@ export function InventoryPage() {
             />
             Activo
           </label>
+
+          {/* COMBO: agrupa productos; al vender descuenta inventario de componentes */}
+          <label className="flex items-center gap-2 text-sm text-slate-200 sm:col-span-2">
+            <input
+              type="checkbox"
+              checked={form.es_combo}
+              onChange={(event) => setForm((prev) => ({ ...prev, es_combo: event.target.checked }))}
+              className="h-4 w-4 rounded border-slate-600 bg-slate-900 accent-kaja-yellow"
+            />
+            Es combo (agrupa otros productos; al vender se descuenta el inventario de cada componente)
+          </label>
+
+          {form.es_combo ? (
+            <div className="sm:col-span-2 rounded-kaja border border-slate-700/60 bg-slate-950/40 p-3 space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-semibold uppercase tracking-wide text-slate-400">Componentes del combo</span>
+                <button
+                  type="button"
+                  onClick={() => setForm((prev) => ({ ...prev, combo_items: [...prev.combo_items, { producto_id: 0, cantidad: 1 }] }))}
+                  className="text-[11px] font-semibold text-kaja-blue hover:underline"
+                >
+                  + Agregar componente
+                </button>
+              </div>
+              {form.combo_items.length === 0 ? (
+                <p className="text-[11px] text-slate-500">Agrega al menos un componente (producto + cantidad).</p>
+              ) : null}
+              {form.combo_items.map((comp, idx) => (
+                <div key={idx} className="flex gap-2 items-center">
+                  <select
+                    value={comp.producto_id || ''}
+                    onChange={(event) => setForm((prev) => ({
+                      ...prev,
+                      combo_items: prev.combo_items.map((c, i) => i === idx ? { ...c, producto_id: Number(event.target.value) || 0 } : c)
+                    }))}
+                    className="h-9 flex-1 rounded border border-slate-600/70 bg-slate-950/60 px-2 text-xs text-white"
+                  >
+                    <option value="">Componente…</option>
+                    {productos
+                      .filter((p) => Number(p.activo ?? 1) === 1
+                        && Number(p.id) !== (productoEditando?.id != null ? Number(productoEditando.id) : -1)
+                        && Number(p.es_combo ?? 0) !== 1)
+                      .map((p) => <option key={p.id} value={Number(p.id)}>{p.nombre}{p.codigo ? ` · ${p.codigo}` : ''}</option>)}
+                  </select>
+                  <input
+                    type="number" min={1} step={1} value={comp.cantidad}
+                    onChange={(event) => setForm((prev) => ({
+                      ...prev,
+                      combo_items: prev.combo_items.map((c, i) => i === idx ? { ...c, cantidad: Math.max(1, Math.trunc(Number(event.target.value) || 1)) } : c)
+                    }))}
+                    className="h-9 w-20 rounded border border-slate-600/70 bg-slate-950/60 px-2 text-center text-sm text-white"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setForm((prev) => ({ ...prev, combo_items: prev.combo_items.filter((_, i) => i !== idx) }))}
+                    className="rounded px-2 text-slate-400 hover:text-red-300" aria-label="Quitar componente"
+                  >
+                    <i className="fa-solid fa-xmark" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          ) : null}
 
           <div className="sm:col-span-2">
             <Textarea

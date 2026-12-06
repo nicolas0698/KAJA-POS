@@ -100,6 +100,7 @@ const ajustarStock = async (connection, productoId, empresaId, delta) => {
     );
     const actual = Math.trunc(Number(rows?.[0]?.stock ?? 0));
     const nuevo = actual + Math.trunc(Number(delta));
+    if (nuevo < 0) throw new Error('Stock insuficiente');
     await connection.query(
         'UPDATE productos_producto SET stock = ? WHERE id = ? AND empresa_id = ?',
         [nuevo, pid, eid]
@@ -169,7 +170,7 @@ const crearInterno = async ({ empresaId, usuarioId, caja = 'Caja principal', ite
         const ids = [...new Set(normalizedItems.map((item) => Math.trunc(Number(item.id))))].filter(Number.isFinite);
         if (!ids.length) throw new Error('Los productos de la venta no son válidos');
         const [products] = await connection.query(
-            `SELECT id, empresa_id, codigo, nombre, precio, stock, activo
+            `SELECT id, empresa_id, codigo, nombre, precio, stock, activo, es_combo
              FROM productos_producto
              WHERE empresa_id = ? AND id IN (${ids.map(() => '?').join(', ')})
              FOR UPDATE`,
@@ -179,7 +180,6 @@ const crearInterno = async ({ empresaId, usuarioId, caja = 'Caja principal', ite
         const details = normalizedItems.map((item) => {
             const product = byId.get(item.id);
             if (!product || Number(product.activo) !== 1) throw new Error('Uno de los productos no está activo');
-            if (Number(product.stock) < item.cantidad) throw new Error(`Stock insuficiente para ${product.nombre}`);
             const price = item.precioUnitario != null ? roundMoney(item.precioUnitario) : Number(product.price ?? product.precio ?? 0);
             return {
                 product,
@@ -188,6 +188,59 @@ const crearInterno = async ({ empresaId, usuarioId, caja = 'Caja principal', ite
                 subtotal: roundMoney(price * item.cantidad)
             };
         });
+
+        /* COMBOS: armar demanda de inventario sobre COMPONENTES.
+           Vender un combo N unidades descuenta N * componente.cantidad de cada
+           componente. El propio combo NO descuenta su `stock`. */
+        const comboIds = [...new Set(details.filter((d) => Number(d.product.es_combo) === 1).map((d) => d.product.id))];
+        const comboMap = new Map();
+        const componentById = new Map();
+        if (comboIds.length) {
+            const [comboRows] = await connection.query(
+                `SELECT combo_id, producto_id, cantidad FROM combo_items WHERE combo_id IN (${comboIds.map(() => '?').join(', ')})`,
+                comboIds
+            );
+            for (const row of comboRows) {
+                const k = Number(row.combo_id);
+                if (!comboMap.has(k)) comboMap.set(k, []);
+                comboMap.get(k).push({ producto_id: Number(row.producto_id), cantidad: Math.trunc(Number(row.cantidad)) });
+            }
+            const componentIds = [...new Set(comboRows.map((row) => Number(row.producto_id)))].filter((n) => !byId.has(n));
+            if (componentIds.length) {
+                const [comps] = await connection.query(
+                    `SELECT id, empresa_id, codigo, nombre, precio, stock, activo, es_combo
+                     FROM productos_producto
+                     WHERE empresa_id = ? AND id IN (${componentIds.map(() => '?').join(', ')})
+                     FOR UPDATE`,
+                    [Math.trunc(Number(empresaId)), ...componentIds]
+                );
+                for (const c of comps) componentById.set(Number(c.id), c);
+            }
+        }
+        const productoPorId = (pid) => byId.get(pid) || componentById.get(pid);
+
+        const movimientos = [];
+        for (const detail of details) {
+            if (Number(detail.product.es_combo) === 1) {
+                const componentes = comboMap.get(detail.product.id) || [];
+                if (!componentes.length) throw new Error(`El combo "${detail.product.nombre}" no tiene componentes`);
+                for (const c of componentes) {
+                    const prod = productoPorId(c.producto_id);
+                    if (!prod || Number(prod.activo) !== 1) throw new Error(`Componente de combo no esta activo (#${c.producto_id})`);
+                    if (Number(prod.es_combo) === 1) throw new Error('No se permiten combos anidados');
+                    movimientos.push({ producto_id: c.producto_id, cantidad: detail.cantidad * c.cantidad, nombre: prod.nombre });
+                }
+            } else {
+                movimientos.push({ producto_id: detail.product.id, cantidad: detail.cantidad, nombre: detail.product.nombre });
+            }
+        }
+        const demanda = new Map();
+        for (const m of movimientos) demanda.set(m.producto_id, (demanda.get(m.producto_id) || 0) + m.cantidad);
+        for (const [pid, qty] of demanda) {
+            const prod = productoPorId(pid);
+            const disponible = Math.trunc(Number(prod?.stock ?? 0));
+            if (disponible < qty) throw new Error(`Stock insuficiente para ${prod?.nombre || `#${pid}`}`);
+        }
 
         const [empresaRows] = await connection.query('SELECT iva_tasa FROM empresas WHERE id = ? LIMIT 1', [empresaId]);
         /* IVA SELECCIONABLE / NO AUTOMATICO: por defecto NO se aplica IVA.
@@ -226,11 +279,15 @@ const crearInterno = async ({ empresaId, usuarioId, caja = 'Caja principal', ite
                  VALUES (?, ?, ?, ?, ?, ?, ?)`,
                 [saleResult.insertId, detail.product.id, detail.product.codigo, detail.product.nombre, detail.cantidad, detail.precioUnitario, detail.subtotal]
             );
-            await ajustarStock(connection, detail.product.id, empresaId, -detail.cantidad);
+        }
+
+        /* Stock + kardex: descontar/registrar COMPONENTES (combo) o producto. */
+        for (const mov of movimientos) {
+            await ajustarStock(connection, mov.producto_id, empresaId, -mov.cantidad);
             await connection.query(
                 `INSERT INTO movimientos_inventario (empresa_id, producto_id, usuario_id, tipo, cantidad, referencia)
                  VALUES (?, ?, ?, 'VENTA', ?, ?)`,
-                [empresaId, detail.product.id, usuarioId || null, detail.cantidad, numeroFactura]
+                [empresaId, mov.producto_id, usuarioId || null, mov.cantidad, numeroFactura]
             );
         }
 
@@ -299,13 +356,19 @@ const anular = async (id, empresaId, usuarioId) => {
         const sale = sales[0];
         if (!sale) throw new Error('Venta no encontrada');
         if (sale.estado === 'ANULADA') throw new Error('La venta ya está anulada');
+        /* Restaurar stock leyendo movimientos VENTA (componentes de combo incluidos). */
+        const [movs] = await connection.query(
+            "SELECT producto_id, cantidad FROM movimientos_inventario WHERE empresa_id = ? AND referencia = ? AND tipo = 'VENTA'",
+            [empresaId, sale.numero_factura]
+        );
         const [details] = await connection.query('SELECT * FROM venta_detalles WHERE venta_id = ?', [id]);
-        for (const detail of details) {
-            await ajustarStock(connection, detail.producto_id, empresaId, Number(detail.cantidad));
+        for (const mov of movs) {
+            if (!mov.producto_id) continue;
+            await ajustarStock(connection, mov.producto_id, empresaId, Number(mov.cantidad));
             await connection.query(
                 `INSERT INTO movimientos_inventario (empresa_id, producto_id, usuario_id, tipo, cantidad, referencia)
                  VALUES (?, ?, ?, 'ANULACION_VENTA', ?, ?)`,
-                [empresaId, detail.producto_id, usuarioId || null, detail.cantidad, sale.numero_factura]
+                [empresaId, mov.producto_id, usuarioId || null, mov.cantidad, sale.numero_factura]
             );
         }
         await connection.query("UPDATE ventas SET estado = 'ANULADA', fecha_anulacion = now() WHERE id = ?", [id]);
@@ -335,14 +398,19 @@ const eliminar = async (id, empresaId, usuarioId) => {
 
         const [details] = await connection.query('SELECT * FROM venta_detalles WHERE venta_id = ?', [id]);
 
-        /* El stock todavía está descontado: se devuelve con su movimiento. */
-        for (const detail of details) {
-            if (!detail.producto_id) continue;
-            await ajustarStock(connection, detail.producto_id, empresaId, Number(detail.cantidad));
+        /* El stock todavía está descontado: se devuelve con su movimiento.
+           Se leen movimientos VENTA (componentes de combo incluidos). */
+        const [movs] = await connection.query(
+            "SELECT producto_id, cantidad FROM movimientos_inventario WHERE empresa_id = ? AND referencia = ? AND tipo = 'VENTA'",
+            [empresaId, sale.numero_factura]
+        );
+        for (const mov of movs) {
+            if (!mov.producto_id) continue;
+            await ajustarStock(connection, mov.producto_id, empresaId, Number(mov.cantidad));
             await connection.query(
                 `INSERT INTO movimientos_inventario (empresa_id, producto_id, usuario_id, tipo, cantidad, referencia)
                  VALUES (?, ?, ?, 'ANULACION_VENTA', ?, ?)`,
-                [empresaId, detail.producto_id, usuarioId || null, detail.cantidad, sale.numero_factura]
+                [empresaId, mov.producto_id, usuarioId || null, mov.cantidad, sale.numero_factura]
             );
         }
 

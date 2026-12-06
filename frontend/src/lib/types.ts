@@ -110,8 +110,17 @@ export interface Producto {
   margen_utilidad?: number | string;
   stock: number;
   activo: number;
+  /** Combo: producto que agrupa componentes; al vender descuenta componentes. */
+  es_combo?: number | boolean;
+  combo_items?: ComboItem[];
   fecha_creacion?: string;
   updated_at?: string;
+}
+
+export interface ComboItem {
+  producto_id: number;
+  cantidad: number;
+  nombre?: string;
 }
 
 export interface ProductoInput {
@@ -124,6 +133,8 @@ export interface ProductoInput {
   precio: number;
   stock: number;
   activo?: number;
+  es_combo?: number | boolean;
+  combo_items?: ComboItem[];
 }
 
 export interface Paged<T> {
