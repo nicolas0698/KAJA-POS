@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import { api } from '../../lib/api';
+import { safeGet, safeRemove, safeSet } from '../../lib/storage';
 import type { Empresa, Rol, SessionUser } from '../../lib/types';
 
 /* =========================================================================
@@ -27,16 +28,16 @@ function safeParse<T>(raw: string | null): T | null {
 }
 
 function leerSesion(): AuthState {
-  const token = localStorage.getItem('token');
-  const guest = localStorage.getItem('kajaGuestMode') === '1';
+  const token = safeGet('token');
+  const guest = safeGet('kajaGuestMode') === '1';
 
   if (!token && !guest) {
     return { token: null, user: null, empresa: null, role: null, isGuest: false };
   }
 
-  const user = safeParse<SessionUser>(localStorage.getItem('kajaSessionUser'));
-  const empresa = safeParse<Empresa>(localStorage.getItem('empresaSession'));
-  const role = (localStorage.getItem('kajaSessionRole') || user?.rol || (guest ? 'INVITADO' : null)) as Rol | null;
+  const user = safeParse<SessionUser>(safeGet('kajaSessionUser'));
+  const empresa = safeParse<Empresa>(safeGet('empresaSession'));
+  const role = (safeGet('kajaSessionRole') || user?.rol || (guest ? 'INVITADO' : null)) as Rol | null;
 
   return { token, user: guest ? null : user, empresa, role, isGuest: guest };
 }
@@ -79,15 +80,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [companyValidated, setCompanyValidated] = useState(false);
 
   const logout = useCallback(() => {
-    localStorage.removeItem('token');
-    localStorage.removeItem('kajaGuestMode');
-    localStorage.removeItem('kajaSessionRole');
-    localStorage.removeItem('kajaSessionUser');
+    safeRemove('token');
+    safeRemove('kajaGuestMode');
+    safeRemove('kajaSessionRole');
+    safeRemove('kajaSessionUser');
     /* P1.7: higiene completa en terminales compartidas: la empresa
        simulada y el cache de productos del usuario anterior no deben
        sobrevivir al cierre de sesion. */
-    localStorage.removeItem('empresaSession');
-    localStorage.removeItem('kajaProductos');
+    safeRemove('empresaSession');
+    safeRemove('kajaProductos');
     setCompanyValidated(false);
     setState({ token: null, user: null, empresa: null, role: null, isGuest: false });
   }, []);
@@ -116,8 +117,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           setState((prev) => {
             if (!prev.token) return prev;
             const role = String(usuario.rol || prev.role || '').toUpperCase() as Rol;
-            localStorage.setItem('kajaSessionUser', JSON.stringify(usuario));
-            localStorage.setItem('kajaSessionRole', role);
+            safeSet('kajaSessionUser', JSON.stringify(usuario));
+            safeSet('kajaSessionRole', role);
             return { ...prev, user: { ...prev.user, ...usuario }, role };
           });
         }
@@ -137,13 +138,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       res = await api.auth.companyLogin(nit, password);
     } catch (error) {
       const status = (error as { status?: number })?.status;
-      if (status === 401) throw new Error('NIT o contraseña de empresa incorrectos.');
+      if (status === 401) throw new Error((error instanceof Error && error.message) || 'NIT o contraseña de empresa incorrectos.');
       if (status === 403) throw new Error('La empresa está desactivada. Contacta al desarrollador.');
       if (error instanceof Error && error.message) throw error;
       throw new Error('No se pudo validar la empresa. Intenta de nuevo.');
     }
     const empresa = res.empresa;
-    localStorage.setItem('empresaSession', JSON.stringify(empresa));
+    safeSet('empresaSession', JSON.stringify(empresa));
     setCompanyValidated(true);
     setState((prev) => ({ ...prev, empresa }));
     return empresa;
@@ -158,7 +159,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         const apiError = error as { status?: number; codigo?: string; message?: string };
         if (apiError.codigo === 'MFA_REQUERIDO') throw new Error('MFA_REQUERIDO');
         const status = apiError?.status;
-        if (status === 401) throw new Error('Usuario o contraseña incorrectos.');
+        /* Mostrar el mensaje real del backend si lo trae; antes se ocultaba
+           cualquier causa (MFA, BD, migración...) tras un texto genérico. */
+        if (status === 401) throw new Error(apiError.message || 'Usuario o contraseña incorrectos.');
         if (status === 403) throw new Error('Tu acceso está desactivado. Contacta al administrador.');
         if (error instanceof Error && error.message) throw error;
         throw new Error('No se pudo iniciar sesión. Intenta de nuevo.');
@@ -183,11 +186,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
 
       const empresa = (loggedUser.empresa || null) as Empresa | null;
-      localStorage.removeItem('kajaGuestMode');
-      localStorage.setItem('token', res.token);
-      localStorage.setItem('kajaSessionRole', userRole || selected);
-      localStorage.setItem('kajaSessionUser', JSON.stringify(loggedUser));
-      localStorage.setItem(
+      safeRemove('kajaGuestMode');
+      safeSet('token', res.token);
+      safeSet('kajaSessionRole', userRole || selected);
+      safeSet('kajaSessionUser', JSON.stringify(loggedUser));
+      safeSet(
         'empresaSession',
         JSON.stringify(empresa || { nombre: 'Empresa activa' })
       );
@@ -207,14 +210,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   const guestLogin = useCallback(() => {
-    localStorage.removeItem('token');
+    safeRemove('token');
     /* P1.7: el invitado parte limpio: sin empresa, sin usuario y sin el
        cache de productos de la sesion anterior. */
-    localStorage.removeItem('empresaSession');
-    localStorage.removeItem('kajaProductos');
-    localStorage.removeItem('kajaSessionUser');
-    localStorage.setItem('kajaGuestMode', '1');
-    localStorage.setItem('kajaSessionRole', 'INVITADO');
+    safeRemove('empresaSession');
+    safeRemove('kajaProductos');
+    safeRemove('kajaSessionUser');
+    safeSet('kajaGuestMode', '1');
+    safeSet('kajaSessionRole', 'INVITADO');
     setCompanyValidated(false);
     setState({
       token: null,
@@ -226,7 +229,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const resetCompany = useCallback(() => {
-    localStorage.removeItem('empresaSession');
+    safeRemove('empresaSession');
     setCompanyValidated(false);
     setState((prev) => ({ ...prev, empresa: null }));
   }, []);
@@ -242,10 +245,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setState((prev) => {
       if (!prev.empresa) return prev;
       const actualizada = { ...prev.empresa, ...patch };
-      localStorage.setItem('empresaSession', JSON.stringify(actualizada));
+      safeSet('empresaSession', JSON.stringify(actualizada));
 
       const usuario = prev.user ? { ...prev.user, empresa: actualizada } : prev.user;
-      if (usuario) localStorage.setItem('kajaSessionUser', JSON.stringify(usuario));
+      if (usuario) safeSet('kajaSessionUser', JSON.stringify(usuario));
 
       return { ...prev, empresa: actualizada, user: usuario };
     });
@@ -259,15 +262,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (!isDeveloper) return prev;
       if (!empresa) {
         // Reset to developer mode (no empresa)
-        localStorage.removeItem('empresaSession');
+        safeRemove('empresaSession');
         const usuario = prev.user ? { ...prev.user, empresa: null } : prev.user;
-        if (usuario) localStorage.setItem('kajaSessionUser', JSON.stringify(usuario));
+        if (usuario) safeSet('kajaSessionUser', JSON.stringify(usuario));
         return { ...prev, empresa: null, user: usuario };
       }
       const empresaPro: Empresa = { ...empresa, plan: 'PRO', plan_vence: null, limite_usuarios: 999 };
-      localStorage.setItem('empresaSession', JSON.stringify(empresaPro));
+      safeSet('empresaSession', JSON.stringify(empresaPro));
       const usuario = prev.user ? { ...prev.user, empresa: empresaPro } : prev.user;
-      if (usuario) localStorage.setItem('kajaSessionUser', JSON.stringify(usuario));
+      if (usuario) safeSet('kajaSessionUser', JSON.stringify(usuario));
       return { ...prev, empresa: empresaPro, user: usuario };
     });
   }, [isDeveloper]);

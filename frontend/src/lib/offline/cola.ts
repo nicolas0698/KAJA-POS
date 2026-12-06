@@ -177,15 +177,22 @@ export async function resumenColaHoy(hoyISO: string): Promise<{
   };
 }
 
-/** Limpia el historial local de ventas ya confirmadas (no las pendientes). */
+/** Limpia el historial local de ventas ya confirmadas (no las pendientes).
+    NUNCA lanza: si el navegador no deja escribir (p. ej. sin espacio),
+    no rompe la sincronización. La venta ya está en el backend; la
+    idempotencia por client_uuid protege contra duplicados. */
 export async function limpiarConfirmadas(): Promise<void> {
-  const lista = await listarCola();
-  const confirmadas = lista.filter((v) => v.estado === 'CONFIRMADA');
-  if (!confirmadas.length) return;
-  await txMulti('readwrite', (store) => {
-    confirmadas.forEach((v) => store.delete(v.client_uuid));
-  });
-  notificarCambio();
+  try {
+    const lista = await listarCola();
+    const confirmadas = lista.filter((v) => v.estado === 'CONFIRMADA');
+    if (!confirmadas.length) return;
+    await txMulti('readwrite', (store) => {
+      confirmadas.forEach((v) => store.delete(v.client_uuid));
+    });
+    notificarCambio();
+  } catch {
+    /* IndexedDB no disponible / sin espacio: no propagar; reintenta luego. */
+  }
 }
 
 /** Suscripcion reactiva: devuelve el desuscribir. */

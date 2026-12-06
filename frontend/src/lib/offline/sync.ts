@@ -24,7 +24,7 @@
    ========================================================================= */
 
 import { api, ApiError } from '../api';
-import { listarPendientes, marcarVenta, type VentaOffline } from './cola';
+import { limpiarConfirmadas, listarPendientes, marcarVenta, type VentaOffline } from './cola';
 
 export const EVENTO_SYNC = 'kaja:sync-estado';
 
@@ -154,6 +154,10 @@ export async function sincronizarCola(): Promise<number> {
   } finally {
     sincronizando = false;
     intento += 1;
+    /* Podar historial CONFIRMADA para que IndexedDB/LevelDB no crezca
+       indefinidamente y no llene el disco (FILE_ERROR_NO_SPACE). No toca
+       pendientes ni conflictos. */
+    await limpiarConfirmadas().catch(() => undefined);
     emitir({ sincronizando: false, pendientes: quedan });
   }
 

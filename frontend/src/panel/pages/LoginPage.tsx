@@ -5,6 +5,7 @@ import { useToast } from '../components/ui';
 import { Button, Input, PasswordInput } from '../components/ui';
 import { initials } from '../../lib/format';
 import { api } from '../../lib/api';
+import { safeRemove, safeSet } from '../../lib/storage';
 
 type Tab = 'company' | 'direct';
 
@@ -102,8 +103,8 @@ export function LoginPage() {
       setMfaPendiente(false);
       setMfaCode('');
       try {
-        if (rememberUser) localStorage.setItem('kajaRememberedUser', usuario.trim());
-        else localStorage.removeItem('kajaRememberedUser');
+        if (rememberUser) safeSet('kajaRememberedUser', usuario.trim());
+        else safeRemove('kajaRememberedUser');
       } catch {
         /* ignore */
       }

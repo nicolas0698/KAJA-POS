@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, ApiError } from '../../lib/api';
 import type { Categoria, MovimientoInventario, Producto } from '../../lib/types';
 import { formatDateTime, formatMoney, formatNumber, toNumber } from '../../lib/format';
+import { safeGet, safeSet } from '../../lib/storage';
 import { inferCategoryIcon, isFaClass } from '../../lib/categories';
 import { useProducts, useCategories } from '../hooks/useInventario';
 import { useAuth } from '../store/auth';
@@ -50,7 +51,7 @@ function normalizar(texto: string | null | undefined): string {
 }
 
 function leerOrdenGuardado(): { campo: SortCampo; direccion: SortDireccion } {
-  const raw = localStorage.getItem('kajaInventarioOrden') || '';
+  const raw = safeGet('kajaInventarioOrden') || '';
   const [campo, direccion] = raw.split('|');
   const campos: SortCampo[] = ['id', 'codigo', 'nombre', 'stock', 'precio'];
   return {
@@ -170,7 +171,7 @@ export function InventoryPage() {
   /* Caché compatible con el panel legacy durante la convivencia. */
   useEffect(() => {
     if (!isGuest && productosQuery.data) {
-      localStorage.setItem('kajaProductos', JSON.stringify(productosQuery.data));
+      safeSet('kajaProductos', JSON.stringify(productosQuery.data));
     }
   }, [productosQuery.data, isGuest]);
 
@@ -225,7 +226,7 @@ export function InventoryPage() {
       sortCampo === campo && sortDireccion === 'asc' ? 'desc' : 'asc';
     setSortCampo(campo);
     setSortDireccion(siguiente);
-    localStorage.setItem('kajaInventarioOrden', `${campo}|${siguiente}`);
+    safeSet('kajaInventarioOrden', `${campo}|${siguiente}`);
   };
 
   const setFiltro = (columna: ColumnaFiltro, valor: string) => {
@@ -467,7 +468,7 @@ export function InventoryPage() {
         await api.productos.eliminar(id, false, eid);
         toast.ok('Producto desactivado (conserva su historial)');
       }
-      if (inactivo) localStorage.setItem('kajaProductos', '[]');
+      if (inactivo) safeSet('kajaProductos', '[]');
       refrescar();
     } catch (error) {
       toast.error(

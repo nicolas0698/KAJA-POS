@@ -70,7 +70,12 @@ export class ApiError extends Error {
 }
 
 function getToken(): string | null {
-  return localStorage.getItem('token');
+  /* Si el navegador no deja leer (disco lleno / SecurityError), seguir sin token. */
+  try {
+    return localStorage.getItem('token');
+  } catch {
+    return null;
+  }
 }
 
 function buildHeaders(init?: HeadersInit): Headers {
@@ -121,7 +126,7 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
   const RUTAS_PUBLICAS_AUTH = ['/auth/login', '/auth/company-login', '/auth/forgot-password', '/auth/reset-password'];
   const esRutaPublicaAuth = RUTAS_PUBLICAS_AUTH.some((ruta) => finalPath.startsWith(ruta));
   try {
-    const empresaRaw = localStorage.getItem('empresaSession');
+    const empresaRaw = localStorage.getItem('empresaSession') ?? null;
     if (empresaRaw && !esRutaPublicaAuth) {
       const empresa = JSON.parse(empresaRaw);
       if (empresa?.id) {
