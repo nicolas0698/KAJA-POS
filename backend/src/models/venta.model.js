@@ -313,12 +313,23 @@ const crearInterno = async ({ empresaId, usuarioId, caja = 'Caja principal', ite
         );
 
         for (const detail of details) {
-            await connection.query(
-                `INSERT INTO venta_detalles
-                 (venta_id, producto_id, codigo, nombre_producto, cantidad, precio_unitario, subtotal, precio_compra_unitario)
-                 VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-                [saleResult.insertId, detail.product.id, detail.product.codigo, detail.product.nombre, detail.cantidad, detail.precioUnitario, detail.subtotal, Number(detail.product.precio_compra ?? 0) || 0]
-            );
+            /* RESILIENTE: si `precio_compra_unitario` no existe (0025 no aplicada),
+               reintentar sin la columna para no tumbar la venta. */
+            try {
+                await connection.query(
+                    `INSERT INTO venta_detalles
+                     (venta_id, producto_id, codigo, nombre_producto, cantidad, precio_unitario, subtotal, precio_compra_unitario)
+                     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+                    [saleResult.insertId, detail.product.id, detail.product.codigo, detail.product.nombre, detail.cantidad, detail.precioUnitario, detail.subtotal, Number(detail.product.precio_compra ?? 0) || 0]
+                );
+            } catch {
+                await connection.query(
+                    `INSERT INTO venta_detalles
+                     (venta_id, producto_id, codigo, nombre_producto, cantidad, precio_unitario, subtotal)
+                     VALUES (?, ?, ?, ?, ?, ?, ?)`,
+                    [saleResult.insertId, detail.product.id, detail.product.codigo, detail.product.nombre, detail.cantidad, detail.precioUnitario, detail.subtotal]
+                );
+            }
         }
 
         /* Stock + kardex: descontar/registrar COMPONENTES (combo) o producto. */

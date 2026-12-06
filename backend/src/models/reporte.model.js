@@ -17,17 +17,32 @@ const kpisQuery = async (where, params) => {
          FROM ventas v WHERE ${where}`,
         params
     );
-    const [utilidadVentas] = await conexion.query(
-        /* Utilidad REAL: precio de compra SNAPSHOT al vender (d.precio_compra_unitario);
-           fallback al precio_compra actual del producto para ventas antiguas. */
-        `SELECT COALESCE(SUM(CASE WHEN v.estado = 'EMITIDA' THEN d.cantidad * (COALESCE(d.precio_unitario, 0) - COALESCE(d.precio_compra_unitario, p.precio_compra, 0)) ELSE 0 END), 0) AS utilidad_total,
-                COALESCE(SUM(CASE WHEN v.estado = 'EMITIDA' THEN d.cantidad * COALESCE(d.precio_compra_unitario, p.precio_compra, 0) ELSE 0 END), 0) AS costo_total
-         FROM venta_detalles d
-         INNER JOIN ventas v ON v.id = d.venta_id
-         LEFT JOIN productos_producto p ON p.id = d.producto_id
-         WHERE ${where}`,
-        params
-    );
+    /* Utilidad REAL: precio de compra SNAPSHOT al vender (d.precio_compra_unitario);
+       fallback al precio_compra actual del producto para ventas antiguas.
+       RESILIENTE: si la columna `precio_compra_unitario` aún no existe
+       (migración 0025 no aplicada), se usa `p.precio_compra`. */
+    let utilidadVentas;
+    try {
+        [utilidadVentas] = await conexion.query(
+            `SELECT COALESCE(SUM(CASE WHEN v.estado = 'EMITIDA' THEN d.cantidad * (COALESCE(d.precio_unitario, 0) - COALESCE(d.precio_compra_unitario, p.precio_compra, 0)) ELSE 0 END), 0) AS utilidad_total,
+                    COALESCE(SUM(CASE WHEN v.estado = 'EMITIDA' THEN d.cantidad * COALESCE(d.precio_compra_unitario, p.precio_compra, 0) ELSE 0 END), 0) AS costo_total
+             FROM venta_detalles d
+             INNER JOIN ventas v ON v.id = d.venta_id
+             LEFT JOIN productos_producto p ON p.id = d.producto_id
+             WHERE ${where}`,
+            params
+        );
+    } catch {
+        [utilidadVentas] = await conexion.query(
+            `SELECT COALESCE(SUM(CASE WHEN v.estado = 'EMITIDA' THEN d.cantidad * (COALESCE(d.precio_unitario, 0) - COALESCE(p.precio_compra, 0)) ELSE 0 END), 0) AS utilidad_total,
+                    COALESCE(SUM(CASE WHEN v.estado = 'EMITIDA' THEN d.cantidad * COALESCE(p.precio_compra, 0) ELSE 0 END), 0) AS costo_total
+             FROM venta_detalles d
+             INNER JOIN ventas v ON v.id = d.venta_id
+             LEFT JOIN productos_producto p ON p.id = d.producto_id
+             WHERE ${where}`,
+            params
+        );
+    }
     return {
         ...kpis[0],
         utilidad: utilidadVentas[0]?.utilidad_total || 0,
@@ -51,17 +66,33 @@ const dashboard = async (empresaId, query = {}) => {
     /* TOP PRODUCTOS: INNER JOIN con productos_producto para que solo salgan los que SIGUEN
        en el inventario. Con LEFT JOIN el historial de ventas mantenia en el dashboard
        productos ya eliminados del catalogo y los datos no cuadraban con el inventario. */
-    const [topProducts] = await conexion.query(
-        `SELECT d.producto_id, d.nombre_producto AS nombre, SUM(d.cantidad) AS unidades,
-                SUM(d.subtotal) AS total,
-                SUM(d.cantidad * (COALESCE(d.precio_unitario, 0) - COALESCE(d.precio_compra_unitario, p.precio_compra, 0))) AS utilidad
-         FROM venta_detalles d
-         INNER JOIN ventas v ON v.id = d.venta_id
-         INNER JOIN productos_producto p ON p.id = d.producto_id AND p.empresa_id = v.empresa_id
-         WHERE ${where} AND v.estado = 'EMITIDA'
-         GROUP BY d.producto_id, d.nombre_producto ORDER BY unidades DESC LIMIT 8`,
-        params
-    );
+    /* RESILIENTE: si `precio_compra_unitario` no existe (0025 no aplicada), `p.precio_compra`. */
+    let topProducts;
+    try {
+        [topProducts] = await conexion.query(
+            `SELECT d.producto_id, d.nombre_producto AS nombre, SUM(d.cantidad) AS unidades,
+                    SUM(d.subtotal) AS total,
+                    SUM(d.cantidad * (COALESCE(d.precio_unitario, 0) - COALESCE(d.precio_compra_unitario, p.precio_compra, 0))) AS utilidad
+             FROM venta_detalles d
+             INNER JOIN ventas v ON v.id = d.venta_id
+             INNER JOIN productos_producto p ON p.id = d.producto_id AND p.empresa_id = v.empresa_id
+             WHERE ${where} AND v.estado = 'EMITIDA'
+             GROUP BY d.producto_id, d.nombre_producto ORDER BY unidades DESC LIMIT 8`,
+            params
+        );
+    } catch {
+        [topProducts] = await conexion.query(
+            `SELECT d.producto_id, d.nombre_producto AS nombre, SUM(d.cantidad) AS unidades,
+                    SUM(d.subtotal) AS total,
+                    SUM(d.cantidad * (COALESCE(d.precio_unitario, 0) - COALESCE(p.precio_compra, 0))) AS utilidad
+             FROM venta_detalles d
+             INNER JOIN ventas v ON v.id = d.venta_id
+             INNER JOIN productos_producto p ON p.id = d.producto_id AND p.empresa_id = v.empresa_id
+             WHERE ${where} AND v.estado = 'EMITIDA'
+             GROUP BY d.producto_id, d.nombre_producto ORDER BY unidades DESC LIMIT 8`,
+            params
+        );
+    }
     const [stock] = await conexion.query(
         `SELECT
             SUM(CASE WHEN p.stock > 20 THEN 1 ELSE 0 END) AS alto,
