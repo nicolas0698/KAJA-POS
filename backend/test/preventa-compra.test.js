@@ -10,6 +10,7 @@ const assert = require('node:assert/strict');
 const { pool, ready } = require('../src/db/pool');
 const Preventa = require('../src/models/preventa.model');
 const FacturaCompra = require('../src/models/facturaCompra.model');
+const Venta = require('../src/models/venta.model');
 const { ajustarInventario } = require('../src/services/inventario.service');
 
 let empresaId;
@@ -146,6 +147,74 @@ test('ajuste de inventario +/- no permite negativo; registra AJUSTE', async () =
     [producto.id]
   );
   assert.ok(mov.rows[0].n >= 2);
+});
+
+test('dos cierres consecutivos aparecen como ventas distintas', async () => {
+  const mesa4 = await Preventa.abrirMesa({ empresaId, mesaNumero: 4, usuarioId });
+  await Preventa.editar(mesa4.id, empresaId, {
+    items: [{ producto_id: producto.id, cantidad: 1, precio_unitario: Number(producto.precio) }],
+    aplicar_iva: false
+  });
+  const cierre4 = await Preventa.cerrar({
+    id: mesa4.id,
+    empresaId,
+    usuarioId,
+    metodo_pago: 'EFECTIVO',
+    aplicar_iva: false
+  });
+
+  const mesa5 = await Preventa.abrirMesa({ empresaId, mesaNumero: 5, usuarioId });
+  await Preventa.editar(mesa5.id, empresaId, {
+    items: [{ producto_id: producto.id, cantidad: 1, precio_unitario: Number(producto.precio) }],
+    aplicar_iva: false
+  });
+  const cierre5 = await Preventa.cerrar({
+    id: mesa5.id,
+    empresaId,
+    usuarioId,
+    metodo_pago: 'EFECTIVO',
+    aplicar_iva: false
+  });
+
+  assert.notEqual(cierre4.venta.id, cierre5.venta.id);
+  assert.equal(cierre4.venta.estado, 'EMITIDA');
+  assert.equal(cierre5.venta.estado, 'EMITIDA');
+
+  const listado = await Venta.listar(empresaId, { page: 1, pageSize: 100 });
+  const ids = new Set(listado.rows.map((venta) => Number(venta.id)));
+  assert.equal(ids.has(Number(cierre4.venta.id)), true);
+  assert.equal(ids.has(Number(cierre5.venta.id)), true);
+
+  await pool.query(
+    "UPDATE preventas SET venta_id=NULL WHERE id=$1 OR id=$2",
+    [mesa4.id, mesa5.id]
+  );
+
+  await pool.query(
+    `UPDATE preventas
+        SET venta_id = (SELECT id FROM ventas WHERE empresa_id=$1 AND client_uuid=$2 LIMIT 1)
+      WHERE id=$3`,
+    [empresaId, `preventa-${mesa4.id}`, mesa4.id]
+  );
+  await pool.query(
+    `UPDATE preventas
+        SET venta_id = (SELECT id FROM ventas WHERE empresa_id=$1 AND client_uuid=$2 LIMIT 1)
+      WHERE id=$3`,
+    [empresaId, `preventa-${mesa5.id}`, mesa5.id]
+  );
+
+  const conciliadas = await pool.query(
+    'SELECT venta_id FROM preventas WHERE id=$1 OR id=$2',
+    [mesa4.id, mesa5.id]
+  );
+  assert.equal(conciliadas.rows.length, 2);
+  assert.ok(conciliadas.rows.every((fila) => fila.venta_id != null));
+
+  const duplicados = await pool.query(
+    "SELECT COUNT(*)::int AS n FROM ventas WHERE empresa_id=$1 AND client_uuid IN ($2, $3)",
+    [empresaId, `preventa-${mesa4.id}`, `preventa-${mesa5.id}`]
+  );
+  assert.equal(duplicados.rows[0].n, 2);
 });
 
 function round(n) { return Math.round((n + Number.EPSILON) * 100) / 100; }
