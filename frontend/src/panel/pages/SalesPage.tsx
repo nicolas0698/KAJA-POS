@@ -317,13 +317,14 @@ export function SalesPage({ onNavigate }: { onNavigate?: (section: Section) => v
      CONSULTAS
      ----------------------------------------------------------------------- */
   const ventasHoyQuery = useQuery({
-    queryKey: ['sales', 'daily', hoy, jornadaDesde],
+    queryKey: ['sales', 'daily', hoy, jornadaDesde, empresa?.id ?? null],
     queryFn: () =>
       api.ventas.listar({
         desde: hoy,
         hasta: hoy,
         page: 1,
         pageSize: 500,
+        empresa_id: empresa?.id ?? undefined,
         ...(jornadaDesde ? { desde_ts: jornadaDesde } : {})
       }),
     enabled: puedeVer,
@@ -334,7 +335,7 @@ export function SalesPage({ onNavigate }: { onNavigate?: (section: Section) => v
   /* P1.2: total del dia calculado EN EL SERVIDOR (solo facturas EMITIDA),
      asi el reporte deja de truncarse al sumar solo las primeras 100. */
   const resumenHoyQuery = useQuery({
-    queryKey: ['sales', 'daily-resumen', hoy, jornadaDesde],
+    queryKey: ['sales', 'daily-resumen', hoy, jornadaDesde, empresa?.id ?? null],
     queryFn: () => api.resumenDia(hoy, jornadaDesde ? { desde_ts: jornadaDesde } : undefined),
     enabled: puedeVer,
     staleTime: 10_000,
@@ -348,7 +349,9 @@ export function SalesPage({ onNavigate }: { onNavigate?: (section: Section) => v
         desde: rango.desde,
         hasta: rango.hasta,
         page: 1,
-        pageSize: 500
+        pageSize: 500,
+        /* multitenant: filtrar por empresa; CAJERO usa su empresa (backend igual). */
+        empresa_id: empresa?.id ?? undefined
       }),
     enabled: puedeVer,
     staleTime: 10_000,
@@ -361,6 +364,10 @@ export function SalesPage({ onNavigate }: { onNavigate?: (section: Section) => v
     queryClient.invalidateQueries({ queryKey: ['sales'] });
     queryClient.invalidateQueries({ queryKey: ['products'] });
     queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+    /* Asegurar REPORTE DIARIO + REPORTE DE FACTURAS (cajero y admin/mesas). */
+    queryClient.invalidateQueries({ queryKey: ['sales', 'daily'] });
+    queryClient.invalidateQueries({ queryKey: ['sales', 'daily-resumen'] });
+    queryClient.invalidateQueries({ queryKey: ['sales', 'list'] });
     return queryClient.refetchQueries({ queryKey: ['sales'], type: 'active' });
   }, [queryClient]);
 
