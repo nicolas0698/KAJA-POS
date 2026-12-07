@@ -19,7 +19,7 @@ const ALL_PERMISSIONS = [
     'USUARIO_VER', 'USUARIO_CREAR', 'USUARIO_EDITAR', 'USUARIO_DESACTIVAR',
     'CATEGORIA_VER', 'CATEGORIA_CREAR', 'CATEGORIA_EDITAR', 'CATEGORIA_DESACTIVAR',
     'PRODUCTO_VER', 'PRODUCTO_CREAR', 'PRODUCTO_EDITAR', 'PRODUCTO_DESACTIVAR',
-    'VENTA_CREAR', 'VENTA_VER', 'VENTA_ANULAR',
+    'VENTA_CREAR', 'VENTA_VER', 'VENTA_ANULAR', 'VENTA_DEVOLUCION',
     'TURNO_GESTIONAR',
     'REPORTE_VER', 'REPORTE_EXPORTAR',
     'COMPRA_CREAR', 'COMPRA_VER'
@@ -42,7 +42,11 @@ const DEFAULT_ROLE_PERMISSIONS = {
         'VENTA_CREAR', 'VENTA_VER', 'VENTA_ANULAR',
         'TURNO_GESTIONAR', 'REPORTE_VER', 'REPORTE_EXPORTAR'
     ],
-    CAJERO: ['PRODUCTO_VER', 'VENTA_CREAR', 'VENTA_VER', 'VENTA_ANULAR', 'TURNO_GESTIONAR', 'REPORTE_VER', 'COMPRA_VER'],
+    /* `VENTA_ANULAR` solo lo conservan ADMINISTRADOR/EDITOR/DESARROLLADOR:
+       el CAJERO ya no anula facturas (migracion 0029); si puede registrar
+       devoluciones / notas credito con `VENTA_DEVOLUCION`.
+       `COMPRA_VER` se quita del CAJERO (migracion 0028). */
+    CAJERO: ['PRODUCTO_VER', 'VENTA_CREAR', 'VENTA_VER', 'VENTA_DEVOLUCION', 'TURNO_GESTIONAR', 'REPORTE_VER'],
     INVENTARIO: ['PRODUCTO_VER', 'PRODUCTO_CREAR', 'PRODUCTO_EDITAR', 'PRODUCTO_DESACTIVAR', 'CATEGORIA_VER', 'CATEGORIA_CREAR', 'CATEGORIA_EDITAR', 'CATEGORIA_DESACTIVAR']
 };
 
@@ -320,5 +324,8 @@ module.exports = {
     mfaSetup,
     mfaVerify,
     mfaDisable,
-    mfaStatus
+    mfaStatus,
+    /* Matriz por defecto (solo se usa si un rol no tiene filas en
+       `rol_permisos`): la exportan los tests de permisos. */
+    DEFAULT_ROLE_PERMISSIONS
 };

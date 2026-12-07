@@ -1,6 +1,6 @@
 const conexion = require('../config/conexion');
 const auditoriaService = require('../services/auditoria.service');
-const { hoyISO: hoyISOLocal, esFechaISO } = require('../utils/fecha');
+const { hoyISO: hoyISOLocal, esFechaISO, inicioDia, finDia } = require('../utils/fecha');
 
 const hoyISO = () => hoyISOLocal(new Date());
 
@@ -73,7 +73,7 @@ const clasificarMetodo = (metodo) => {
 /* Desglose por método usando venta_pagos (pagos reales; MIXTO queda repartido
    a su método real). Si no hay fila en venta_pagos, usa ventas.metodo_pago. */
 const desglosePagos = async (empresaId, rango) => {
-  const filtro = `v.empresa_id = ? AND v.estado = 'EMITIDA' AND v.fecha_creacion >= ? AND v.fecha_creacion <= ?`;
+  const filtro = `v.empresa_id = ? AND v.estado = 'EMITIDA' AND v.fecha_creacion >= ? AND v.fecha_creacion < ?`;
   try {
     const [rows] = await conexion.query(
       `SELECT metodo, SUM(monto) AS total FROM (
@@ -98,12 +98,13 @@ const desglosePagos = async (empresaId, rango) => {
 /* Preview del arqueo del día. `fecha` formato YYYY-MM-DD. */
 const obtenerArqueo = async (empresaId, fecha, { baseInicial = 0, ingresosEfectivo = 0, egresosEfectivo = 0 } = {}) => {
   const dia = esFechaISO(fecha) ? String(fecha) : hoyISO();
-  const rango = [empresaId, `${dia} 00:00:00`, `${dia} 23:59:59`];
+  /* Dia local con offset explicito + corte semiabierto `<` (ver utils/fecha.js). */
+  const rango = [empresaId, inicioDia(dia), finDia(dia)];
 
   /* Ventas EMITIDA del día. */
   const [totales] = await conexion.query(
     `SELECT COUNT(*) AS ventas, COALESCE(SUM(total), 0) AS total, COALESCE(SUM(iva), 0) AS iva
-     FROM ventas WHERE empresa_id = ? AND estado = 'EMITIDA' AND fecha_creacion >= ? AND fecha_creacion <= ?`,
+     FROM ventas WHERE empresa_id = ? AND estado = 'EMITIDA' AND fecha_creacion >= ? AND fecha_creacion < ?`,
     rango
   );
   const totalGeneral = r2(totales[0]?.total || 0);
@@ -112,7 +113,7 @@ const obtenerArqueo = async (empresaId, fecha, { baseInicial = 0, ingresosEfecti
   /* Anuladas del día (informativo, NO suman). */
   const [anuladas] = await conexion.query(
     `SELECT COUNT(*) AS count, COALESCE(SUM(total), 0) AS total
-     FROM ventas WHERE empresa_id = ? AND estado = 'ANULADA' AND fecha_creacion >= ? AND fecha_creacion <= ?`,
+     FROM ventas WHERE empresa_id = ? AND estado = 'ANULADA' AND fecha_creacion >= ? AND fecha_creacion < ?`,
     rango
   );
 
@@ -131,7 +132,7 @@ const obtenerArqueo = async (empresaId, fecha, { baseInicial = 0, ingresosEfecti
   try {
     const [dev] = await conexion.query(
       `SELECT COALESCE(SUM(total), 0) AS total FROM devoluciones
-       WHERE empresa_id = ? AND estado <> 'ANULADA' AND fecha_creacion >= ? AND fecha_creacion <= ?`,
+       WHERE empresa_id = ? AND estado <> 'ANULADA' AND fecha_creacion >= ? AND fecha_creacion < ?`,
       rango
     );
     devoluciones = r2(dev[0]?.total || 0);
@@ -211,12 +212,12 @@ const guardarArqueo = async ({ empresaId, usuarioId, usuarioNombre, fecha, baseI
    ANULADA; sin estado se suma solo EMITIDA en totales pero se conserva aquí),
    con método, montos y `venta_pagos` (JSON texto). Append-only. */
 const registrarVentasCierre = async (cierreId, empresaId, dia) => {
-  const rango = [empresaId, `${dia} 00:00:00`, `${dia} 23:59:59`];
+  const rango = [empresaId, inicioDia(dia), finDia(dia)];
   const [ventas] = await conexion.query(
     `SELECT v.id AS venta_id, v.numero_factura, v.fecha_creacion, v.usuario_id, v.caja,
             v.metodo_pago, v.subtotal, v.iva, v.total, v.estado
      FROM ventas v
-     WHERE v.empresa_id = ? AND v.fecha_creacion >= ? AND v.fecha_creacion <= ?
+     WHERE v.empresa_id = ? AND v.fecha_creacion >= ? AND v.fecha_creacion < ?
      ORDER BY v.fecha_creacion ASC, v.id ASC`,
     rango
   );

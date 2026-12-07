@@ -2,6 +2,7 @@ const conexion = require('../config/conexion');
 const Notificacion = require('../models/notificacion.model');
 const Auditoria = require('../services/auditoria.service');
 const toBool = require('../utils/toBool');
+const { inicioDia, finDia } = require('../utils/fecha');
 
 /* SIN DECIMALES: COP entero. roundMoney/roundCOP => Math.round. */
 const roundMoney = (value) => Math.round(Number(value) + Number.EPSILON);
@@ -357,8 +358,13 @@ const crearInterno = async ({ empresaId, usuarioId, caja = 'Caja principal', ite
 const listar = async (empresaId, query = {}) => {
     const filters = ['v.empresa_id = ?'];
     const params = [empresaId];
-    if (query.desde) { filters.push('v.fecha_creacion >= ?'); params.push(`${query.desde} 00:00:00`); }
-    if (query.hasta) { filters.push('v.fecha_creacion <= ?'); params.push(`${query.hasta} 23:59:59`); }
+    /* Rango del dia con OFFSET EXPLICITO e intervalo semiabierto `<`:
+       - Independiente de la zona horaria de la sesion de BD (en produccion
+         queda en UTC y el dia se corria a las 19:00 hora local, dejando
+         fuera todo lo vendido antes de esa hora).
+       - `< inicioDia(dia+1)` incluye el ultimo milisegundo del dia. */
+    if (query.desde) { filters.push('v.fecha_creacion >= ?'); params.push(inicioDia(query.desde)); }
+    if (query.hasta) { filters.push('v.fecha_creacion < ?'); params.push(finDia(query.hasta)); }
     /* Jornada: timestamps exactos (no `desde/hasta` por día). */
     if (query.desde_ts) { filters.push('v.fecha_creacion >= ?'); params.push(String(query.desde_ts)); }
     if (query.hasta_ts) { filters.push('v.fecha_creacion <= ?'); params.push(String(query.hasta_ts)); }

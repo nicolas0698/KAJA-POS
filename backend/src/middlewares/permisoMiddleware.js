@@ -52,14 +52,14 @@ const gestionarEmpresa = (req, res, next) => {
     next();
 };
 
-/* ELIMINAR FACTURAS (DELETE /ventas/:id): accion administrativa.
-   El CAJERO tiene VENTA_ANULAR para anular desde el POS, pero eliminar
-   una factura queda para el ADMINISTRADOR de la empresa o el
+/* ELIMINAR / ANULAR FACTURAS (DELETE y PATCH /ventas/:id): accion
+   administrativa. El CAJERO ya NO tiene `VENTA_ANULAR` (migracion 0029);
+   anular y eliminar quedan para el ADMINISTRADOR de la empresa o el
    desarrollador (P1.1). */
 const soloAdministrador = (req, res, next) => {
     const rol = String(req.usuario?.rol || '').toUpperCase();
     if (!['ADMINISTRADOR', 'DESARROLLADOR', 'DEVELOPER'].includes(rol)) {
-        return res.status(403).json({ mensaje: 'Solo un administrador puede eliminar facturas' });
+        return res.status(403).json({ mensaje: 'Solo un administrador puede anular o eliminar facturas' });
     }
     next();
 };

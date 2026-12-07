@@ -1,6 +1,7 @@
 const ExcelJS = require('exceljs');
 const conexion = require('../config/conexion');
 const Reporte = require('../models/reporte.model');
+const { inicioDia, finDia } = require('../utils/fecha');
 const {
     COLUMNAS_INVENTARIO,
     HOJA_INVENTARIO,
@@ -35,8 +36,9 @@ const createWorkbook = (name, columns, rows) => {
 const ventas = async (empresaId, query = {}) => {
     const filters = ['v.empresa_id = ?'];
     const params = [empresaId];
-    if (query.desde) { filters.push('v.fecha_creacion >= ?'); params.push(`${query.desde} 00:00:00`); }
-    if (query.hasta) { filters.push('v.fecha_creacion <= ?'); params.push(`${query.hasta} 23:59:59`); }
+    /* Mismo corte de dia que el reporte en pantalla (offset explicito). */
+    if (query.desde) { filters.push('v.fecha_creacion >= ?'); params.push(inicioDia(query.desde)); }
+    if (query.hasta) { filters.push('v.fecha_creacion < ?'); params.push(finDia(query.hasta)); }
     if (query.estado) { filters.push('v.estado = ?'); params.push(query.estado); }
     let rows = [];
     try {

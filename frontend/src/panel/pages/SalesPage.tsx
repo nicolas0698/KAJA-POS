@@ -37,7 +37,10 @@ import { calcularSubtotal, calcularTotales, ivaTasaEmpresa, roundCOP, TOLERANCIA
    - Medios de pago y cálculo de cambio.
    - Factura electrónica con datos DIAN, CUFE e impresión / PDF.
    - Reporte diario y tabla de facturas con filtros, orden y paginación.
-   - Ver, anular y eliminar con devolución de stock.
+     Ambos muestran el día COMPLETO: sin corte por hora de cierre y con
+     todas las páginas del servidor (nada de facturas "fantasma").
+   - Ver, anular y eliminar con devolución de stock: SOLO administrador
+     y desarrollador (el cajero solo vende y consulta).
    - Exportación de ventas y de una factura individual.
    ========================================================================= */
 
@@ -109,17 +112,21 @@ export function SalesPage({ onNavigate }: { onNavigate?: (section: Section) => v
 
   const puedeCrear = !isGuest && (isPrivileged || can('VENTA_CREAR'));
   const puedeVer = !isGuest && (isPrivileged || can('VENTA_VER'));
-  const puedeAnular = !isGuest && (isPrivileged || can('VENTA_ANULAR'));
-  /* P1.1: "eliminar" una factura es una accion administrativa (solo
-     ADMINISTRADOR + desarrollador) y ya NO borra fisicamente: la pasa a
-     estado ANULADA con el stock devuelto. */
-  const puedeEliminar = !isGuest && (isDeveloper || String(role || '').toUpperCase() === 'ADMINISTRADOR');
+  /* ANULAR / ELIMINAR FACTURAS: EXCLUSIVO de ADMINISTRADOR y DESARROLLADOR.
+     El CAJERO ya no recibe `VENTA_ANULAR` (migracion 0029) y el backend
+     exige `soloAdministrador` en PATCH /:id/anular, DELETE /:id y /:id/purgar,
+     asi que aqui solo se oculta la accion (el 403 del servidor manda). */
+  const rolUpper = String(role || '').toUpperCase();
+  const esAdminFacturas = !isGuest && (isDeveloper || rolUpper === 'ADMINISTRADOR');
+  const puedeAnular = esAdminFacturas;
+  /* P1.1: "eliminar" una factura es una accion administrativa y ya NO borra
+     fisicamente: la pasa a estado ANULADA con el stock devuelto. */
+  const puedeEliminar = esAdminFacturas;
   /* CIERRE DE CAJA:
      - CIERRE DIARIO (`POST /api/caja`): CAJERO + ADMINISTRADOR (+ desarrollador).
      - ARQUEO (`POST /api/caja/arqueo`): SOLO ADMINISTRADOR (+ desarrollador).
      - ELIMINAR cierres/arqueos: SOLO ADMINISTRADOR (+ desarrollador); no cajero.
      Backend lo exige (403). */
-  const rolUpper = String(role || '').toUpperCase();
   const esAdminCierre = !isGuest && (isDeveloper || rolUpper === 'ADMINISTRADOR');
   /* Cajero puede hacer el cierre diario (no arqueo, no eliminar). */
   const puedeCerrarDiario = !isGuest && (esAdminCierre || rolUpper === 'CAJERO');
@@ -191,6 +198,11 @@ export function SalesPage({ onNavigate }: { onNavigate?: (section: Section) => v
     try { if (value) sessionStorage.setItem(JORNADA_KEY, value); else sessionStorage.removeItem(JORNADA_KEY); } catch { /* noop */ }
   }, []);
   const [rango, setRango] = useState({ desde: hoy, hasta: hoy });
+  /* false = el rango sigue al dia actual automaticamente (se re-sincroniza si
+     la pestana cruza la medianoche o se deja abierta); true = el usuario
+     elegio fechas a mano con "Buscar". Sin esto el Reporte de facturas seguia
+     consultando un dia viejo y no mostraba las ventas nuevas. */
+  const [rangoManual, setRangoManual] = useState(false);
   const [buscarFactura, setBuscarFactura] = useState('');
   const [estadoFactura, setEstadoFactura] = useState<'todas' | 'EMITIDA' | 'ANULADA'>('todas');
   const [sortFactura, setSortFactura] = useState<'fecha' | 'total'>('fecha');
@@ -273,32 +285,34 @@ export function SalesPage({ onNavigate }: { onNavigate?: (section: Section) => v
     setDevolucionItems({});
     setDevolucionMotivo('');
     setDevolucionNota('');
-    // filtros del "Reporte de facturas"
-    setRango({ desde: hoy, hasta: hoy });
-    setDesde(hoy);
-    setHasta(hoy);
+    // filtros del "Reporte de facturas": al DIA NUEVO (no al `hoy` anterior,
+    // que era el valor capturado antes de refrescarlo).
+    const nuevoHoy = todayISO();
+    setRangoManual(false);
+    setRango({ desde: nuevoHoy, hasta: nuevoHoy });
+    setDesde(nuevoHoy);
+    setHasta(nuevoHoy);
     setBuscarFactura('');
     setEstadoFactura('todas');
     setPageFacturas(1);
     // offline
     setColaHoy({ pendientes: 0, conflictos: 0, total: 0, ventas: [] });
-    // nuevo día + JORNADA: reporte diario vacío tras el cierre (datos intactos)
+    // nuevo día + JORNADA: solo queda como referencia ("ultimo cierre");
+    // el reporte muestra el dia COMPLETO, sin cortes por hora.
     setArqueoOpen(false);
     refrescarHoy();
     setJornadaDesde(new Date().toISOString());
-    // VACIAR el reporte diario/facturas sin re-poblar de BD; cancelar refetch.
-    queryClient.cancelQueries({ queryKey: ['sales', 'daily', hoy] });
-    queryClient.cancelQueries({ queryKey: ['sales', 'daily-resumen', hoy] });
-    queryClient.removeQueries({ queryKey: ['sales', 'daily'] });
-    queryClient.removeQueries({ queryKey: ['sales', 'daily-resumen'] });
-    queryClient.removeQueries({ queryKey: ['sales', 'list'] });
-    // refrescar datos (NO 'sales': la jornada controla el reporte diario)
+    // Refrescar datos SIN vaciar la cache: `removeQueries` sobre la lista de
+    // facturas dejaba el reporte vacio hasta volver a entrar a la pantalla.
+    queryClient.cancelQueries({ queryKey: ['sales'] });
+    queryClient.invalidateQueries({ queryKey: ['sales'] });
+    // refrescar el resto de datos que cuelgan de 'sales' y del dia
     queryClient.invalidateQueries({ queryKey: ['caja'] });
     queryClient.invalidateQueries({ queryKey: ['dashboard'] });
     queryClient.invalidateQueries({ queryKey: ['resumen-dia'] });
     queryClient.invalidateQueries({ queryKey: ['products'] });
     queryClient.invalidateQueries({ queryKey: ['inventory'] });
-  }, [guardarFactura, queryClient, refrescarHoy, setJornadaDesde, hoy]);
+  }, [guardarFactura, queryClient, refrescarHoy, setJornadaDesde]);
 
   useEffect(() => {
     const onFullscreenChange = () => {
@@ -313,20 +327,53 @@ export function SalesPage({ onNavigate }: { onNavigate?: (section: Section) => v
     if (jornadaDesde && toISODate(new Date(jornadaDesde)) !== hoy) setJornadaDesde(null);
   }, [hoy, jornadaDesde, setJornadaDesde]);
 
+  /* Mientras el rango sea automatico, sigue al "hoy" (foco/visibilidad o
+     medianoche) para no seguir listando un dia viejo. */
+  useEffect(() => {
+    if (rangoManual) return;
+    setRango({ desde: hoy, hasta: hoy });
+    setDesde(hoy);
+    setHasta(hoy);
+    setPageFacturas(1);
+  }, [hoy, rangoManual]);
+
   /* -----------------------------------------------------------------------
      CONSULTAS
      ----------------------------------------------------------------------- */
-  const ventasHoyQuery = useQuery({
-    queryKey: ['sales', 'daily', hoy, jornadaDesde, empresa?.id ?? null],
-    queryFn: () =>
+  /* Trae TODAS las facturas de un rango: el backend techa a 500 por consulta
+     y antes solo se pedia la pagina 1, asi que con mas de 500 facturas en el
+     dia/rango las mas antiguas desaparecian del reporte SIN AVISO.
+     Devuelve la misma forma que `api.ventas.listar` (data + meta.total). */
+  const fetchVentasDelRango = async (desdeRango: string, hastaRango: string) => {
+    const TAM = 500;
+    const MAX_PAGINAS = 40; /* 20.000 facturas por rango: techo de seguridad. */
+    const pedir = (pagina: number) =>
       api.ventas.listar({
-        desde: hoy,
-        hasta: hoy,
-        page: 1,
-        pageSize: 500,
-        empresa_id: empresa?.id ?? undefined,
-        ...(jornadaDesde ? { desde_ts: jornadaDesde } : {})
-      }),
+        desde: desdeRango,
+        hasta: hastaRango,
+        page: pagina,
+        pageSize: TAM,
+        /* multitenant: filtrar por empresa; CAJERO usa su empresa (backend igual). */
+        empresa_id: empresa?.id ?? undefined
+      });
+    const primera = await pedir(1);
+    const total = Number(primera.meta?.total ?? primera.data?.length ?? 0);
+    const filas = [...(primera.data || [])];
+    const paginas = Math.min(Math.ceil(total / TAM), MAX_PAGINAS);
+    for (let pagina = 2; pagina <= paginas && filas.length < total; pagina += 1) {
+      const lote = (await pedir(pagina)).data || [];
+      if (!lote.length) break;
+      filas.push(...lote);
+    }
+    return { data: filas, meta: { total, page: 1, pageSize: TAM } };
+  };
+
+  const ventasHoyQuery = useQuery({
+    /* DIA COMPLETO: ya NO se acota por hora de cierre (`desde_ts`); el corte
+       de jornada dejaba fuera del reporte todo lo vendido antes de cerrar.
+       El snapshot del cierre sigue guardado en la pestana Cierres. */
+    queryKey: ['sales', 'daily', hoy, empresa?.id ?? null],
+    queryFn: () => fetchVentasDelRango(hoy, hoy),
     enabled: puedeVer,
     staleTime: 10_000,
     retry: 1
@@ -335,11 +382,10 @@ export function SalesPage({ onNavigate }: { onNavigate?: (section: Section) => v
   /* P1.2: total del dia calculado EN EL SERVIDOR (solo facturas EMITIDA),
      asi el reporte deja de truncarse al sumar solo las primeras 100. */
   const resumenHoyQuery = useQuery({
-    queryKey: ['sales', 'daily-resumen', hoy, jornadaDesde, empresa?.id ?? null],
+    queryKey: ['sales', 'daily-resumen', hoy, empresa?.id ?? null],
     queryFn: () =>
       api.resumenDia(hoy, {
-        empresa_id: empresa?.id ?? undefined,
-        ...(jornadaDesde ? { desde_ts: jornadaDesde } : {})
+        empresa_id: empresa?.id ?? undefined
       }),
     enabled: puedeVer,
     staleTime: 10_000,
@@ -348,15 +394,7 @@ export function SalesPage({ onNavigate }: { onNavigate?: (section: Section) => v
 
   const facturasQuery = useQuery({
     queryKey: ['sales', 'list', rango.desde, rango.hasta, empresa?.id ?? null],
-    queryFn: () =>
-      api.ventas.listar({
-        desde: rango.desde,
-        hasta: rango.hasta,
-        page: 1,
-        pageSize: 500,
-        /* multitenant: filtrar por empresa; CAJERO usa su empresa (backend igual). */
-        empresa_id: empresa?.id ?? undefined
-      }),
+    queryFn: () => fetchVentasDelRango(rango.desde, rango.hasta),
     enabled: puedeVer,
     staleTime: 10_000,
     retry: 1
@@ -651,7 +689,7 @@ export function SalesPage({ onNavigate }: { onNavigate?: (section: Section) => v
 
   const anularFactura = async (id: number) => {
     if (!puedeAnular) {
-      toast.warn('Tu rol no tiene permiso para anular ventas');
+      toast.warn('Solo un administrador puede anular facturas');
       return;
     }
     if (
@@ -737,12 +775,7 @@ export function SalesPage({ onNavigate }: { onNavigate?: (section: Section) => v
       toast.ok('Ventas exportadas exitosamente a Excel');
     } catch {
       try {
-        const respaldo = await api.ventas.listar({
-          desde: rango.desde,
-          hasta: rango.hasta,
-          page: 1,
-          pageSize: 500
-        });
+        const respaldo = await fetchVentasDelRango(rango.desde, rango.hasta);
         if (exportSalesCsvFallback(respaldo.data || [])) {
           toast.ok('Archivo de ventas exportado correctamente');
         } else {
@@ -826,6 +859,10 @@ export function SalesPage({ onNavigate }: { onNavigate?: (section: Section) => v
   const facturasTodas = facturasQuery.data?.data || [];
   const facturasEmitidas = facturasTodas.filter((f) => f.estado === 'EMITIDA').length;
   const facturasAnuladas = facturasTodas.filter((f) => f.estado === 'ANULADA').length;
+  /* Seguridad: si el servidor tiene MAS facturas de las que llegaron al
+     navegador (tope de paginas), se avisa en vez de mostrar un total a medias. */
+  const facturasServidor = Number(facturasQuery.data?.meta?.total || 0);
+  const facturasPendientes = Math.max(0, facturasServidor - facturasTodas.length);
 
   const pageCount = Math.max(1, Math.ceil(facturas.length / PAGE_FACTURAS));
   const currentPage = Math.min(pageFacturas, pageCount);
@@ -844,6 +881,9 @@ export function SalesPage({ onNavigate }: { onNavigate?: (section: Section) => v
       return;
     }
     setRango({ desde, hasta });
+    /* Rango elegido a mano: deja de seguir al dia automatico (si eligieron
+       hoy, sigue al dia actual igual que antes). */
+    setRangoManual(!(desde === hoy && hasta === hoy));
     setPageFacturas(1);
   };
 
@@ -1323,8 +1363,25 @@ export function SalesPage({ onNavigate }: { onNavigate?: (section: Section) => v
 
         <section className="kaja-panel p-4">
           <div className="mb-3 flex items-center justify-between gap-2">
-            <h2 className="text-base font-bold text-white">Reporte diario</h2>
+            <h2 className="text-base font-bold text-white">
+              Reporte diario{' '}
+              <span className="text-[11px] font-semibold text-slate-500">({hoy})</span>
+            </h2>
             <div className="flex flex-wrap items-center gap-2">
+              {/* Informativo: el corte de cierre ya NO recorta el reporte
+                  (se muestra el dia completo); el snapshot sigue en Cierres. */}
+              {jornadaDesde ? (
+                <span
+                  className="rounded border border-slate-600/70 bg-slate-950/60 px-2 py-1 text-[10px] font-bold uppercase tracking-wide text-slate-400"
+                  title="Último cierre de caja. El reporte muestra el día completo, sin cortes por hora."
+                >
+                  Último cierre:{' '}
+                  {new Date(jornadaDesde).toLocaleTimeString('es-CO', {
+                    hour: '2-digit',
+                    minute: '2-digit'
+                  })}
+                </span>
+              ) : null}
               {/* ARQUEO: solo admin. CIERRE DIARIO: cajero + admin. */}
               {esAdminCierre ? (
                 <Button
@@ -1428,7 +1485,9 @@ export function SalesPage({ onNavigate }: { onNavigate?: (section: Section) => v
                     <span className="font-bold text-amber-200">{formatMoney(venta.total)}</span>
                   </li>
                 ))}
-                {ventasHoy.slice(0, 8).map((factura) => (
+                {/* Todas las facturas del dia (sin tope de 8): la lista ya
+                    tiene scroll con `max-h`. */}
+                {ventasHoy.map((factura) => (
                   <li
                     key={factura.id}
                     className="flex flex-wrap items-center justify-between gap-2 rounded-kaja border border-slate-800/80 bg-slate-950/40 px-3 py-2"
@@ -1458,7 +1517,7 @@ export function SalesPage({ onNavigate }: { onNavigate?: (section: Section) => v
                           Anular
                         </button>
                       ) : null}
-                      {puedeEliminar ? (
+                      {factura.estado === 'EMITIDA' && puedeEliminar ? (
                         <button
                           type="button"
                           onClick={() => void eliminarFactura(factura.id)}
@@ -1488,7 +1547,12 @@ export function SalesPage({ onNavigate }: { onNavigate?: (section: Section) => v
           <span className="flex flex-wrap items-center gap-1.5">
             <Badge tone="green">{formatNumber(facturasEmitidas)} emitida(s)</Badge>
             <Badge tone="red">{formatNumber(facturasAnuladas)} anulada(s)</Badge>
-            <Badge tone="slate">{formatNumber(facturas.length)} total</Badge>
+            <Badge tone="slate">{formatNumber(facturasTodas.length)} total</Badge>
+            {facturasPendientes > 0 ? (
+              <Badge tone="gold">
+                {formatNumber(facturasPendientes)} sin cargar — exporta el rango o reduce el intervalo
+              </Badge>
+            ) : null}
           </span>
         </div>
 
@@ -1779,7 +1843,7 @@ export function SalesPage({ onNavigate }: { onNavigate?: (section: Section) => v
             </div>
             <InvoiceTicket factura={ultimaFactura} empresa={empresa} cajero={cajeroLabel} />
 
-            {can('VENTA_ANULAR') && ultimaFactura.id ? (
+            {(can('VENTA_DEVOLUCION') || can('VENTA_ANULAR')) && ultimaFactura.id ? (
               <div className="rounded-kaja border border-kaja-yellow/30 bg-kaja-yellow/5 p-3 text-xs text-slate-300">
                 <div className="flex items-center gap-2 font-semibold text-kaja-yellow">
                   <i className="fa-solid fa-rotate-left" aria-hidden="true" /> Devolución parcial / nota crédito

@@ -34,6 +34,7 @@ export const PERMISOS_KAJA: PermisoKaja[] = [
   { codigo: 'VENTA_CREAR', nombre: 'Registrar ventas', grupo: 'Ventas' },
   { codigo: 'VENTA_VER', nombre: 'Ver ventas', grupo: 'Ventas' },
   { codigo: 'VENTA_ANULAR', nombre: 'Anular o eliminar ventas', grupo: 'Ventas' },
+  { codigo: 'VENTA_DEVOLUCION', nombre: 'Registrar devoluciones y notas crédito', grupo: 'Ventas' },
   { codigo: 'PREVENTA_VER', nombre: 'Ver facturas de preventa por mesa', grupo: 'Ventas' },
   { codigo: 'PREVENTA_CREAR', nombre: 'Crear/editar facturas de preventa por mesa', grupo: 'Ventas' },
   { codigo: 'PREVENTA_CERRAR', nombre: 'Cerrar/cobrar facturas de preventa', grupo: 'Ventas' },

@@ -1,11 +1,14 @@
 const conexion = require('../config/conexion');
 const paginacion = require('../utils/paginacion');
+const { inicioDia, finDia, zonaSQL, hoyISO } = require('../utils/fecha');
 
 const dateFilter = (query, alias = 'v') => {
     const filters = [`${alias}.empresa_id = ?`];
     const params = [query.empresaId];
-    if (query.desde) { filters.push(`${alias}.fecha_creacion >= ?`); params.push(`${query.desde} 00:00:00`); }
-    if (query.hasta) { filters.push(`${alias}.fecha_creacion <= ?`); params.push(`${query.hasta} 23:59:59`); }
+    /* Dia local con offset explicito (ver utils/fecha.js): la sesion de BD
+       puede estar en UTC y el corte de "hoy" se corria a las 19:00 (COT). */
+    if (query.desde) { filters.push(`${alias}.fecha_creacion >= ?`); params.push(inicioDia(query.desde)); }
+    if (query.hasta) { filters.push(`${alias}.fecha_creacion < ?`); params.push(finDia(query.hasta)); }
     return { where: filters.join(' AND '), params };
 };
 
@@ -55,14 +58,30 @@ const dashboard = async (empresaId, query = {}) => {
 
     const kpisFinal = await kpisQuery(where, params);
 
-    const [daily] = await conexion.query(
-        `SELECT v.fecha_creacion::date AS fecha,
-                COUNT(CASE WHEN v.estado = 'EMITIDA' THEN 1 ELSE NULL END) AS facturas,
-                COALESCE(SUM(CASE WHEN v.estado = 'EMITIDA' THEN v.total ELSE 0 END), 0) AS total
-         FROM ventas v WHERE ${where}
-         GROUP BY v.fecha_creacion::date ORDER BY fecha`,
-        params
-    );
+    /* `::date` usa la zona de la SESION de BD (en produccion, UTC) y agrupaba
+       mal el dia: se convierte explicitamente a la zona horaria del negocio.
+       RESILIENTE: si el motor no soporta `AT TIME ZONE` (pg-mem en dev),
+       se cae al `::date` clasico. */
+    let daily;
+    try {
+        [daily] = await conexion.query(
+            `SELECT (v.fecha_creacion AT TIME ZONE '${zonaSQL()}')::date AS fecha,
+                    COUNT(CASE WHEN v.estado = 'EMITIDA' THEN 1 ELSE NULL END) AS facturas,
+                    COALESCE(SUM(CASE WHEN v.estado = 'EMITIDA' THEN v.total ELSE 0 END), 0) AS total
+             FROM ventas v WHERE ${where}
+             GROUP BY (v.fecha_creacion AT TIME ZONE '${zonaSQL()}')::date ORDER BY fecha`,
+            params
+        );
+    } catch {
+        [daily] = await conexion.query(
+            `SELECT v.fecha_creacion::date AS fecha,
+                    COUNT(CASE WHEN v.estado = 'EMITIDA' THEN 1 ELSE NULL END) AS facturas,
+                    COALESCE(SUM(CASE WHEN v.estado = 'EMITIDA' THEN v.total ELSE 0 END), 0) AS total
+             FROM ventas v WHERE ${where}
+             GROUP BY v.fecha_creacion::date ORDER BY fecha`,
+            params
+        );
+    }
     /* TOP PRODUCTOS: INNER JOIN con productos_producto para que solo salgan los que SIGUEN
        en el inventario. Con LEFT JOIN el historial de ventas mantenia en el dashboard
        productos ya eliminados del catalogo y los datos no cuadraban con el inventario. */
@@ -223,24 +242,27 @@ const inventario = async (empresaId, query = {}) => {
 const resumenDia = async (empresaId, query = {}) => {
     const fecha = /^\d{4}-\d{2}-\d{2}$/.test(String(query.fecha || ''))
         ? String(query.fecha)
-        : new Date().toLocaleDateString('en-CA'); /* YYYY-MM-DD en hora local (TZ del backend). */
-    /* Jornada: `desde_ts`/`hasta_ts` (timestamps) acotan a ventas POSTERIORES
-       al último cierre; sin ellos, día completo. `fecha` sigue devolviéndose. */
-    const desdeTs = query.desde_ts ? String(query.desde_ts) : `${fecha} 00:00:00`;
-    const hastaTs = query.hasta_ts ? String(query.hasta_ts) : `${fecha} 23:59:59`;
+        : hoyISO(); /* YYYY-MM-DD en la zona horaria del negocio (Intl). */
+    /* Jornada: `desde_ts`/`hasta_ts` (timestamps exactos con offset) acotan a
+       ventas POSTERIORES al ultimo cierre; sin ellos, dia completo.
+       El corte por dia va con offset explicito y `<` (dia completo hasta el
+       ultimo milisegundo) — ver utils/fecha.js. */
+    const desdeTs = query.desde_ts ? String(query.desde_ts) : inicioDia(fecha);
+    const hastaTs = query.hasta_ts ? String(query.hasta_ts) : finDia(fecha);
+    const opHasta = query.hasta_ts ? '<=' : '<';
     const rango = [empresaId, desdeTs, hastaTs];
     const [totales] = await conexion.query(
         `SELECT COUNT(*) AS count, COALESCE(SUM(total), 0) AS total
          FROM ventas
          WHERE empresa_id = ? AND estado = 'EMITIDA'
-           AND fecha_creacion >= ? AND fecha_creacion <= ?`,
+           AND fecha_creacion >= ? AND fecha_creacion ${opHasta} ?`,
         rango
     );
     const [metodos] = await conexion.query(
         `SELECT metodo_pago, COUNT(*) AS count, COALESCE(SUM(total), 0) AS total
          FROM ventas
          WHERE empresa_id = ? AND estado = 'EMITIDA'
-           AND fecha_creacion >= ? AND fecha_creacion <= ?
+           AND fecha_creacion >= ? AND fecha_creacion ${opHasta} ?
          GROUP BY metodo_pago ORDER BY total DESC`,
         rango
     );
