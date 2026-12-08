@@ -52,6 +52,7 @@ export function ArqueoModal({
   empresaNombre,
   usuarioNombre,
   bloquearSiOffline,
+  puedeGuardar = true,
   onSaved
 }: {
   open: boolean;
@@ -60,6 +61,9 @@ export function ArqueoModal({
   empresaNombre?: string;
   usuarioNombre?: string;
   bloquearSiOffline?: boolean;
+  /** Guardar el arqueo es SOLO ADMINISTRADOR (POST /caja/arqueo). El cajero
+      puede ver la vista previa del periodo, pero no registrarlo. */
+  puedeGuardar?: boolean;
   onSaved?: () => void;
 }) {
   const toast = useToast();
@@ -133,6 +137,10 @@ export function ArqueoModal({
   const r2 = (n: number) => Math.round(n * 100) / 100;
 
   const guardar = async (imprimir: boolean) => {
+    if (!puedeGuardar) {
+      toast.warn('Solo un administrador puede guardar el arqueo.');
+      return;
+    }
     if (bloquearSiOffline) {
       toast.warn('Hay ventas sin sincronizar. Espera antes del arqueo.');
       return;
@@ -191,16 +199,35 @@ export function ArqueoModal({
   return (
     <Modal open={open} title="Arqueo de caja" onClose={onClose} size="lg"
       footer={
-        <>
-          <Button variant="secondary" onClick={onClose} disabled={guardando}>Cancelar</Button>
-          <Button variant="secondary" onClick={() => void guardar(false)} loading={guardando} disabled={guardando || cargando}>Guardar</Button>
-          <Button onClick={() => void guardar(true)} loading={guardando} disabled={guardando || cargando}>
-            <i className="fa-solid fa-print" aria-hidden="true" /> Guardar + Imprimir
-          </Button>
-        </>
+        puedeGuardar ? (
+          <>
+            <Button variant="secondary" onClick={onClose} disabled={guardando}>Cancelar</Button>
+            <Button variant="secondary" onClick={() => void guardar(false)} loading={guardando} disabled={guardando || cargando}>Guardar</Button>
+            <Button onClick={() => void guardar(true)} loading={guardando} disabled={guardando || cargando}>
+              <i className="fa-solid fa-print" aria-hidden="true" /> Guardar + Imprimir
+            </Button>
+          </>
+        ) : (
+          <>
+            {/* CAJERO: vista previa del periodo, sin botón de guardado
+                (el POST /caja/arqueo es solo administrador -> 403). */}
+            <span className="mr-auto text-[11px] text-slate-500">
+              <i className="fa-solid fa-eye mr-1" aria-hidden="true" />
+              Vista previa del periodo · solo administradores guardan el arqueo
+            </span>
+            <Button variant="secondary" onClick={onClose}>Cerrar</Button>
+          </>
+        )
       }
     >
       <div className="space-y-4">
+        {!puedeGuardar ? (
+          <p className="rounded-kaja border border-kaja-blue/30 bg-kaja-blue/10 px-3 py-2 text-[11px] text-kaja-blue">
+            <i className="fa-solid fa-circle-info mr-1.5" aria-hidden="true" />
+            Estás viendo el arqueo del <b>periodo abierto</b> (desde el último cierre hasta ahora). Para registrarlo
+            debe hacerlo un administrador desde el botón <b>Arqueo</b>.
+          </p>
+        ) : null}
         {/* Rango: PERIODO ABIERTO (por defecto) o DÍA CALENDARIO */}
         <div className="flex flex-wrap items-end gap-3">
           <div className="flex overflow-hidden rounded-kaja border border-slate-600/70">

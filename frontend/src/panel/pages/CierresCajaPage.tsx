@@ -152,6 +152,10 @@ export function CierresCajaPage() {
     staleTime: 15_000
   });
   const cierres = (q.data?.data || []) as unknown as CierreCaja[];
+  /* El CIERRE real mas reciente (la lista viene DESC); resaltado para que se
+     lea de un vistazo cual es el que cierra el periodo abierto. Un ARQUEO
+     no cuenta: no cierra periodo. */
+  const ultimoCierreId = cierres.find((c) => c.tipo === 'CIERRE')?.id ?? null;
 
   const eliminar = async (c: CierreCaja) => {
     const id = Number(c.id);
@@ -212,6 +216,9 @@ export function CierresCajaPage() {
                       <Badge tone="slate">{c.fecha}</Badge>
                       <Badge tone={c.tipo === 'ARQUEO' ? 'blue' : 'slate'}>{TIPO_LABEL[c.tipo] || c.tipo}</Badge>
                       <Badge tone="green">{c.estado}</Badge>
+                      {ultimoCierreId !== null && Number(c.id) === Number(ultimoCierreId) ? (
+                        <Badge tone="gold">Último cierre</Badge>
+                      ) : null}
                     </div>
                     <div className="mt-1 text-xs text-slate-400">
                       {Number(c.ventas) || 0} venta(s) emitida(s)
@@ -219,11 +226,16 @@ export function CierresCajaPage() {
                       {c.usuario_nombre ? ` · ${c.usuario_nombre}` : ''}
                       {c.notas ? ` · ${c.notas}` : ''}
                     </div>
-                    {/* Periodo cubierto (desde el cierre anterior hasta cerrar). */}
+                    {/* Periodo cubierto (desde el cierre anterior hasta cerrar):
+                         es EL dato clave (no es "un dia calendario), por eso
+                         va en su propia linea y mas visible. */}
                     {rangoPeriodo(c) ? (
-                      <div className="mt-1 text-[11px] text-slate-500" title="Ventas cubiertas por este cierre">
-                        <i className="fa-solid fa-clock-rotate-left mr-1" aria-hidden="true" />
-                        Periodo: {rangoPeriodo(c)}
+                      <div
+                        className="mt-1.5 text-[11px] font-semibold text-slate-300"
+                        title="Ventas cubiertas por este cierre (desde el cierre anterior hasta el momento de cerrar)"
+                      >
+                        <i className="fa-solid fa-clock-rotate-left mr-1 text-kaja-blue" aria-hidden="true" />
+                        Periodo: <span className="font-bold text-slate-200">{rangoPeriodo(c)}</span>
                       </div>
                     ) : null}
                   </div>

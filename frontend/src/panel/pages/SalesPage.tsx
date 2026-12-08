@@ -1203,21 +1203,26 @@ export function SalesPage({ onNavigate }: { onNavigate?: (section: Section) => v
             <div className="flex flex-wrap items-center gap-2">
               {/* Informativo: el corte de cierre ya NO recorta el reporte
                   (se muestra el dia completo); el snapshot sigue en Cierres.
-                  La fecha viene del SERVIDOR (ultimo CIERRE real). */}
+                  Fecha+HORA del servidor (ultimo CIERRE real): es el INICIO
+                  del periodo abierto, asi que con solo la hora se prestaba a
+                  confundir si el cierre fue ayer. */}
               {fechaUltimoCierre(ultimoCierre) ? (
                 <span
                   className="rounded border border-slate-600/70 bg-slate-950/60 px-2 py-1 text-[10px] font-bold uppercase tracking-wide text-slate-400"
-                  title="Último cierre de caja. El reporte muestra el día completo, sin cortes por hora."
+                  title="Inicio del periodo abierto: desde este último cierre hasta ahora es lo que cubre el próximo cierre. El reporte de abajo muestra el día completo, sin cortes por hora."
                 >
                   Último cierre:{' '}
-                  {new Date(fechaUltimoCierre(ultimoCierre)!).toLocaleTimeString('es-CO', {
+                  {new Date(fechaUltimoCierre(ultimoCierre)!).toLocaleString('es-CO', {
+                    day: '2-digit',
+                    month: '2-digit',
                     hour: '2-digit',
                     minute: '2-digit'
                   })}
                 </span>
               ) : null}
-              {/* ARQUEO: solo admin. CIERRE DIARIO: cajero + admin. */}
-              {esAdminCierre ? (
+              {/* ARQUEO: todos lo VEN (cajero = vista previa del periodo);
+                  GUARDAR es solo admin. CIERRE DIARIO: cajero + admin. */}
+              {puedeVer ? (
                 <Button
                   size="sm"
                   variant="gold"
@@ -1392,7 +1397,7 @@ export function SalesPage({ onNavigate }: { onNavigate?: (section: Section) => v
         </section>
       </div>
 
-      {/* ARQUEO DEL DÍA */}
+      {/* ARQUEO (periodo abierto por defecto; el cajero solo previsualiza) */}
       <ArqueoModal
         open={arqueoOpen}
         onClose={() => setArqueoOpen(false)}
@@ -1400,6 +1405,7 @@ export function SalesPage({ onNavigate }: { onNavigate?: (section: Section) => v
         empresaNombre={empresaLabel}
         usuarioNombre={usuarioLabel}
         bloquearSiOffline={colaHoy.pendientes > 0}
+        puedeGuardar={esAdminCierre}
         onSaved={() => {
           queryClient.invalidateQueries({ queryKey: ['caja'] });
           reiniciarParaNuevoDia();            /* vaciar pantalla + nuevo día */
