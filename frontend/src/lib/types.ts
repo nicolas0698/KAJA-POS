@@ -141,6 +141,9 @@ export interface Paged<T> {
   data: T[];
   meta: {
     total: number;
+    /** Conteos por estado del rango filtrado (badges del reporte). */
+    emitidas?: number;
+    anuladas?: number;
     page: number;
     pageSize: number;
     empresa_id?: number;
@@ -361,12 +364,39 @@ export interface DashboardData {
   ventas_por_categoria: Array<{ categoria: string; total: number | string }>;
 }
 
+/* RESUMEN DEL DÍA (reportes/resumen-dia). Los campos marcados "desde 2.x"
+   son los nuevos del dashboard "Hoy"; los demás no cambian. */
+export interface ResumenDia {
+  fecha: string;
+  total: number;
+  count: number;
+  por_metodo: Array<{ metodo_pago: string; count: number; total: number }>;
+  iva?: number;
+  ticket_promedio?: number;
+  utilidad?: number;
+  anuladas?: { count: number; total: number };
+  devoluciones?: { count: number; total: number };
+  ayer?: {
+    fecha: string;
+    total: number;
+    count: number;
+    iva?: number;
+    ticket_promedio?: number;
+    utilidad?: number;
+    anuladas?: { count: number; total: number };
+  };
+}
+
 /* CIERRE DE CAJA (cierres_caja). */
 export interface CierreCaja {
   id: number;
   empresa_id: number;
   usuario_id?: number | null;
   fecha: string;
+  /* Periodo cubierto por el cierre: desde el cierre anterior hasta el momento
+     de cerrar (cierres nuevos); null en cierres legacy. */
+  periodo_desde?: string | null;
+  periodo_hasta?: string | null;
   total_efectivo: number | string;
   total_nequi: number | string;
   total_tarjeta: number | string;

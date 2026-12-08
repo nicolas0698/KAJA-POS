@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { api } from '../../lib/api';
 import { printArqueo } from '../../lib/invoice';
-import { formatMoney, toNumber, todayISO } from '../../lib/format';
+import { formatDateTime, formatMoney, toNumber, todayISO } from '../../lib/format';
 import { Button, Modal, Spinner, useToast } from '../components/ui';
 
 /* =========================================================================
@@ -13,6 +13,10 @@ import { Button, Modal, Spinner, useToast } from '../components/ui';
    ========================================================================= */
 export interface ArqueoDia {
   fecha: string;
+  /* Rango REAL cubierto por el arqueo: periodo desde el último cierre (sin
+     `fecha`) o el día calendario (con `fecha`). */
+  desde?: string | null;
+  hasta?: string | null;
   ventas: number;
   total_general: number;
   iva: number;
@@ -60,6 +64,9 @@ export function ArqueoModal({
 }) {
   const toast = useToast();
   const [dia, setDia] = useState(fechaInicial || todayISO());
+  /* Modo por defecto: PERIODO ABIERTO (desde el último cierre hasta ahora),
+     igual que el cierre de caja. "Día" (calendario) es la opción alternativa. */
+  const [modoDia, setModoDia] = useState(false);
   const [cargando, setCargando] = useState(false);
   const [preview, setPreview] = useState<ArqueoDia | null>(null);
   const [baseInicial, setBaseInicial] = useState('0');
@@ -74,7 +81,9 @@ export function ArqueoModal({
     setCargando(true);
     try {
       const r = await api.caja.arqueo({
-        fecha: dia,
+        /* SIN fecha -> periodo abierto (mismo rango que el cierre);
+           CON fecha -> ese día calendario. */
+        fecha: modoDia ? dia : undefined,
         base_inicial: toNumber(baseInicial),
         ingresos_efectivo: toNumber(ingresos),
         egresos_efectivo: toNumber(egresos)
@@ -86,12 +95,12 @@ export function ArqueoModal({
     } finally {
       setCargando(false);
     }
-  }, [dia, baseInicial, ingresos, egresos, toast]);
+  }, [modoDia, dia, baseInicial, ingresos, egresos, toast]);
 
   useEffect(() => {
     if (!open) return;
     void cargarPreview();
-  }, [open, dia]);
+  }, [open, cargarPreview]);
 
   // Recalcular esperado si cambian base/ingresos/egresos sin re-consultar BD.
   const base = toNumber(baseInicial);
@@ -131,7 +140,8 @@ export function ArqueoModal({
     setGuardando(true);
     try {
       const payload = {
-        fecha: dia,
+        /* Sin fecha el arqueo cubre el PERIODO abierto (como el cierre). */
+        ...(modoDia ? { fecha: dia } : {}),
         base_inicial: base,
         efectivo_contado: efectivoContado,
         ingresos_efectivo: ing,
@@ -179,7 +189,7 @@ export function ArqueoModal({
   };
 
   return (
-    <Modal open={open} title="Cerrar caja / Arqueo del día" onClose={onClose} size="lg"
+    <Modal open={open} title="Arqueo de caja" onClose={onClose} size="lg"
       footer={
         <>
           <Button variant="secondary" onClick={onClose} disabled={guardando}>Cancelar</Button>
@@ -191,21 +201,53 @@ export function ArqueoModal({
       }
     >
       <div className="space-y-4">
-        {/* Día (sencillo: hoy por defecto) */}
+        {/* Rango: PERIODO ABIERTO (por defecto) o DÍA CALENDARIO */}
         <div className="flex flex-wrap items-end gap-3">
-          <label className="text-xs font-semibold uppercase tracking-wide text-slate-400">
-            Día
-            <input
-              type="date"
-              value={dia}
-              onChange={(e) => setDia(e.target.value)}
-              className="mt-1 block h-9 rounded-kaja border border-slate-600/70 bg-slate-950/60 px-2 text-sm text-white focus:border-kaja-blue focus:outline-none"
-            />
-          </label>
+          <div className="flex overflow-hidden rounded-kaja border border-slate-600/70">
+            <button
+              type="button"
+              onClick={() => setModoDia(false)}
+              aria-pressed={!modoDia}
+              className={`px-3 py-2 text-[11px] font-bold uppercase tracking-wide ${
+                modoDia ? 'bg-slate-950/60 text-slate-400 hover:text-white' : 'bg-kaja-blue text-white'
+              }`}
+            >
+              Desde el último cierre
+            </button>
+            <button
+              type="button"
+              onClick={() => setModoDia(true)}
+              aria-pressed={modoDia}
+              className={`px-3 py-2 text-[11px] font-bold uppercase tracking-wide ${
+                modoDia ? 'bg-kaja-blue text-white' : 'bg-slate-950/60 text-slate-400 hover:text-white'
+              }`}
+            >
+              Día
+            </button>
+          </div>
+          {modoDia ? (
+            <label className="text-xs font-semibold uppercase tracking-wide text-slate-400">
+              Día
+              <input
+                type="date"
+                value={dia}
+                onChange={(e) => setDia(e.target.value)}
+                className="mt-1 block h-9 rounded-kaja border border-slate-600/70 bg-slate-950/60 px-2 text-sm text-white focus:border-kaja-blue focus:outline-none"
+              />
+            </label>
+          ) : null}
           {cargando ? <span className="flex items-center gap-2 text-xs text-slate-400"><Spinner className="h-4 w-4" /> Calculando…</span> : null}
         </div>
 
-        {/* Resumen rápido del día */}
+        {/* Rango REAL cubierto (periodo desde el último cierre o el día). */}
+        {preview?.desde || preview?.hasta ? (
+          <p className="text-[11px] text-slate-500">
+            Cubre desde {preview.desde ? formatDateTime(preview.desde) : 'el primer registro'}
+            {preview.hasta ? ` hasta ${formatDateTime(preview.hasta)}` : ''}
+          </p>
+        ) : null}
+
+        {/* Resumen rápido del rango */}
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
           <Resumen titulo="Facturas" valor={String(preview?.ventas ?? 0)} />
           <Resumen titulo="Total vendido" valor={formatMoney(preview?.total_general ?? 0)} accent />
@@ -270,7 +312,9 @@ export function ArqueoModal({
 
             {/* Ventas por método */}
             <div className="rounded-kaja border border-slate-700/60 bg-slate-950/40 p-3">
-              <div className="mb-2 text-[11px] font-bold uppercase tracking-wide text-slate-400">Ventas por método (día)</div>
+              <div className="mb-2 text-[11px] font-bold uppercase tracking-wide text-slate-400">
+                Ventas por método ({modoDia ? 'día' : 'periodo'})
+              </div>
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                 {PAGOS_LABEL.map(([k, label]) => (
                   <div key={k} className="flex items-center justify-between rounded border border-slate-800/70 bg-slate-900/40 px-2 py-1.5 text-xs">

@@ -98,6 +98,9 @@ export function DashboardPage({ onNavigate }: { onNavigate: (section: Section) =
     queryFn: () => api.dashboard(filtro.desde, filtro.hasta, { comparar: true }),
     enabled: !isGuest,
     staleTime: 30_000,
+    /* El dashboard se refresca SOLO cada minuto (KPIs "Hoy", graficos y
+       actividad reciente) sin recargar la pagina. */
+    refetchInterval: 60_000,
     retry: 1
   });
   const data = dashboardQuery.data;
@@ -117,6 +120,7 @@ export function DashboardPage({ onNavigate }: { onNavigate: (section: Section) =
     queryFn: () => api.ventas.listar({ page: 1, pageSize: 5, desde: filtro.desde, hasta: filtro.hasta, estado: 'EMITIDA' }),
     enabled: !isGuest,
     staleTime: 30_000,
+    refetchInterval: 60_000,
     retry: 0
   });
   const ventas: Venta[] = ventasQuery.data?.data || [];
@@ -128,6 +132,9 @@ export function DashboardPage({ onNavigate }: { onNavigate: (section: Section) =
     queryFn: () => api.resumenDia(hoy),
     enabled: !isGuest,
     staleTime: 30_000,
+    /* "Hoy" se actualiza cada minuto: los deltas vs ayer y la operacion
+       del dia quedan frescos sin refrescar la pagina. */
+    refetchInterval: 60_000,
     retry: 1
   });
   const resumenHoy = resumenDiaQuery.data;
@@ -233,6 +240,63 @@ export function DashboardPage({ onNavigate }: { onNavigate: (section: Section) =
         </div>
       ) : null}
 
+      {/* KPIs DE HOY — resumen del dia calculado EN EL SERVIDOR, con delta
+          contra el dia anterior (`ayer`) para leer la tendencia de un vistazo. */}
+      <div>
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-sm font-bold uppercase tracking-[0.16em] text-slate-400">
+            Hoy · {formatDate(resumenHoy?.fecha || hoy)}
+          </h2>
+          <span className="text-[11px] text-slate-500">
+            {resumenDiaQuery.isLoading
+              ? 'Calculando…'
+              : resumenHoy?.ayer?.fecha
+                ? `Comparado con ayer (${formatDate(resumenHoy.ayer.fecha)})`
+                : 'Comparado con ayer'}
+          </span>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          {resumenDiaQuery.isLoading ? (
+            Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-20" />)
+          ) : (
+            <>
+              <KpiCard
+                icono="fa-file-invoice"
+                tono="gold"
+                titulo="Facturas hoy"
+                valor={formatNumber(resumenHoy?.count)}
+                delta={deltaPct(resumenHoy?.count, resumenHoy?.ayer?.count)}
+                onClick={() => onNavigate('ventas')}
+              />
+              <KpiCard
+                icono="fa-sack-dollar"
+                tono="blue"
+                titulo="Ventas hoy"
+                valor={formatMoney(resumenHoy?.total)}
+                delta={deltaPct(resumenHoy?.total, resumenHoy?.ayer?.total)}
+                onClick={() => onNavigate('ventas')}
+              />
+              <KpiCard
+                icono="fa-receipt"
+                tono="gold"
+                titulo="Ticket promedio hoy"
+                valor={formatMoney(resumenHoy?.ticket_promedio)}
+                delta={deltaPct(resumenHoy?.ticket_promedio, resumenHoy?.ayer?.ticket_promedio)}
+                onClick={() => onNavigate('ventas')}
+              />
+              <KpiCard
+                icono="fa-chart-line"
+                tono="green"
+                titulo="Utilidad hoy"
+                valor={formatMoney(resumenHoy?.utilidad)}
+                delta={deltaPct(resumenHoy?.utilidad, resumenHoy?.ayer?.utilidad)}
+                onClick={() => onNavigate('ventas')}
+              />
+            </>
+          )}
+        </div>
+      </div>
+
       {/* KPIs PRINCIPALES */}
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
         <KpiCard
@@ -282,6 +346,9 @@ export function DashboardPage({ onNavigate }: { onNavigate: (section: Section) =
         productos={productosActivos}
         onOpenSales={() => onNavigate('ventas')}
       />
+
+      {/* GRAFICO MIXTO: barras de VENTA + linea de FACTURAS (dos ejes). */}
+      <GraficoMixto daily={data?.ventas_por_dia || []} />
 
       {/* INVENTARIO - seccion prominente */}
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -591,12 +658,54 @@ export function DashboardPage({ onNavigate }: { onNavigate: (section: Section) =
           onClick={() => onNavigate('ventas')}
           className="kaja-panel p-4 text-left transition hover:border-kaja-blue/60"
         >
-          <PanelHeader titulo="Resumen del dia" tag="Operacion" />
+          <PanelHeader titulo="Operación de hoy" tag="Calculado en el servidor" />
           <div className="grid grid-cols-2 gap-2 text-sm">
             <ResumenItem label="Ventas hoy" valor={formatMoney(resumenHoy?.total)} />
             <ResumenItem label="Facturas hoy" valor={formatNumber(resumenHoy?.count)} />
-            <ResumenItem label="Ventas periodo" valor={formatMoney(kpis?.ventas)} />
-            <ResumenItem label="Utilidad periodo" valor={formatMoney(kpis?.utilidad)} />
+            <ResumenItem label="IVA hoy" valor={formatMoney(resumenHoy?.iva)} />
+            <ResumenItem label="Ticket promedio" valor={formatMoney(resumenHoy?.ticket_promedio)} />
+          </div>
+
+          {/* Desglose por medio de pago (solo facturas EMITIDA). */}
+          <div className="mt-3">
+            <span className="mb-1.5 block text-[10px] font-extrabold uppercase tracking-[0.15em] text-slate-500">
+              Por medio de pago
+            </span>
+            {resumenHoy?.por_metodo?.length ? (
+              <div className="space-y-1.5">
+                {resumenHoy.por_metodo.map((m) => (
+                  <div
+                    key={m.metodo_pago}
+                    className="flex items-center justify-between gap-2 text-sm"
+                  >
+                    <span className="min-w-0 truncate text-slate-400">
+                      <i
+                        className="fa-solid fa-money-bill-wave mr-1.5 text-kaja-blue"
+                        aria-hidden="true"
+                      />
+                      {m.metodo_pago}
+                      <span className="text-slate-600"> · {formatNumber(m.count)}</span>
+                    </span>
+                    <b className="shrink-0 tabular-nums text-white">{formatMoney(m.total)}</b>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="text-sm text-slate-400">Sin ventas de hoy aun.</p>
+            )}
+          </div>
+
+          {/* Anuladas: informativas (NO suman). Devoluciones: restan del
+              efectivo esperado en caja. */}
+          <div className="mt-3 grid grid-cols-2 gap-2 text-sm">
+            <ResumenItem
+              label="Anuladas hoy"
+              valor={`${formatNumber(resumenHoy?.anuladas?.count)} · ${formatMoney(resumenHoy?.anuladas?.total)}`}
+            />
+            <ResumenItem
+              label="Devoluciones"
+              valor={`${formatNumber(resumenHoy?.devoluciones?.count)} · ${formatMoney(resumenHoy?.devoluciones?.total)}`}
+            />
           </div>
         </button>
       </div>
@@ -746,6 +855,149 @@ function ResumenItem({ label, valor }: { label: string; valor: string }) {
     <div className="rounded-kaja border border-slate-800/80 bg-slate-950/50 px-3 py-2">
       <span className="block text-[10px] font-bold uppercase tracking-wide text-slate-500">{label}</span>
       <strong className="block text-sm text-white">{valor}</strong>
+    </div>
+  );
+}
+
+/* =========================================================================
+   GRAFICO MIXTO — barras (total vendido por dia) + linea (facturas
+   emitidas) sobre los MISMOS dias. Eje izquierdo en dinero, derecho en
+   conteo de facturas, para no confundir escalas. Chart.js se destruye en
+   cada cambio para sobrevivir a StrictMode.
+   ========================================================================= */
+
+type VentaDia = { fecha: string; facturas: number | string; total: number | string };
+
+function GraficoMixto({ daily }: { daily: VentaDia[] }) {
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const chartRef = useRef<Chart | null>(null);
+  const labels = useMemo(() => daily.map((d) => String(d.fecha).slice(0, 10)), [daily]);
+
+  useEffect(() => {
+    chartRef.current?.destroy();
+    chartRef.current = null;
+
+    const ctx = canvasRef.current?.getContext('2d');
+    if (!ctx) return;
+
+    const opciones: any = {
+      responsive: true,
+      maintainAspectRatio: false,
+      animation: { duration: 400 },
+      interaction: { mode: 'index', intersect: false },
+      plugins: {
+        legend: {
+          display: true,
+          labels: { color: '#cbd5e1', boxWidth: 12, font: { size: 11 }, padding: 12 }
+        },
+        tooltip: {
+          backgroundColor: 'rgba(15,23,42,0.96)',
+          titleColor: '#f8fafc',
+          bodyColor: '#e2e8f0',
+          borderColor: 'rgba(148,163,184,0.25)',
+          borderWidth: 1,
+          padding: 12,
+          cornerRadius: 10,
+          callbacks: {
+            label: (item: any) => {
+              const num = Number(item.parsed?.y);
+              if (!Number.isFinite(num)) return '';
+              return /venta/i.test(String(item.dataset?.label))
+                ? `Ventas: ${formatMoney(num)}`
+                : `Facturas: ${formatNumber(num)}`;
+            }
+          }
+        }
+      },
+      scales: {
+        x: {
+          ticks: { color: '#94a3b8', font: { size: 11 }, maxRotation: 0, autoSkip: true },
+          grid: { color: 'rgba(148,163,184,0.10)' },
+          border: { color: 'rgba(148,163,184,0.18)' }
+        },
+        /* Eje IZQUIERDO: dinero (barras). */
+        y: {
+          position: 'left',
+          beginAtZero: true,
+          ticks: {
+            color: '#38bdf8',
+            font: { size: 11 },
+            callback: (valor: any) => formatMoney(Number(valor))
+          },
+          grid: { color: 'rgba(148,163,184,0.10)' },
+          border: { color: 'rgba(148,163,184,0.18)' }
+        },
+        /* Eje DERECHO: conteo de facturas (linea). */
+        y1: {
+          position: 'right',
+          beginAtZero: true,
+          ticks: { color: '#facc15', font: { size: 11 }, precision: 0 },
+          grid: { drawOnChartArea: false },
+          border: { color: 'rgba(148,163,184,0.18)' }
+        }
+      }
+    };
+
+    chartRef.current = new Chart(ctx, {
+      type: 'bar',
+      data: {
+        labels,
+        datasets: [
+          {
+            type: 'bar',
+            label: 'Ventas',
+            data: daily.map((d) => toNumber(d.total)),
+            backgroundColor: 'rgba(56,189,248,0.55)',
+            borderColor: '#38bdf8',
+            borderWidth: 1,
+            borderRadius: 6,
+            maxBarThickness: 34,
+            yAxisID: 'y'
+          },
+          {
+            type: 'line',
+            label: 'Facturas',
+            data: daily.map((d) => toNumber(d.facturas)),
+            borderColor: '#facc15',
+            backgroundColor: '#facc15',
+            borderWidth: 2.5,
+            tension: 0.35,
+            pointRadius: 3,
+            pointHoverRadius: 5,
+            pointBackgroundColor: '#facc15',
+            yAxisID: 'y1'
+          }
+        ]
+      },
+      options: opciones
+    } as any);
+
+    return () => {
+      chartRef.current?.destroy();
+      chartRef.current = null;
+    };
+  }, [labels, daily]);
+
+  return (
+    <div className="kaja-panel p-4">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 className="text-base font-bold text-white">Ventas y facturas por día</h2>
+          <p className="text-[11px] text-slate-500">
+            Barras: total vendido · Línea: facturas emitidas (eje derecho)
+          </p>
+        </div>
+        <span className="rounded-md border border-kaja-blue/30 bg-kaja-blue/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-kaja-blue">
+          Mixto
+        </span>
+      </div>
+      {daily.length ? (
+        <div className="h-[300px]">
+          <canvas ref={canvasRef} />
+        </div>
+      ) : (
+        <EmptyState title="Sin datos para graficar" description="Registra ventas para ver la evolución diaria." />
+      )}
     </div>
   );
 }

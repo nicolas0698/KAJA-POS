@@ -4,6 +4,7 @@ import { LoginPage } from './pages/LoginPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { InventoryPage } from './pages/InventoryPage';
 import { SalesPage } from './pages/SalesPage';
+import { ReporteFacturasPage } from './pages/ReporteFacturasPage';
 import { PreventaPage } from './pages/PreventaPage';
 import { CompraPage } from './pages/CompraPage';
 import { AjusteInventarioPage } from './pages/AjusteInventarioPage';
@@ -20,6 +21,7 @@ import { iniciarSync } from '../lib/offline/sync';
 const SECCIONES: Section[] = [
   'dashboard',
   'ventas',
+  'reporte-facturas',
   'mesas',
   'inventario',
   'ajuste-inventario',
@@ -78,6 +80,8 @@ export function App() {
         <CompraPage />
       ) : section === 'ventas' ? (
         <SalesPage onNavigate={navegar} />
+      ) : section === 'reporte-facturas' ? (
+        <ReporteFacturasPage />
       ) : section === 'turnos' ? (
         <TurnosPage />
       ) : section === 'cierres-caja' ? (

@@ -10,8 +10,11 @@ const crear = async (req, res) => {
             notas: req.body?.notas
         });
         return res.status(201).json({ mensaje: 'Cierre de caja registrado', data: resultado });
-    } catch {
-        return res.status(500).json({ mensaje: 'No se pudo registrar el cierre' });
+    } catch (error) {
+        /* Errores de negocio (409: sin ventas, periodo ya cerrado) viajan con
+           su status; el resto queda en 500. */
+        const status = Number(error?.status) || 500;
+        return res.status(status).json({ mensaje: error?.message || 'No se pudo registrar el cierre' });
     }
 };
 
@@ -19,7 +22,8 @@ const listar = async (req, res) => {
     try {
         const empresaId = req.usuario?.empresa_id;
         if (!empresaId) return res.status(400).json({ mensaje: 'Empresa no válida' });
-        return res.json({ data: await Cierre.listar(empresaId, req.query?.limit) });
+        /* `?tipo=CIERRE` -> solo cierres (p.ej. el ultimo, para el badge del POS). */
+        return res.json({ data: await Cierre.listar(empresaId, req.query?.limit, req.query?.tipo) });
     } catch {
         return res.status(500).json({ mensaje: 'No se pudieron cargar los cierres' });
     }
@@ -29,6 +33,8 @@ const arqueoPreview = async (req, res) => {
     try {
         const empresaId = req.usuario?.empresa_id;
         if (!empresaId) return res.status(400).json({ mensaje: 'Empresa no válida' });
+        /* SIN `fecha` -> periodo ABIERTO (desde el ultimo cierre hasta ahora);
+           CON `fecha` -> ese dia calendario (opcion "otro dia"). */
         const fecha = req.query?.fecha || req.query?.dia;
         const num = (v) => Number(v) || 0;
         const data = await Cierre.obtenerArqueo(empresaId, fecha, {
@@ -38,7 +44,7 @@ const arqueoPreview = async (req, res) => {
         });
         return res.json({ data });
     } catch (error) {
-        return res.status(500).json({ mensaje: 'No se pudo calcular el arqueo', detalle: error.message });
+        return res.status(Number(error?.status) || 500).json({ mensaje: 'No se pudo calcular el arqueo', detalle: error.message });
     }
 };
 
@@ -59,9 +65,11 @@ const guardarArqueo = async (req, res) => {
             denominaciones: b.denominaciones ?? b.detalle_denominaciones ?? null,
             notas: b.notas ?? null
         });
-        return res.status(201).json({ mensaje: 'Arqueo del día registrado', data });
+        /* Sin `fecha` el arqueo cubre el periodo ABIERTO; con `fecha`, el dia. */
+        const mensaje = b.fecha || b.dia ? 'Arqueo del día registrado' : 'Arqueo del periodo registrado';
+        return res.status(201).json({ mensaje, data });
     } catch (error) {
-        return res.status(500).json({ mensaje: 'No se pudo registrar el arqueo', detalle: error.message });
+        return res.status(Number(error?.status) || 500).json({ mensaje: 'No se pudo registrar el arqueo', detalle: error.message });
     }
 };
 

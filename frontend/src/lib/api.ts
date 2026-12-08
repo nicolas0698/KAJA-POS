@@ -14,6 +14,7 @@ import type {
   Paged,
   Producto,
   ProductoInput,
+  ResumenDia,
   ResumenTurnos,
   RolSistema,
   Turno,
@@ -254,14 +255,11 @@ export const api = {
     request<DashboardData>(`/reportes/dashboard${qs({ desde, hasta, comparar: opts?.comparar ? 'true' : undefined })}`),
 
   /* P1.2: resumen del dia calculado EN EL SERVIDOR (total, conteo y
-     desglose por metodo de pago solo de facturas EMITIDA). */
+     desglose por metodo de pago solo de facturas EMITIDA).
+     Los campos nuevos (IVA, ticket, utilidad, anuladas, devoluciones,
+     ayer) alimentan el dashboard; los viejos no cambian. */
   resumenDia: (fecha?: string, extra?: { desde_ts?: string; hasta_ts?: string; empresa_id?: number | string | null }) =>
-    request<{
-      fecha: string;
-      total: number;
-      count: number;
-      por_metodo: Array<{ metodo_pago: string; count: number; total: number }>;
-    }>(`/reportes/resumen-dia${qs({ fecha, ...extra })}`),
+    request<ResumenDia>(`/reportes/resumen-dia${qs({ fecha, ...extra })}`),
 
   productos: {
     /* empresa_id opcional: SOLO el desarrollador puede apuntar a otra empresa
@@ -482,6 +480,8 @@ export const api = {
   caja: {
     cierre: (notas?: string) => request<{ mensaje: string; data: Record<string, unknown> }>('/caja', { method: 'POST', body: { notas } }),
     historial: (limit?: number) => request<{ data: Array<Record<string, unknown>> }>(`/caja${qs({ limit })}`),
+    /* Último CIERRE (no arqueo): badge "Último cierre" y periodo abierto. */
+    ultimoCierre: () => request<{ data: Array<Record<string, unknown>> }>(`/caja${qs({ limit: 1, tipo: 'CIERRE' })}`),
     detalle: (id: number | string) => request<{ data: Record<string, unknown> }>(`/caja/${id}`),
     ventasCierre: (id: number | string) => request<{ data: Array<Record<string, unknown>> }>(`/caja/${id}/ventas`),
     arqueo: (params: { fecha?: string; base_inicial?: number; ingresos_efectivo?: number; egresos_efectivo?: number } = {}) =>

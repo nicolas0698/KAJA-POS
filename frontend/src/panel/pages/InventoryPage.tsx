@@ -187,6 +187,10 @@ export function InventoryPage() {
   /* Selección múltiple + zona de peligro */
   const [seleccionados, setSeleccionados] = useState<Set<number>>(new Set());
   const [procesandoMasa, setProcesandoMasa] = useState(false);
+  /* ZONA DE PELIGRO COLAPSADA por defecto: es una acción destructiva poco
+     frecuente y ocupaba ~250 px debajo de la tabla, empujando el listado
+     fuera de la pantalla. Se expande con un clic. */
+  const [peligroAbierto, setPeligroAbierto] = useState(false);
   const puedeEliminarTodo = !isGuest && isPrivileged;
 
   const [productoEditando, setProductoEditando] = useState<Producto | null>(null);
@@ -948,7 +952,7 @@ export function InventoryPage() {
 
         {/* TABLA */}
         <div className="mt-4 overflow-hidden rounded-kaja border border-slate-700/60 bg-slate-900/40 shadow-[0_8px_30px_rgba(0,0,0,0.25)]">
-          <div className="max-h-[calc(100vh-380px)] overflow-auto">
+          <div className="max-h-[calc(100vh-300px)] overflow-auto">
           <table className="w-full min-w-[980px] border-collapse text-sm" aria-busy={productosQuery.isLoading}>
             <thead className="sticky top-0 z-10 bg-slate-900/95 backdrop-blur">
               <tr className="text-[11px] uppercase tracking-wide text-slate-300">
@@ -1186,73 +1190,103 @@ export function InventoryPage() {
         </div>
       </div>
 
-      {/* ZONA DE PELIGRO */}
+      {/* ZONA DE PELIGRO — COLAPSADA por defecto: solo una barra compacta
+          (título + contador + botón Mostrar/Ocultar). El contenido
+          destructivo se pide con un clic, y el listado gana esas ~250 px. */}
       {!isGuest && puedeDesactivar ? (
         <Card className="border-red-400/40 bg-red-950/20">
-          <div className="flex items-center gap-2 text-red-300">
-            <i className="fa-solid fa-triangle-exclamation" aria-hidden="true" />
-            <h3 className="text-sm font-bold uppercase tracking-wide">Zona de peligro</h3>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="flex min-w-0 items-center gap-2 text-red-300">
+              <i className="fa-solid fa-triangle-exclamation" aria-hidden="true" />
+              <h3 className="text-sm font-bold uppercase tracking-wide">Zona de peligro</h3>
+            </span>
+            {seleccionados.size > 0 ? (
+              <span className="rounded-full border border-red-400/40 bg-red-950/60 px-2 py-0.5 text-[11px] font-bold text-red-200">
+                {formatNumber(seleccionados.size)} seleccionado(s)
+              </span>
+            ) : (
+              <span className="hidden text-[11px] text-red-300/70 sm:inline">
+                Operaciones masivas sobre productos
+              </span>
+            )}
+            <button
+              type="button"
+              onClick={() => setPeligroAbierto((abierto) => !abierto)}
+              aria-expanded={peligroAbierto}
+              aria-controls="zona-peligro"
+              className="ml-auto inline-flex items-center gap-1.5 rounded-kaja border border-red-400/40 bg-red-950/50 px-3 py-1.5 text-xs font-bold text-red-200 transition hover:border-red-300 hover:bg-red-900/50"
+            >
+              <i
+                className={`fa-solid ${peligroAbierto ? 'fa-chevron-up' : 'fa-chevron-down'}`}
+                aria-hidden="true"
+              />
+              {peligroAbierto ? 'Ocultar' : 'Mostrar'}
+            </button>
           </div>
 
-          {seleccionados.size > 0 ? (
-            <div className="mt-3 flex flex-wrap items-center gap-2">
-              <span className="text-sm text-slate-300">
-                <b className="text-white">{formatNumber(seleccionados.size)}</b> seleccionado(s)
-              </span>
-              <Button variant="secondary" size="sm" onClick={() => void seleccionarTodosFiltrados()}>
-                Seleccionar todos los filtrados ({formatNumber(idsFiltrados.length)})
-              </Button>
-              <Button variant="secondary" size="sm" onClick={limpiarSeleccion}>
-                Quitar selección
-              </Button>
-            </div>
-          ) : (
-            <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-slate-400">
-              <span>Selecciona productos con las casillas para operar en masa.</span>
-              <Button variant="secondary" size="sm" onClick={() => void seleccionarTodosFiltrados()}>
-                Seleccionar todos los filtrados ({formatNumber(idsFiltrados.length)})
-              </Button>
-            </div>
-          )}
+          {peligroAbierto ? (
+            <div id="zona-peligro">
+              {seleccionados.size > 0 ? (
+                <div className="mt-3 flex flex-wrap items-center gap-2">
+                  <span className="text-sm text-slate-300">
+                    <b className="text-white">{formatNumber(seleccionados.size)}</b> seleccionado(s)
+                  </span>
+                  <Button variant="secondary" size="sm" onClick={() => void seleccionarTodosFiltrados()}>
+                    Seleccionar todos los filtrados ({formatNumber(idsFiltrados.length)})
+                  </Button>
+                  <Button variant="secondary" size="sm" onClick={limpiarSeleccion}>
+                    Quitar selección
+                  </Button>
+                </div>
+              ) : (
+                <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-slate-400">
+                  <span>Selecciona productos con las casillas para operar en masa.</span>
+                  <Button variant="secondary" size="sm" onClick={() => void seleccionarTodosFiltrados()}>
+                    Seleccionar todos los filtrados ({formatNumber(idsFiltrados.length)})
+                  </Button>
+                </div>
+              )}
 
-          <div className="mt-4 flex flex-wrap gap-2">
-            <Button
-              variant="secondary"
-              size="sm"
-              disabled={seleccionados.size === 0 || procesandoMasa}
-              loading={procesandoMasa}
-              onClick={() => void eliminarMasivo({ definitivo: false })}
-            >
-              <i className="fa-solid fa-ban" aria-hidden="true" /> Desactivar seleccionados
-            </Button>
-            {puedeEliminarTodo ? (
-              <>
+              <div className="mt-4 flex flex-wrap gap-2">
                 <Button
-                  variant="danger"
+                  variant="secondary"
                   size="sm"
                   disabled={seleccionados.size === 0 || procesandoMasa}
                   loading={procesandoMasa}
-                  onClick={() => void eliminarMasivo({ definitivo: true })}
+                  onClick={() => void eliminarMasivo({ definitivo: false })}
                 >
-                  <i className="fa-solid fa-trash" aria-hidden="true" /> Eliminar definitivamente seleccionados
+                  <i className="fa-solid fa-ban" aria-hidden="true" /> Desactivar seleccionados
                 </Button>
-                <Button
-                  variant="danger"
-                  size="sm"
-                  disabled={productos.length === 0 || procesandoMasa}
-                  loading={procesandoMasa}
-                  onClick={() => void eliminarMasivo({ definitivo: true, todos: true })}
-                >
-                  <i className="fa-solid fa-skull-crossbones" aria-hidden="true" /> Eliminar TODOS los productos
-                </Button>
-              </>
-            ) : null}
-          </div>
-          <p className="mt-3 text-[11px] text-slate-500">
-            “Desactivar” conserva el historial de ventas. “Eliminar definitivamente” borra el producto; las facturas
-            anteriores se conservan pero pierden el vínculo. “Eliminar TODOS” requiere escribir <b>ELIMINAR</b> y solo
-            administradores.
-          </p>
+                {puedeEliminarTodo ? (
+                  <>
+                    <Button
+                      variant="danger"
+                      size="sm"
+                      disabled={seleccionados.size === 0 || procesandoMasa}
+                      loading={procesandoMasa}
+                      onClick={() => void eliminarMasivo({ definitivo: true })}
+                    >
+                      <i className="fa-solid fa-trash" aria-hidden="true" /> Eliminar definitivamente seleccionados
+                    </Button>
+                    <Button
+                      variant="danger"
+                      size="sm"
+                      disabled={productos.length === 0 || procesandoMasa}
+                      loading={procesandoMasa}
+                      onClick={() => void eliminarMasivo({ definitivo: true, todos: true })}
+                    >
+                      <i className="fa-solid fa-skull-crossbones" aria-hidden="true" /> Eliminar TODOS los productos
+                    </Button>
+                  </>
+                ) : null}
+              </div>
+              <p className="mt-3 text-[11px] text-slate-500">
+                “Desactivar” conserva el historial de ventas. “Eliminar definitivamente” borra el producto; las facturas
+                anteriores se conservan pero pierden el vínculo. “Eliminar TODOS” requiere escribir <b>ELIMINAR</b> y solo
+                administradores.
+              </p>
+            </div>
+          ) : null}
         </Card>
       ) : null}
       </div>

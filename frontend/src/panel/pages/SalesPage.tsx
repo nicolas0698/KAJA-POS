@@ -7,18 +7,13 @@ import {
   formatMoney,
   formatNumber,
   todayISO,
-  toISODate,
   toNumber
 } from '../../lib/format';
-import {
-  exportInvoiceCsv,
-  exportSalesCsvFallback,
-  invoiceNumber,
-  printInvoice
-} from '../../lib/invoice';
+import { exportInvoiceCsv, invoiceNumber, printInvoice } from '../../lib/invoice';
 import { useProducts } from '../hooks/useInventario';
+import { useCierreCaja, useUltimoCierre, fechaUltimoCierre } from '../hooks/useCierreCaja';
 import { useAuth } from '../store/auth';
-import { Badge, Button, Modal, Select, Spinner, useToast } from '../components/ui';
+import { Button, Modal, Select, Spinner, useToast } from '../components/ui';
 import { InvoiceTicket } from '../components/InvoiceTicket';
 import { ArqueoModal } from '../components/ArqueoModal';
 import type { Section } from '../layout/Shell';
@@ -36,9 +31,9 @@ import { calcularSubtotal, calcularTotales, ivaTasaEmpresa, roundCOP, TOLERANCIA
    - Subtotal, IVA 19 % y total con la misma fórmula del legacy.
    - Medios de pago y cálculo de cambio.
    - Factura electrónica con datos DIAN, CUFE e impresión / PDF.
-   - Reporte diario y tabla de facturas con filtros, orden y paginación.
-     Ambos muestran el día COMPLETO: sin corte por hora de cierre y con
-     todas las páginas del servidor (nada de facturas "fantasma").
+   - Reporte diario del día (día COMPLETO, sin corte por hora de cierre) y
+     cierres de caja. El histórico por rangos vive en la sección propia
+     `ReporteFacturasPage` (filtros, orden y paginación EN EL SERVIDOR).
    - Ver, anular y eliminar con devolución de stock: SOLO administrador
      y desarrollador (el cajero solo vende y consulta).
    - Exportación de ventas y de una factura individual.
@@ -46,8 +41,6 @@ import { calcularSubtotal, calcularTotales, ivaTasaEmpresa, roundCOP, TOLERANCIA
 
 const CART_KEY = 'kajaVentaActual';
 const INVOICE_KEY = 'kajaFacturaActual';
-const JORNADA_KEY = 'kajaJornadaDesde';
-const PAGE_FACTURAS = 10;
 
 const METODOS_PAGO = ['EFECTIVO', 'NEQUI', 'DAVIPLATA', 'TRANSFERENCIA', 'TARJETA', 'BANCOLOMBIA'] as const;
 
@@ -109,6 +102,8 @@ export function SalesPage({ onNavigate }: { onNavigate?: (section: Section) => v
   const { empresa, role, user, isGuest, isPrivileged, isDeveloper, can } = useAuth();
   const toast = useToast();
   const queryClient = useQueryClient();
+  /* Cerrar caja por PERIODO (desde el último cierre) vía hook. */
+  const cerrarCaja = useCierreCaja();
 
   const puedeCrear = !isGuest && (isPrivileged || can('VENTA_CREAR'));
   const puedeVer = !isGuest && (isPrivileged || can('VENTA_VER'));
@@ -165,9 +160,10 @@ export function SalesPage({ onNavigate }: { onNavigate?: (section: Section) => v
   const [busqueda, setBusqueda] = useState('');
   const [cart, setCart] = useState<CartItem[]>(leerCarrito);
   const [metodoPago, setMetodoPago] = useState<string>('EFECTIVO');
-  /* IVA SELECCIONABLE: no se pone automaticamente; el cajero pulsa el boton. */
-  /* IVA preactivado: la casilla arranca ACTIVADA; el cajero la desactiva con un clic. */
-  const [aplicarIva, setAplicarIva] = useState<boolean>(true);
+  /* IVA SELECCIONABLE / APAGADO POR DEFECTO: el cajero lo activa con un
+     clic cuando la venta lleva IVA (el envio al backend siempre lleva el
+     valor explicito, asi que `false` no aplica impuesto). */
+  const [aplicarIva, setAplicarIva] = useState<boolean>(false);
   const [usarPagosMixtos, setUsarPagosMixtos] = useState(false);
   const [pagosMixtos, setPagosMixtos] = useState<Array<{ metodo_pago: string; monto: string }>>([
     { metodo_pago: 'EFECTIVO', monto: '' }
@@ -185,29 +181,11 @@ export function SalesPage({ onNavigate }: { onNavigate?: (section: Section) => v
   const [arqueoOpen, setArqueoOpen] = useState(false);
   const [cerrandoCaja, setCerrandoCaja] = useState(false);
 
-  const [desde, setDesde] = useState(hoy);
-  const [hasta, setHasta] = useState(hoy);
-  /* JORNADA: timestamp del último cierre; el reporte diario se acota a ventas
-     POSTERIORES al cierre (sin borrar ventas; el cierre ya guardó su snapshot).
-     Persistida en sessionStorage para sobrevivir al desmontar (pestaña Cierres). */
-  const [jornadaDesde, setJornadaDesdeState] = useState<string | null>(() => {
-    try { return sessionStorage.getItem(JORNADA_KEY); } catch { return null; }
-  });
-  const setJornadaDesde = useCallback((value: string | null) => {
-    setJornadaDesdeState(value);
-    try { if (value) sessionStorage.setItem(JORNADA_KEY, value); else sessionStorage.removeItem(JORNADA_KEY); } catch { /* noop */ }
-  }, []);
-  const [rango, setRango] = useState({ desde: hoy, hasta: hoy });
-  /* false = el rango sigue al dia actual automaticamente (se re-sincroniza si
-     la pestana cruza la medianoche o se deja abierta); true = el usuario
-     elegio fechas a mano con "Buscar". Sin esto el Reporte de facturas seguia
-     consultando un dia viejo y no mostraba las ventas nuevas. */
-  const [rangoManual, setRangoManual] = useState(false);
-  const [buscarFactura, setBuscarFactura] = useState('');
-  const [estadoFactura, setEstadoFactura] = useState<'todas' | 'EMITIDA' | 'ANULADA'>('todas');
-  const [sortFactura, setSortFactura] = useState<'fecha' | 'total'>('fecha');
-  const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc');
-  const [pageFacturas, setPageFacturas] = useState(1);
+  /* ÚLTIMO CIERRE: viene del SERVIDOR (`GET /caja?tipo=CIERRE`), no de
+     sessionStorage: sobrevive a cambiar de pestaña y refleja el cierre real.
+     Solo es informativo (el reporte diario muestra el día completo). */
+  const ultimoCierreQuery = useUltimoCierre();
+  const ultimoCierre = ultimoCierreQuery.data ?? null;
 
   /* Cola offline: refleja en la UI las ventas guardadas localmente que el
      servidor todavia no confirmo (o que quedaron en CONFLICTO). */
@@ -277,7 +255,8 @@ export function SalesPage({ onNavigate }: { onNavigate?: (section: Section) => v
     setUsarPagosMixtos(false);
     setPagosMixtos([{ metodo_pago: 'EFECTIVO', monto: '' }]);
     setRecibido('');
-    setAplicarIva(true);
+    /* IVA apagado por defecto tambien en el nuevo dia. */
+    setAplicarIva(false);
     // búsqueda / factura / devolución
     setBusqueda('');
     guardarFactura(null);
@@ -285,23 +264,12 @@ export function SalesPage({ onNavigate }: { onNavigate?: (section: Section) => v
     setDevolucionItems({});
     setDevolucionMotivo('');
     setDevolucionNota('');
-    // filtros del "Reporte de facturas": al DIA NUEVO (no al `hoy` anterior,
-    // que era el valor capturado antes de refrescarlo).
-    const nuevoHoy = todayISO();
-    setRangoManual(false);
-    setRango({ desde: nuevoHoy, hasta: nuevoHoy });
-    setDesde(nuevoHoy);
-    setHasta(nuevoHoy);
-    setBuscarFactura('');
-    setEstadoFactura('todas');
-    setPageFacturas(1);
     // offline
     setColaHoy({ pendientes: 0, conflictos: 0, total: 0, ventas: [] });
-    // nuevo día + JORNADA: solo queda como referencia ("ultimo cierre");
-    // el reporte muestra el dia COMPLETO, sin cortes por hora.
+    // nuevo día + JORNADA: el badge "Último cierre" se refresca con la
+    // invalidación de ['caja'] (viene del servidor, no de sessionStorage).
     setArqueoOpen(false);
     refrescarHoy();
-    setJornadaDesde(new Date().toISOString());
     // Refrescar datos SIN vaciar la cache: `removeQueries` sobre la lista de
     // facturas dejaba el reporte vacio hasta volver a entrar a la pantalla.
     queryClient.cancelQueries({ queryKey: ['sales'] });
@@ -312,7 +280,7 @@ export function SalesPage({ onNavigate }: { onNavigate?: (section: Section) => v
     queryClient.invalidateQueries({ queryKey: ['resumen-dia'] });
     queryClient.invalidateQueries({ queryKey: ['products'] });
     queryClient.invalidateQueries({ queryKey: ['inventory'] });
-  }, [guardarFactura, queryClient, refrescarHoy, setJornadaDesde]);
+  }, [guardarFactura, queryClient, refrescarHoy]);
 
   useEffect(() => {
     const onFullscreenChange = () => {
@@ -322,58 +290,28 @@ export function SalesPage({ onNavigate }: { onNavigate?: (section: Section) => v
     return () => document.removeEventListener('fullscreenchange', onFullscreenChange);
   }, []);
 
-  /* Día siguiente: la jornada del cierre (mismo día local) se limpia. */
-  useEffect(() => {
-    if (jornadaDesde && toISODate(new Date(jornadaDesde)) !== hoy) setJornadaDesde(null);
-  }, [hoy, jornadaDesde, setJornadaDesde]);
-
-  /* Mientras el rango sea automatico, sigue al "hoy" (foco/visibilidad o
-     medianoche) para no seguir listando un dia viejo. */
-  useEffect(() => {
-    if (rangoManual) return;
-    setRango({ desde: hoy, hasta: hoy });
-    setDesde(hoy);
-    setHasta(hoy);
-    setPageFacturas(1);
-  }, [hoy, rangoManual]);
-
   /* -----------------------------------------------------------------------
      CONSULTAS
      ----------------------------------------------------------------------- */
-  /* Trae TODAS las facturas de un rango: el backend techa a 500 por consulta
-     y antes solo se pedia la pagina 1, asi que con mas de 500 facturas en el
-     dia/rango las mas antiguas desaparecian del reporte SIN AVISO.
-     Devuelve la misma forma que `api.ventas.listar` (data + meta.total). */
-  const fetchVentasDelRango = async (desdeRango: string, hastaRango: string) => {
-    const TAM = 500;
-    const MAX_PAGINAS = 40; /* 20.000 facturas por rango: techo de seguridad. */
-    const pedir = (pagina: number) =>
-      api.ventas.listar({
-        desde: desdeRango,
-        hasta: hastaRango,
-        page: pagina,
-        pageSize: TAM,
-        /* multitenant: filtrar por empresa; CAJERO usa su empresa (backend igual). */
-        empresa_id: empresa?.id ?? undefined
-      });
-    const primera = await pedir(1);
-    const total = Number(primera.meta?.total ?? primera.data?.length ?? 0);
-    const filas = [...(primera.data || [])];
-    const paginas = Math.min(Math.ceil(total / TAM), MAX_PAGINAS);
-    for (let pagina = 2; pagina <= paginas && filas.length < total; pagina += 1) {
-      const lote = (await pedir(pagina)).data || [];
-      if (!lote.length) break;
-      filas.push(...lote);
-    }
-    return { data: filas, meta: { total, page: 1, pageSize: TAM } };
-  };
+  /* Listado del "Reporte diario": UNA sola pagina (500) del servidor; los
+     totales REALES del dia salen de `resumenDia`. Antes se bajaban hasta
+     20.000 facturas (40 paginas de 500) solo para pintar el dia. */
+  const fetchVentasDelDia = () =>
+    api.ventas.listar({
+      desde: hoy,
+      hasta: hoy,
+      page: 1,
+      pageSize: 500,
+      /* multitenant: filtrar por empresa; CAJERO usa su empresa (backend igual). */
+      empresa_id: empresa?.id ?? undefined
+    });
 
   const ventasHoyQuery = useQuery({
     /* DIA COMPLETO: ya NO se acota por hora de cierre (`desde_ts`); el corte
        de jornada dejaba fuera del reporte todo lo vendido antes de cerrar.
        El snapshot del cierre sigue guardado en la pestana Cierres. */
     queryKey: ['sales', 'daily', hoy, empresa?.id ?? null],
-    queryFn: () => fetchVentasDelRango(hoy, hoy),
+    queryFn: fetchVentasDelDia,
     enabled: puedeVer,
     staleTime: 10_000,
     retry: 1
@@ -392,14 +330,6 @@ export function SalesPage({ onNavigate }: { onNavigate?: (section: Section) => v
     retry: 1
   });
 
-  const facturasQuery = useQuery({
-    queryKey: ['sales', 'list', rango.desde, rango.hasta, empresa?.id ?? null],
-    queryFn: () => fetchVentasDelRango(rango.desde, rango.hasta),
-    enabled: puedeVer,
-    staleTime: 10_000,
-    retry: 1
-  });
-
   const refrescarVentas = useCallback(() => {
     /* I2: garantizar que la lista de facturas (para anular) y el reporte diario
        se refresquen tras crear/anular; invalida todo lo que cuelga de ['sales']. */
@@ -409,7 +339,7 @@ export function SalesPage({ onNavigate }: { onNavigate?: (section: Section) => v
     /* Asegurar REPORTE DIARIO + REPORTE DE FACTURAS (cajero y admin/mesas). */
     queryClient.invalidateQueries({ queryKey: ['sales', 'daily'] });
     queryClient.invalidateQueries({ queryKey: ['sales', 'daily-resumen'] });
-    queryClient.invalidateQueries({ queryKey: ['sales', 'list'] });
+    queryClient.invalidateQueries({ queryKey: ['sales', 'facturas'] });
     return queryClient.refetchQueries({ queryKey: ['sales'], type: 'active' });
   }, [queryClient]);
 
@@ -736,54 +666,18 @@ export function SalesPage({ onNavigate }: { onNavigate?: (section: Section) => v
     }
   };
 
-  /* PURGAR FACTURA ANULADA (borrado fisico irreversible, solo admin).
-     La factura debe estar en estado ANULADA; una sola confirmacion, sin
-     reescribir el numero. */
-  const purgarFactura = async (id: number, numeroFactura?: string) => {
-    if (!puedeEliminar) {
-      toast.warn('Tu rol no tiene permiso para borrar facturas definitivamente');
-      return;
-    }
-    const numero = numeroFactura || `#${id}`;
-    if (
-      !window.confirm(
-        `¿Borrar definitivamente la factura ANULADA ${numero}?\n\nEsta acción NO se puede deshacer.`
-      )
-    ) {
-      return;
-    }
-    try {
-      const respuesta = await api.ventas.purgar(id);
-      refrescarVentas();
-      if (ultimaFactura?.id === id) {
-        guardarFactura(null);
-        setFacturaModal(false);
-      }
-      toast.ok(respuesta.mensaje || 'Factura borrada definitivamente');
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'No se pudo borrar la factura');
-    }
-  };
-
   /* -----------------------------------------------------------------------
      EXPORTACIÓN E IMPRESIÓN
      ----------------------------------------------------------------------- */
   const exportarVentas = async () => {
     setExportando(true);
     try {
-      await api.exportaciones.ventas({ desde: rango.desde, hasta: rango.hasta });
+      await api.exportaciones.ventas({ desde: hoy, hasta: hoy });
       toast.ok('Ventas exportadas exitosamente a Excel');
-    } catch {
-      try {
-        const respaldo = await fetchVentasDelRango(rango.desde, rango.hasta);
-        if (exportSalesCsvFallback(respaldo.data || [])) {
-          toast.ok('Archivo de ventas exportado correctamente');
-        } else {
-          toast.warn('No hay ventas para exportar en el rango seleccionado');
-        }
-      } catch (error) {
-        toast.error(error instanceof Error ? error.message : 'Error al exportar ventas');
-      }
+    } catch (error) {
+      /* Sin "respaldo" que baje decenas de miles de filas al navegador: si el
+         servidor falla, se avisa (el reporte de facturas sigue paginado). */
+      toast.error(error instanceof Error ? error.message : 'No se pudo exportar el reporte');
     } finally {
       setExportando(false);
     }
@@ -834,67 +728,6 @@ export function SalesPage({ onNavigate }: { onNavigate?: (section: Section) => v
   const facturasHoyCount = (resumenHoy?.count ?? ventasHoyEmitidas.length) + colaHoy.pendientes;
   /* Ventas de hoy aun encoladas, mostradas primero en la lista del reporte. */
   const colaHoyVentas = colaHoy.ventas;
-
-  const facturas = useMemo(() => {
-    let rows = facturasQuery.data?.data || [];
-    const q = normalizar(buscarFactura);
-    if (q) rows = rows.filter((venta) => normalizar(venta.numero_factura).includes(q));
-    if (estadoFactura !== 'todas') rows = rows.filter((venta) => venta.estado === estadoFactura);
-
-    const copia = [...rows];
-    copia.sort((a, b) => {
-      if (sortFactura === 'total') {
-        const diferencia = toNumber(a.total) - toNumber(b.total);
-        return sortDir === 'asc' ? diferencia : -diferencia;
-      }
-      const fa = new Date(a.fecha_creacion || 0).getTime();
-      const fb = new Date(b.fecha_creacion || 0).getTime();
-      return sortDir === 'asc' ? fa - fb : fb - fa;
-    });
-    return copia;
-  }, [facturasQuery.data, buscarFactura, estadoFactura, sortFactura, sortDir]);
-
-  /* Conteo separado del `Reporte de facturas` (no mezclar con `facturasHoyCount`),
-     sobre el conjunto sin filtro de `estadoFactura`. */
-  const facturasTodas = facturasQuery.data?.data || [];
-  const facturasEmitidas = facturasTodas.filter((f) => f.estado === 'EMITIDA').length;
-  const facturasAnuladas = facturasTodas.filter((f) => f.estado === 'ANULADA').length;
-  /* Seguridad: si el servidor tiene MAS facturas de las que llegaron al
-     navegador (tope de paginas), se avisa en vez de mostrar un total a medias. */
-  const facturasServidor = Number(facturasQuery.data?.meta?.total || 0);
-  const facturasPendientes = Math.max(0, facturasServidor - facturasTodas.length);
-
-  const pageCount = Math.max(1, Math.ceil(facturas.length / PAGE_FACTURAS));
-  const currentPage = Math.min(pageFacturas, pageCount);
-  const facturasVisibles = facturas.slice(
-    (currentPage - 1) * PAGE_FACTURAS,
-    currentPage * PAGE_FACTURAS
-  );
-
-  useEffect(() => {
-    if (pageFacturas > pageCount) setPageFacturas(pageCount);
-  }, [pageFacturas, pageCount]);
-
-  const aplicarFiltro = () => {
-    if (desde && hasta && desde > hasta) {
-      toast.warn('La fecha inicial no puede ser mayor que la final');
-      return;
-    }
-    setRango({ desde, hasta });
-    /* Rango elegido a mano: deja de seguir al dia automatico (si eligieron
-       hoy, sigue al dia actual igual que antes). */
-    setRangoManual(!(desde === hoy && hasta === hoy));
-    setPageFacturas(1);
-  };
-
-  const cambiarOrden = (campo: 'fecha' | 'total') => {
-    if (sortFactura === campo) {
-      setSortDir((actual) => (actual === 'asc' ? 'desc' : 'asc'));
-    } else {
-      setSortFactura(campo);
-      setSortDir('desc');
-    }
-  };
 
   const empresaLabel = empresa?.nombre || 'Empresa activa';
 
@@ -1369,14 +1202,15 @@ export function SalesPage({ onNavigate }: { onNavigate?: (section: Section) => v
             </h2>
             <div className="flex flex-wrap items-center gap-2">
               {/* Informativo: el corte de cierre ya NO recorta el reporte
-                  (se muestra el dia completo); el snapshot sigue en Cierres. */}
-              {jornadaDesde ? (
+                  (se muestra el dia completo); el snapshot sigue en Cierres.
+                  La fecha viene del SERVIDOR (ultimo CIERRE real). */}
+              {fechaUltimoCierre(ultimoCierre) ? (
                 <span
                   className="rounded border border-slate-600/70 bg-slate-950/60 px-2 py-1 text-[10px] font-bold uppercase tracking-wide text-slate-400"
                   title="Último cierre de caja. El reporte muestra el día completo, sin cortes por hora."
                 >
                   Último cierre:{' '}
-                  {new Date(jornadaDesde).toLocaleTimeString('es-CO', {
+                  {new Date(fechaUltimoCierre(ultimoCierre)!).toLocaleTimeString('es-CO', {
                     hour: '2-digit',
                     minute: '2-digit'
                   })}
@@ -1398,7 +1232,7 @@ export function SalesPage({ onNavigate }: { onNavigate?: (section: Section) => v
                     setArqueoOpen(true);
                   }}
                 >
-                  <i className="fa-solid fa-cash-register text-kaja-bg" aria-hidden="true" /> Arqueo del día
+                  <i className="fa-solid fa-cash-register text-kaja-bg" aria-hidden="true" /> Arqueo
                 </Button>
               ) : null}
               {puedeCerrarDiario ? (
@@ -1409,23 +1243,44 @@ export function SalesPage({ onNavigate }: { onNavigate?: (section: Section) => v
                   disabled={cerrandoCaja || !puedeVer}
                   onClick={async () => {
                     if (colaHoy.pendientes > 0) {
-                      toast.warn(`Tienes ${colaHoy.pendientes} venta(s) sin sincronizar. Espera antes del cierre diario.`);
+                      toast.warn(`Tienes ${colaHoy.pendientes} venta(s) sin sincronizar. Espera antes del cierre de caja.`);
                       return;
                     }
                     setCerrandoCaja(true);
                     try {
-                      const r = await api.caja.cierre();
-                      toast.ok(r.mensaje || 'Cierre diario registrado');
+                      /* Preview del periodo ABIERTO (desde el ultimo cierre):
+                         confirma con numeros reales y evita cerrar vacio. */
+                      const preview = (await api.caja.arqueo()).data as unknown as {
+                        ventas?: number;
+                        total_general?: number;
+                        desde?: string | null;
+                      };
+                      const nVentas = Number(preview.ventas || 0);
+                      if (!nVentas) {
+                        toast.warn('No hay ventas desde el último cierre. No hay nada que cerrar.');
+                        return;
+                      }
+                      const desdeTxt = preview.desde
+                        ? formatDateTime(preview.desde)
+                        : 'el primer registro';
+                      const confirmar = window.confirm(
+                        `¿Cerrar caja?\n\nSe cerrará TODO lo vendido desde ${desdeTxt}:\n` +
+                          `${nVentas} factura(s) por ${formatMoney(preview.total_general || 0)}.\n\n` +
+                          'Quedará guardado en "Cierres de caja".'
+                      );
+                      if (!confirmar) return;
+                      const r = await cerrarCaja();
+                      toast.ok(r.mensaje || 'Caja cerrada');
                       reiniciarParaNuevoDia();          /* vaciar pantalla + nuevo día */
                       onNavigate?.('cierres-caja');     /* queda en la pestaña de cierres */
                     } catch (e) {
-                      toast.error(e instanceof Error ? e.message : 'No se pudo registrar el cierre diario');
+                      toast.error(e instanceof Error ? e.message : 'No se pudo cerrar la caja');
                     } finally {
                       setCerrandoCaja(false);
                     }
                   }}
                 >
-                  <i className="fa-solid fa-lock" aria-hidden="true" /> Cierre diario
+                  <i className="fa-solid fa-lock" aria-hidden="true" /> Cerrar caja
                 </Button>
               ) : null}
               <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Hoy</span>
@@ -1536,250 +1391,6 @@ export function SalesPage({ onNavigate }: { onNavigate?: (section: Section) => v
           )}
         </section>
       </div>
-
-      {/* TABLA DE FACTURAS */}
-      <section className="kaja-panel p-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h2 className="text-base font-bold text-white">Reporte de facturas</h2>
-            <p className="text-[11px] text-slate-500">Guardadas en el servidor</p>
-          </div>
-          <span className="flex flex-wrap items-center gap-1.5">
-            <Badge tone="green">{formatNumber(facturasEmitidas)} emitida(s)</Badge>
-            <Badge tone="red">{formatNumber(facturasAnuladas)} anulada(s)</Badge>
-            <Badge tone="slate">{formatNumber(facturasTodas.length)} total</Badge>
-            {facturasPendientes > 0 ? (
-              <Badge tone="gold">
-                {formatNumber(facturasPendientes)} sin cargar — exporta el rango o reduce el intervalo
-              </Badge>
-            ) : null}
-          </span>
-        </div>
-
-        <div className="mt-3 flex flex-wrap items-center gap-2">
-          <input
-            type="date"
-            value={desde}
-            onChange={(event) => setDesde(event.target.value)}
-            aria-label="Fecha inicial"
-            className="h-9 rounded-kaja border border-slate-600/70 bg-slate-950/60 px-2 text-sm text-white focus:border-kaja-blue focus:outline-none"
-          />
-          <input
-            type="date"
-            value={hasta}
-            onChange={(event) => setHasta(event.target.value)}
-            aria-label="Fecha final"
-            className="h-9 rounded-kaja border border-slate-600/70 bg-slate-950/60 px-2 text-sm text-white focus:border-kaja-blue focus:outline-none"
-          />
-          <select
-            value={estadoFactura}
-            onChange={(event) => { setEstadoFactura(event.target.value as 'todas' | 'EMITIDA' | 'ANULADA'); setPageFacturas(1); }}
-            aria-label="Filtrar por estado"
-            className="h-9 rounded-kaja border border-slate-600/70 bg-slate-950/60 px-2 text-sm text-white focus:border-kaja-blue focus:outline-none"
-          >
-            <option value="todas">Todas</option>
-            <option value="EMITIDA">Emitida</option>
-            <option value="ANULADA">Anulada</option>
-          </select>
-          <input
-            type="text"
-            value={buscarFactura}
-            onChange={(event) => {
-              setBuscarFactura(event.target.value);
-              setPageFacturas(1);
-            }}
-            placeholder="Buscar N° factura"
-            aria-label="Buscar número de factura"
-            className="h-9 min-w-[180px] rounded-kaja border border-slate-600/70 bg-slate-950/60 px-3 text-sm text-white placeholder:text-slate-500 focus:border-kaja-blue focus:outline-none"
-          />
-          <Button
-            size="sm"
-            disabled={!puedeVer}
-            onClick={aplicarFiltro}
-          >
-            <i className="fa-solid fa-magnifying-glass" aria-hidden="true" /> Buscar
-          </Button>
-          <Button
-            variant="secondary"
-            size="sm"
-            className="sm:ml-auto"
-            loading={exportando}
-            disabled={!puedeVer}
-            onClick={() => void exportarVentas()}
-          >
-            <i className="fa-solid fa-file-excel text-emerald-300" aria-hidden="true" /> Exportar
-            reporte a Excel
-          </Button>
-        </div>
-
-        <div className="mt-3 overflow-x-auto rounded-kaja border border-kaja-yellow/20">
-          <table className="w-full min-w-[860px] border-collapse text-sm">
-            <thead className="bg-slate-900">
-              <tr className="text-[11px] uppercase tracking-wide text-slate-200">
-                <th className="border border-kaja-yellow/20 px-3 py-2 text-left font-bold">N°</th>
-                <th className="border border-kaja-yellow/20 px-3 py-2 text-left font-bold">
-                  <button
-                    type="button"
-                    onClick={() => cambiarOrden('fecha')}
-                    className="inline-flex items-center gap-1 hover:text-kaja-blue"
-                  >
-                    Fecha
-                    {sortFactura === 'fecha' ? (
-                      <i
-                        className={
-                          sortDir === 'asc' ? 'fa-solid fa-arrow-up' : 'fa-solid fa-arrow-down'
-                        }
-                        aria-hidden="true"
-                      />
-                    ) : null}
-                  </button>
-                </th>
-                <th className="border border-kaja-yellow/20 px-3 py-2 text-left font-bold">Caja</th>
-                <th className="border border-kaja-yellow/20 px-3 py-2 text-left font-bold">Pago</th>
-                <th className="border border-kaja-yellow/20 px-3 py-2 text-left font-bold">
-                  Estado
-                </th>
-                <th className="border border-kaja-yellow/20 px-3 py-2 text-right font-bold">
-                  <button
-                    type="button"
-                    onClick={() => cambiarOrden('total')}
-                    className="inline-flex items-center gap-1 hover:text-kaja-blue"
-                  >
-                    Total
-                    {sortFactura === 'total' ? (
-                      <i
-                        className={
-                          sortDir === 'asc' ? 'fa-solid fa-arrow-up' : 'fa-solid fa-arrow-down'
-                        }
-                        aria-hidden="true"
-                      />
-                    ) : null}
-                  </button>
-                </th>
-                <th className="border border-kaja-yellow/20 px-3 py-2 text-left font-bold">
-                  Acciones
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {!puedeVer ? (
-                <tr>
-                  <td colSpan={7} className="px-4 py-8 text-center text-slate-400">
-                    Sin permiso <b>VENTA_VER</b> para consultar facturas.
-                  </td>
-                </tr>
-              ) : facturasQuery.isLoading ? (
-                <tr>
-                  <td colSpan={7} className="px-4 py-8 text-center text-slate-400">
-                    <Spinner className="mr-2 h-4 w-4 align-middle text-kaja-blue" /> Cargando
-                    facturas...
-                  </td>
-                </tr>
-              ) : facturasQuery.isError ? (
-                <tr>
-                  <td colSpan={7} className="px-4 py-8 text-center text-red-300">
-                    {facturasQuery.error instanceof Error
-                      ? facturasQuery.error.message
-                      : 'No se pudieron cargar las facturas'}
-                  </td>
-                </tr>
-              ) : facturasVisibles.length === 0 ? (
-                <tr>
-                  <td colSpan={7} className="px-4 py-8 text-center text-slate-400">
-                    Sin facturas guardadas en ese rango.
-                  </td>
-                </tr>
-              ) : (
-                facturasVisibles.map((factura) => {
-                  const emitida = factura.estado === 'EMITIDA';
-                  return (
-                    <tr
-                      key={factura.id}
-                      className="border-t border-slate-800/80 odd:bg-slate-950/40 hover:bg-slate-900/60"
-                    >
-                      <td className="px-3 py-2 font-mono text-xs text-slate-200">
-                        {factura.numero_factura}
-                      </td>
-                      <td className="px-3 py-2 text-slate-300">
-                        {formatDateTime(factura.fecha_creacion)}
-                      </td>
-                      <td className="px-3 py-2 text-slate-300">
-                        {factura.caja || 'Caja principal'}
-                      </td>
-                      <td className="px-3 py-2 text-slate-300">
-                        {factura.metodo_pago || 'EFECTIVO'}
-                      </td>
-                      <td className="px-3 py-2">
-                        <Badge tone={emitida ? 'green' : 'red'}>{factura.estado}</Badge>
-                      </td>
-                      <td className="px-3 py-2 text-right font-bold text-kaja-yellow">
-                        {formatMoney(factura.total)}
-                      </td>
-                      <td className="px-3 py-2">
-                        <div className="flex flex-wrap gap-1.5">
-                          <button
-                            type="button"
-                            onClick={() => void verFactura(factura.id)}
-                            className="rounded border border-slate-500/50 bg-slate-800/80 px-2 py-1 text-[10px] font-bold text-slate-100 hover:border-kaja-blue/60"
-                          >
-                            Ver
-                          </button>
-                          {emitida && puedeAnular ? (
-                            <button
-                              type="button"
-                              onClick={() => void anularFactura(factura.id)}
-                              className="rounded border border-amber-400/50 bg-amber-950/50 px-2 py-1 text-[10px] font-bold text-amber-200 hover:border-amber-300"
-                            >
-                              Anular
-                            </button>
-                          ) : null}
-                          {!emitida && puedeEliminar ? (
-                            <button
-                              type="button"
-                              onClick={() => void purgarFactura(factura.id, factura.numero_factura)}
-                              title="Borrar definitivamente (irreversible)"
-                              className="rounded border border-red-500/60 bg-red-600/80 px-2 py-1 text-[10px] font-bold text-white hover:bg-red-500"
-                            >
-                              Borrar definitivo
-                            </button>
-                          ) : null}
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })
-              )}
-            </tbody>
-          </table>
-        </div>
-
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-          <span className="text-xs text-slate-400">
-            {formatNumber(facturas.length)} factura(s) · {pageCount} página(s)
-          </span>
-          <div className="flex items-center gap-2">
-            <Button
-              variant="secondary"
-              size="sm"
-              disabled={currentPage <= 1}
-              onClick={() => setPageFacturas((actual) => Math.max(1, actual - 1))}
-            >
-              Anterior
-            </Button>
-            <span className="min-w-[110px] text-center text-xs font-semibold text-slate-300">
-              Página {currentPage} de {pageCount}
-            </span>
-            <Button
-              variant="secondary"
-              size="sm"
-              disabled={currentPage >= pageCount}
-              onClick={() => setPageFacturas((actual) => Math.min(pageCount, actual + 1))}
-            >
-              Siguiente
-            </Button>
-          </div>
-        </div>
-      </section>
 
       {/* ARQUEO DEL DÍA */}
       <ArqueoModal

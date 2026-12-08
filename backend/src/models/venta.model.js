@@ -371,6 +371,20 @@ const listar = async (empresaId, query = {}) => {
     if (query.estado) { filters.push('v.estado = ?'); params.push(query.estado); }
     if (query.usuario_id) { filters.push('v.usuario_id = ?'); params.push(query.usuario_id); }
     if (query.metodo_pago) { filters.push('v.metodo_pago = ?'); params.push(String(query.metodo_pago).toUpperCase()); }
+    /* Busqueda por N° de factura (ILIKE, parcial).
+       `%` y `_` quedan como comodines naturales de LIKE — se comportan IGUAL
+       en desarrollo (pg-mem) y en producción, y solo se descarta `\` porque
+       PostgreSQL lo toma como carácter de escape y pg-mem lo trata literal
+       (esa seria la ÚNICA divergencia entre ambos motores). */
+    const q = String(query.q ?? query.busqueda ?? '').replace(/\\/g, '').trim();
+    if (q) {
+        filters.push('v.numero_factura ILIKE ?');
+        params.push(`%${q}%`);
+    }
+    /* Orden WHITELIST: nunca se concatena texto del cliente en SQL. */
+    const columnasOrden = { fecha: 'v.fecha_creacion', total: 'v.total', numero: 'v.numero_factura', factura: 'v.numero_factura' };
+    const columna = columnasOrden[String(query.orden || 'fecha').toLowerCase()] || 'v.fecha_creacion';
+    const dir = String(query.direccion || query.dir || '').toLowerCase() === 'asc' ? 'ASC' : 'DESC';
     const page = Math.max(Number(query.page) || 1, 1);
     /* Tope 500 (antes 100): evita que el registro de facturas se corte al 100
        cuando hay mas facturas; `page` sigue disponible. */
@@ -379,7 +393,14 @@ const listar = async (empresaId, query = {}) => {
     /* LIMIT/OFFSET interpolados como enteros calculados (motores ligeros
        de desarrollo no parsean LIMIT ? con placeholders). */
     const paginacion = `LIMIT ${Math.trunc(pageSize)} OFFSET ${Math.trunc((page - 1) * pageSize)}`;
-    const [countRows] = await conexion.query(`SELECT COUNT(*) AS total FROM ventas v WHERE ${where}`, params);
+    const orden = `ORDER BY ${columna} ${dir}, v.id ${dir}`;
+    const [countRows] = await conexion.query(
+        `SELECT COUNT(*) AS total,
+                COALESCE(SUM(CASE WHEN estado = 'EMITIDA' THEN 1 ELSE 0 END), 0) AS emitidas,
+                COALESCE(SUM(CASE WHEN estado = 'ANULADA' THEN 1 ELSE 0 END), 0) AS anuladas
+         FROM ventas v WHERE ${where}`,
+        params
+    );
     let rows = [];
     try {
         [rows] = await conexion.query(
@@ -387,7 +408,7 @@ const listar = async (empresaId, query = {}) => {
                     u.usuario AS usuario_nombre
              FROM ventas v LEFT JOIN usuarios u ON u.id = v.usuario_id
              WHERE ${where}
-             ORDER BY v.fecha_creacion DESC, v.id DESC ${paginacion}`,
+             ${orden} ${paginacion}`,
             params
         );
     } catch (e) {
@@ -396,12 +417,21 @@ const listar = async (empresaId, query = {}) => {
                     u.usuario AS usuario_nombre
              FROM ventas v LEFT JOIN usuarios u ON u.id = v.usuario_id
              WHERE ${where}
-             ORDER BY v.fecha_creacion DESC, v.id DESC ${paginacion}`,
+             ${orden} ${paginacion}`,
             params
         );
         rows = rows.map((r) => ({ ...r, metodo_pago: 'EFECTIVO' }));
     }
-    return { rows, total: Number(countRows[0]?.total || 0), page, pageSize };
+    return {
+        rows,
+        total: Number(countRows[0]?.total || 0),
+        /* Conteos por estado del RANGO FILTRADO: alimentan los badges del
+           reporte de facturas sin tener que cargar todas las filas. */
+        emitidas: Number(countRows[0]?.emitidas || 0),
+        anuladas: Number(countRows[0]?.anuladas || 0),
+        page,
+        pageSize
+    };
 };
 
 const anular = async (id, empresaId, usuarioId) => {

@@ -50,7 +50,9 @@ export function PreventaPage() {
   const [busqueda, setBusqueda] = useState('');
   const [metodoPago, setMetodoPago] = useState<string>('EFECTIVO');
   /* IVA preactivado en mesa: la casilla arranca ACTIVADA; el cajero la desactiva con un clic. */
-  const [aplicarIva, setAplicarIva] = useState<boolean>(true);
+  /* IVA APAGADO POR DEFECTO: se activa con un clic cuando la preventa
+     lleva impuesto. */
+  const [aplicarIva, setAplicarIva] = useState<boolean>(false);
   /* Pago mixto en mesas. */
   const [usarPagosMixtos, setUsarPagosMixtos] = useState(false);
   const [pagosMixtos, setPagosMixtos] = useState<Array<{ metodo_pago: string; monto: string }>>([
@@ -98,7 +100,9 @@ export function PreventaPage() {
   const cargarPreventa = (p: Preventa) => {
     setPreventa(p);
     setNotas(p.notas || '');
-    setAplicarIva(leerAplicarIva(p.aplicar_iva, true));
+    /* Registro guardado con IVA sigue con IVA; si el campo no existe
+       (registros viejos), arranca SIN IVA como el resto del sistema. */
+    setAplicarIva(leerAplicarIva(p.aplicar_iva, false));
     setItems(
       (p.detalles || []).map((d: PreventaDetalle) => ({
         producto_id: Number(d.producto_id),

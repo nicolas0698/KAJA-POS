@@ -65,7 +65,16 @@ const listar = async (req, res) => {
         const empresaId = empresaObjetivo(req, req.query);
         if (!empresaId) return res.status(400).json({ mensaje: 'Debes indicar una empresa válida' });
         const result = await Venta.listar(empresaId, req.query);
-        return res.json({ data: result.rows, meta: { total: result.total, page: result.page, pageSize: result.pageSize } });
+        return res.json({
+            data: result.rows,
+            meta: {
+                total: result.total,
+                emitidas: result.emitidas,
+                anuladas: result.anuladas,
+                page: result.page,
+                pageSize: result.pageSize
+            }
+        });
     } catch (error) { return res.status(500).json({ mensaje: 'No se pudieron cargar las ventas' }); }
 };
 

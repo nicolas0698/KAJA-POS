@@ -11,6 +11,7 @@ import { listarPendientes } from '../../lib/offline/cola';
 export type Section =
   | 'dashboard'
   | 'ventas'
+  | 'reporte-facturas'
   | 'mesas'
   | 'inventario'
   | 'ajuste-inventario'
@@ -30,7 +31,12 @@ export const SECTION_META: Record<Section, { titulo: string; subtitulo: string; 
   },
   ventas: {
     titulo: 'Punto de venta',
-    subtitulo: 'Venta rapida con facturacion y reportes por caja',
+    subtitulo: 'Venta rapida, reporte diario y cierres de caja',
+    topbar: false
+  },
+  'reporte-facturas': {
+    titulo: 'Reporte de facturas',
+    subtitulo: 'Consulta por rango con filtros, orden y paginacion en el servidor',
     topbar: false
   },
   mesas: {
@@ -89,6 +95,7 @@ const GRUPOS: Array<{ titulo: string; items: MenuLink[] }> = [
     items: [
       { section: 'dashboard', icono: 'fa-chart-pie', texto: 'Dashboard', permiso: 'REPORTE_VER' },
       { section: 'ventas', icono: 'fa-cash-register', texto: 'Ventas', permiso: 'VENTA_CREAR' },
+      { section: 'reporte-facturas', icono: 'fa-file-invoice', texto: 'Reporte de facturas', permiso: 'VENTA_VER' },
       { section: 'mesas', icono: 'fa-utensils', texto: 'Mesas / Preventa', permiso: 'PREVENTA_VER' },
       { section: 'inventario', icono: 'fa-boxes-stacked', texto: 'Inventario', permiso: 'PRODUCTO_VER' },
       { section: 'ajuste-inventario', icono: 'fa-sliders', texto: 'Ajuste de inventario', permiso: 'INVENTARIO_AJUSTAR' },

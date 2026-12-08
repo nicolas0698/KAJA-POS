@@ -1,6 +1,6 @@
 const conexion = require('../config/conexion');
 const paginacion = require('../utils/paginacion');
-const { inicioDia, finDia, zonaSQL, hoyISO } = require('../utils/fecha');
+const { inicioDia, finDia, zonaSQL, hoyISO, sumarDiasISO } = require('../utils/fecha');
 
 const dateFilter = (query, alias = 'v') => {
     const filters = [`${alias}.empresa_id = ?`];
@@ -236,9 +236,74 @@ const inventario = async (empresaId, query = {}) => {
     return { rows, total, page, pageSize: sinPaginacion ? total : pageSize };
 };
 
+/* -------------------------------------------------------------------------
+   TOTALES DE UN RANGO [desde, hasta) — helper compartido.
+   Cuenta SOLO facturas EMITIDA (las ANULADA se piden aparte, informativas).
+   `opHasta`: '<' (semiabierto, el dia completo) o '<=' (cuando el limite
+   superior llega como `hasta_ts` exacto). Con alias `v` sirve para los
+   joins con `venta_detalles`. */
+const whereRango = (empresaId, desdeTs, hastaTs, opHasta = '<', alias = 'v') => {
+    const a = alias ? `${alias}.` : '';
+    return {
+        where: `${a}empresa_id = ? AND ${a}estado = 'EMITIDA' AND ${a}fecha_creacion >= ? AND ${a}fecha_creacion ${opHasta} ?`,
+        params: [empresaId, desdeTs, hastaTs]
+    };
+};
+
+/* Utilidad REAL del rango: precio de compra SNAPSHOT al vender
+   (`precio_compra_unitario`, migracion 0025) con fallback a `p.precio_compra`
+   para ventas antiguas o esquemas sin la columna. */
+const utilidadRango = async (empresaId, desdeTs, hastaTs, opHasta = '<') => {
+    const { where, params } = whereRango(empresaId, desdeTs, hastaTs, opHasta);
+    try {
+        const [rows] = await conexion.query(
+            `SELECT COALESCE(SUM(d.cantidad * (COALESCE(d.precio_unitario, 0) - COALESCE(d.precio_compra_unitario, p.precio_compra, 0))), 0) AS utilidad
+             FROM venta_detalles d
+             INNER JOIN ventas v ON v.id = d.venta_id
+             LEFT JOIN productos_producto p ON p.id = d.producto_id
+             WHERE ${where}`,
+            params
+        );
+        return Number(rows[0]?.utilidad || 0);
+    } catch {
+        const [rows] = await conexion.query(
+            `SELECT COALESCE(SUM(d.cantidad * (COALESCE(d.precio_unitario, 0) - COALESCE(p.precio_compra, 0))), 0) AS utilidad
+             FROM venta_detalles d
+             INNER JOIN ventas v ON v.id = d.venta_id
+             LEFT JOIN productos_producto p ON p.id = d.producto_id
+             WHERE ${where}`,
+            params
+        );
+        return Number(rows[0]?.utilidad || 0);
+    }
+};
+
+/* Totales del rango: facturas, ventas, IVA, ticket promedio y utilidad. */
+const totalesRango = async (empresaId, desdeTs, hastaTs, opHasta = '<') => {
+    const { where, params } = whereRango(empresaId, desdeTs, hastaTs, opHasta);
+    const [totales] = await conexion.query(
+        `SELECT COUNT(*) AS count, COALESCE(SUM(total), 0) AS total, COALESCE(SUM(iva), 0) AS iva
+         FROM ventas v WHERE ${where}`,
+        params
+    );
+    const count = Number(totales[0]?.count || 0);
+    const total = Number(totales[0]?.total || 0);
+    const utilidad = await utilidadRango(empresaId, desdeTs, hastaTs, opHasta);
+    return {
+        count,
+        total,
+        iva: Number(totales[0]?.iva || 0),
+        ticket_promedio: count ? Math.round((total / count) * 100) / 100 : 0,
+        utilidad: Math.round(utilidad * 100) / 100
+    };
+};
+
 /* P1.2: RESUMEN DEL DÍA para el punto de venta, calculado EN EL SERVIDOR.
    El panel ya no suma 100 filas en el cliente (con >100 ventas del día el
-   total salía recortado). Solo cuenta facturas EMITIDA. */
+   total salía recortado). Solo cuenta facturas EMITIDA.
+   ENRIQUECIDO (dashboard "Hoy"): IVA, ticket promedio, utilidad, anuladas,
+   devoluciones y el día ANTERIOR (para los deltas). Los campos viejos
+   (`fecha`, `total`, `count`, `por_metodo`) no cambian. */
 const resumenDia = async (empresaId, query = {}) => {
     const fecha = /^\d{4}-\d{2}-\d{2}$/.test(String(query.fecha || ''))
         ? String(query.fecha)
@@ -250,32 +315,79 @@ const resumenDia = async (empresaId, query = {}) => {
     const desdeTs = query.desde_ts ? String(query.desde_ts) : inicioDia(fecha);
     const hastaTs = query.hasta_ts ? String(query.hasta_ts) : finDia(fecha);
     const opHasta = query.hasta_ts ? '<=' : '<';
-    const rango = [empresaId, desdeTs, hastaTs];
-    const [totales] = await conexion.query(
-        `SELECT COUNT(*) AS count, COALESCE(SUM(total), 0) AS total
-         FROM ventas
-         WHERE empresa_id = ? AND estado = 'EMITIDA'
-           AND fecha_creacion >= ? AND fecha_creacion ${opHasta} ?`,
-        rango
-    );
+
+    const totales = await totalesRango(empresaId, desdeTs, hastaTs, opHasta);
+
+    const { where, params } = whereRango(empresaId, desdeTs, hastaTs, opHasta, '');
     const [metodos] = await conexion.query(
         `SELECT metodo_pago, COUNT(*) AS count, COALESCE(SUM(total), 0) AS total
          FROM ventas
-         WHERE empresa_id = ? AND estado = 'EMITIDA'
-           AND fecha_creacion >= ? AND fecha_creacion ${opHasta} ?
+         WHERE ${where}
          GROUP BY metodo_pago ORDER BY total DESC`,
-        rango
+        params
     );
+    /* ANULADAS del dia (informativas; NO suman al total). */
+    const [anuladas] = await conexion.query(
+        `SELECT COUNT(*) AS count, COALESCE(SUM(total), 0) AS total
+         FROM ventas
+         WHERE empresa_id = ? AND estado = 'ANULADA'
+           AND fecha_creacion >= ? AND fecha_creacion ${opHasta} ?`,
+        [empresaId, desdeTs, hastaTs]
+    );
+    /* DEVOLUCIONES aprobadas del dia (restan del efectivo esperado). */
+    let devoluciones = { count: 0, total: 0 };
+    try {
+        const [dev] = await conexion.query(
+            `SELECT COUNT(*) AS count, COALESCE(SUM(total), 0) AS total
+             FROM devoluciones
+             WHERE empresa_id = ? AND estado <> 'ANULADA'
+               AND fecha_creacion >= ? AND fecha_creacion ${opHasta} ?`,
+            [empresaId, desdeTs, hastaTs]
+        );
+        devoluciones = { count: Number(dev[0]?.count || 0), total: Number(dev[0]?.total || 0) };
+    } catch { /* tabla devoluciones aun no existe */ }
+
+    /* Dia ANTERIOR completo (para el delta "vs ayer" del dashboard). */
+    const ayerFecha = sumarDiasISO(fecha, -1);
+    const ayer = await totalesRango(empresaId, inicioDia(ayerFecha), finDia(ayerFecha), '<');
+    const [anuladasAyer] = await conexion.query(
+        `SELECT COUNT(*) AS count, COALESCE(SUM(total), 0) AS total
+         FROM ventas
+         WHERE empresa_id = ? AND estado = 'ANULADA'
+           AND fecha_creacion >= ? AND fecha_creacion < ?`,
+        [empresaId, inicioDia(ayerFecha), finDia(ayerFecha)]
+    );
+
     return {
         fecha,
-        total: Number(totales[0]?.total || 0),
-        count: Number(totales[0]?.count || 0),
+        total: totales.total,
+        count: totales.count,
         por_metodo: metodos.map((m) => ({
             metodo_pago: m.metodo_pago,
             count: Number(m.count),
             total: Number(m.total)
-        }))
+        })),
+        iva: totales.iva,
+        ticket_promedio: totales.ticket_promedio,
+        utilidad: totales.utilidad,
+        anuladas: {
+            count: Number(anuladas[0]?.count || 0),
+            total: Number(anuladas[0]?.total || 0)
+        },
+        devoluciones,
+        ayer: {
+            fecha: ayerFecha,
+            total: ayer.total,
+            count: ayer.count,
+            iva: ayer.iva,
+            ticket_promedio: ayer.ticket_promedio,
+            utilidad: ayer.utilidad,
+            anuladas: {
+                count: Number(anuladasAyer[0]?.count || 0),
+                total: Number(anuladasAyer[0]?.total || 0)
+            }
+        }
     };
 };
 
-module.exports = { dashboard, inventario, resumenDia };
+module.exports = { dashboard, inventario, resumenDia, totalesRango };

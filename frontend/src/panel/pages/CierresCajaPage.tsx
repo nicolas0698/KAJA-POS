@@ -13,7 +13,20 @@ import { useAuth } from '../store/auth';
    `fecha` + `fecha_creacion` tiene snapshot `cierre_ventas`. No se borran `ventas`.
    ========================================================================= */
 
-const TIPO_LABEL: Record<string, string> = { CIERRE: 'Cierre diario', ARQUEO: 'Arqueo' };
+const TIPO_LABEL: Record<string, string> = { CIERRE: 'Cierre de caja', ARQUEO: 'Arqueo' };
+
+/* "01/12 14:32 → 02/12 08:15" (o solo una de las dos si falta). */
+function rangoPeriodo(c: CierreCaja): string | null {
+  const corto = (iso: string) => {
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return String(iso);
+    return d.toLocaleString('es-CO', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+  };
+  const desde = c.periodo_desde ? corto(c.periodo_desde) : null;
+  const hasta = c.periodo_hasta ? corto(c.periodo_hasta) : null;
+  if (desde && hasta) return `${desde} → ${hasta}`;
+  return desde || hasta;
+}
 
 function money(v: number | string | null | undefined): string {
   return formatMoney(toNumber(v ?? 0));
@@ -59,7 +72,7 @@ function VentasDiscriminadas({ cierreId }: { cierreId: number }) {
     return <div className="px-4 py-4 text-sm text-red-300">No se pudieron cargar las ventas del cierre.</div>;
   }
   if (ventas.length === 0) {
-    return <div className="px-4 py-4 text-sm text-slate-500">Sin ventas registradas ese día.</div>;
+    return <div className="px-4 py-4 text-sm text-slate-500">Sin ventas en el periodo de este cierre.</div>;
   }
 
   return (
@@ -161,7 +174,8 @@ export function CierresCajaPage() {
       <div>
         <h1 className="text-2xl font-semibold text-white">Cierres de caja</h1>
         <p className="text-sm text-slate-400">
-          Cada cierre queda guardado con fecha y discrimina todas las ventas del día. No se borra nada.
+          Cada cierre cubre <b className="text-slate-200">todo lo vendido desde el cierre anterior</b> hasta el momento de
+          cerrar (no un día calendario) y guarda el snapshot de cada venta. No se borra nada.
         </p>
       </div>
 
@@ -175,7 +189,7 @@ export function CierresCajaPage() {
         <EmptyState
           icon="fa-lock"
           title="Sin cierres todavía"
-          description="Al cerrar caja (Cierre diario o Arqueo del día) aparecerá aquí cada cierre con fecha y sus ventas del día."
+          description="Al cerrar caja (Cerrar caja o Arqueo) aparecerá aquí cada cierre con su periodo y las ventas que cubrió."
         />
       ) : (
         <div className="space-y-3">
@@ -205,6 +219,13 @@ export function CierresCajaPage() {
                       {c.usuario_nombre ? ` · ${c.usuario_nombre}` : ''}
                       {c.notas ? ` · ${c.notas}` : ''}
                     </div>
+                    {/* Periodo cubierto (desde el cierre anterior hasta cerrar). */}
+                    {rangoPeriodo(c) ? (
+                      <div className="mt-1 text-[11px] text-slate-500" title="Ventas cubiertas por este cierre">
+                        <i className="fa-solid fa-clock-rotate-left mr-1" aria-hidden="true" />
+                        Periodo: {rangoPeriodo(c)}
+                      </div>
+                    ) : null}
                   </div>
                   <div className="flex items-center gap-3">
                     <strong className="text-lg tabular-nums text-white">{money(c.total_general)}</strong>
