@@ -1,4 +1,5 @@
 const conexion = require('../config/conexion');
+const Cierre = require('../models/cierre.model');
 const paginacion = require('../utils/paginacion');
 const { inicioDia, finDia, zonaSQL, hoyISO, sumarDiasISO } = require('../utils/fecha');
 
@@ -6,7 +7,7 @@ const dateFilter = (query, alias = 'v') => {
     const filters = [`${alias}.empresa_id = ?`];
     const params = [query.empresaId];
     /* Dia local con offset explicito (ver utils/fecha.js): la sesion de BD
-       puede estar en UTC y el corte de "hoy" se corria a las 19:00 (COT). */
+       puede estar en UTC y el corte de "hoy" se corría a las 19:00 (COT). */
     if (query.desde) { filters.push(`${alias}.fecha_creacion >= ?`); params.push(inicioDia(query.desde)); }
     if (query.hasta) { filters.push(`${alias}.fecha_creacion < ?`); params.push(finDia(query.hasta)); }
     return { where: filters.join(' AND '), params };
@@ -54,6 +55,13 @@ const kpisQuery = async (where, params) => {
 };
 
 const dashboard = async (empresaId, query = {}) => {
+    /* Si no hay rango de fechas, usar el periodo abierto desde el ultimo cierre. */
+    const tieneRango = query.desde && query.hasta;
+    if (!tieneRango) {
+        const { desde, hasta } = await Cierre.periodoAbierto(empresaId);
+        query.desde = desde.toISOString().slice(0, 10);
+        query.hasta = hasta.toISOString().slice(0, 10);
+    }
     const { where, params } = dateFilter({ ...query, empresaId });
 
     const kpisFinal = await kpisQuery(where, params);
@@ -237,7 +245,7 @@ const inventario = async (empresaId, query = {}) => {
 };
 
 /* -------------------------------------------------------------------------
-   TOTALES DE UN RANGO [desde, hasta) — helper compartido.
+   TOTALES DE UN RANGO [desde, aqui) — helper compartido.
    Cuenta SOLO facturas EMITIDA (las ANULADA se piden aparte, informativas).
    `opHasta`: '<' (semiabierto, el dia completo) o '<=' (cuando el limite
    superior llega como `hasta_ts` exacto). Con alias `v` sirve para los
@@ -305,17 +313,26 @@ const totalesRango = async (empresaId, desdeTs, hastaTs, opHasta = '<') => {
    devoluciones y el día ANTERIOR (para los deltas). Los campos viejos
    (`fecha`, `total`, `count`, `por_metodo`) no cambian. */
 const resumenDia = async (empresaId, query = {}) => {
+    let desdeTs, hastaTs, opHasta;
+    if (query.desde_ts) {
+        desdeTs = String(query.desde_ts);
+        hastaTs = String(query.hasta_ts);
+        opHasta = query.hasta_ts ? '<=' : '<';
+    } else {
+        /* Sin desde_ts: usar periodo abierto desde el ultimo cierre. */
+        const { desde, hasta } = await Cierre.periodoAbierto(empresaId);
+        desdeTs = String(desde);
+        hastaTs = String(hasta);
+        opHasta = '<';
+    }
+
     const fecha = /^\d{4}-\d{2}-\d{2}$/.test(String(query.fecha || ''))
         ? String(query.fecha)
         : hoyISO(); /* YYYY-MM-DD en la zona horaria del negocio (Intl). */
     /* Jornada: `desde_ts`/`hasta_ts` (timestamps exactos con offset) acotan a
        ventas POSTERIORES al ultimo cierre; sin ellos, dia completo.
-       El corte por dia va con offset explicito y `<` (dia completo hasta el
+       El corte por dia va con offset explicito y '<' (dia completo hasta el
        ultimo milisegundo) — ver utils/fecha.js. */
-    const desdeTs = query.desde_ts ? String(query.desde_ts) : inicioDia(fecha);
-    const hastaTs = query.hasta_ts ? String(query.hasta_ts) : finDia(fecha);
-    const opHasta = query.hasta_ts ? '<=' : '<';
-
     const totales = await totalesRango(empresaId, desdeTs, hastaTs, opHasta);
 
     const { where, params } = whereRango(empresaId, desdeTs, hastaTs, opHasta, '');
