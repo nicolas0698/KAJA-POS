@@ -150,7 +150,7 @@ export function InvoiceTicket({
                     key={item.id ?? `${item.nombre_producto}-${index}`}
                     className="border-t border-slate-800/80 text-slate-200"
                   >
-                    <td className="px-2 py-1.5">{item.nombre_producto || 'Producto'}</td>
+                    <td className="px-2 py-1.5">{item.nombre_producto || item.codigo || 'Producto'}</td>
                     <td className="px-2 py-1.5 text-center">{cantidad}</td>
                     <td className="px-2 py-1.5 text-right">{formatMoney(precio)}</td>
                     <td className="px-2 py-1.5 text-right font-semibold text-kaja-blue">

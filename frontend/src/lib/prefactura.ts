@@ -28,17 +28,27 @@ export function preventaToPrefactura(
     empresa_id?: number;
   } = {}
 ): Partial<Venta> {
+  const detallesPreventa = preventa?.detalles || [];
+  /* Los items locales pueden venir sin nombre/código (p. ej. el payload de la
+     API solo lleva id, cantidad y precio). Se completan desde los detalles
+     guardados de la preventa para que la prefactura SIEMPRE discrimine los
+     nombres de los productos. */
   const detallesBase: PreventaDetalle[] = opts.items
-    ? opts.items.map((it, idx) => ({
-        id: idx + 1,
-        producto_id: it.producto_id ?? null,
-        codigo: it.codigo || '',
-        nombre_producto: it.nombre_producto || '',
-        cantidad: Number(it.cantidad),
-        precio_unitario: Number(it.precio_unitario),
-        subtotal: Number((Number(it.precio_unitario) * Number(it.cantidad)).toFixed(2))
-      }))
-    : (preventa?.detalles || []);
+    ? opts.items.map((it, idx) => {
+        const guardado = it.producto_id != null
+          ? detallesPreventa.find((d) => Number(d.producto_id) === Number(it.producto_id))
+          : undefined;
+        return {
+          id: idx + 1,
+          producto_id: it.producto_id ?? null,
+          codigo: it.codigo || guardado?.codigo || '',
+          nombre_producto: it.nombre_producto || guardado?.nombre_producto || '',
+          cantidad: Number(it.cantidad),
+          precio_unitario: Number(it.precio_unitario),
+          subtotal: Number((Number(it.precio_unitario) * Number(it.cantidad)).toFixed(2))
+        };
+      })
+    : detallesPreventa;
 
   const mesaLabel = preventa?.mesa_nombre || (preventa?.mesa_numero != null ? `Mesa ${preventa.mesa_numero}` : 'Mesa');
   const numero = preventa?.numero_preventa || `PREF-${mesaLabel}`;

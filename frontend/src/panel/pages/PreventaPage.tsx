@@ -148,7 +148,7 @@ export function PreventaPage() {
       { ...preventa, subtotal, iva, total, iva_tasa: aplicarIva ? ivaTasa : 0, aplicar_iva: aplicarIva ? 1 : 0, detalles: items.map((i) => ({ id: i.producto_id, producto_id: i.producto_id, codigo: i.codigo, nombre_producto: i.nombre_producto, cantidad: i.cantidad, precio_unitario: i.precio_unitario, subtotal: i.precio_unitario * i.cantidad })) },
       empresa,
       cajeroLabel,
-      { items: payloadItems(), metodo_pago: metodoPago, caja: 'Caja principal', empresa_id: preventa.empresa_id }
+      { items: items.map((i) => ({ producto_id: i.producto_id, codigo: i.codigo, nombre_producto: i.nombre_producto, cantidad: i.cantidad, precio_unitario: i.precio_unitario })), metodo_pago: metodoPago, caja: 'Caja principal', empresa_id: preventa.empresa_id }
     );
     if (!ok) toast.warn('El navegador bloqueó la ventana de impresión. Habilita las ventanas emergentes.');
   };

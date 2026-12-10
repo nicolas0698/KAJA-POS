@@ -158,7 +158,7 @@ function buildInvoicePrintHtml(
           const cantidad = Number(item.cantidad || 1);
           return `
             <tr>
-              <td>${esc(item.nombre_producto || 'Producto')}</td>
+              <td>${esc(item.nombre_producto || item.codigo || 'Producto')}</td>
               <td style="text-align:center;">${cantidad}</td>
               <td style="text-align:right;">${formatMoney(precio)}</td>
               <td style="text-align:right;">${formatMoney(precio * cantidad)}</td>
@@ -311,7 +311,7 @@ function buildPosTicketHtml(
           const precio = Number(item.precio_unitario || 0);
           const cantidad = Number(item.cantidad || 1);
           return `<div class="item">
-            <div class="item-name">${esc(item.nombre_producto || 'Producto')}</div>
+            <div class="item-name">${esc(item.nombre_producto || item.codigo || 'Producto')}</div>
             <div class="item-line"><span>${cantidad} x ${formatMoney(precio)}</span><span>${formatMoney(precio * cantidad)}</span></div>
           </div>`;
         })
