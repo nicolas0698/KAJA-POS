@@ -35,7 +35,7 @@ Chart.register(
   Legend
 );
 
-const TIPOS = ['barras', 'linea', 'pastel', 'histograma', 'topProductos', 'caja'] as const;
+const TIPOS = ['barras', 'linea', 'pastel', 'histograma', 'topProductos', 'utilidad'] as const;
 type ChartType = (typeof TIPOS)[number];
 
 const TITULOS: Record<ChartType, { titulo: string; tag: string; desc: string }> = {
@@ -64,10 +64,10 @@ const TITULOS: Record<ChartType, { titulo: string; tag: string; desc: string }> 
     tag: 'Ranking',
     desc: 'Barras horizontales con los productos mas vendidos por unidades.'
   },
-  caja: {
-    titulo: 'Caja de stock',
-    tag: 'Cuartiles',
-    desc: 'Minimo, cuartiles y maximo de unidades en inventario.'
+  utilidad: {
+    titulo: 'Utilidad por producto',
+    tag: 'Rentabilidad',
+    desc: 'Ganancia real por producto (precio de venta menos costo de compra).'
   }
 };
 
@@ -1018,7 +1018,6 @@ function StatViewer({
   onOpenSales: () => void;
 }) {
   const [tipo, setTipo] = useState<ChartType>('barras');
-  const [auto, setAuto] = useState(false);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const chartRef = useRef<Chart | null>(null);
 
@@ -1028,38 +1027,25 @@ function StatViewer({
   const top = useMemo(() => data?.top_productos || [], [data]);
   const sinDatos = !categorias.length && !daily.length && !top.length;
 
+  /* Auto-rotado SIEMPRE ACTIVO: recorre los graficos cada 6 s. */
   useEffect(() => {
-    if (!auto) return;
     const timer = window.setInterval(() => {
       setTipo((actual) => TIPOS[(TIPOS.indexOf(actual) + 1) % TIPOS.length]);
     }, 6000);
     return () => window.clearInterval(timer);
-  }, [auto]);
+  }, []);
 
-  const boxplot = useMemo(() => {
-    const stocks = productos.map((p) => toNumber(p.stock)).sort((a, b) => a - b);
-    if (!stocks.length) return null;
-    const q = (p: number) => {
-      const index = (stocks.length - 1) * p;
-      const lower = Math.floor(index);
-      const upper = Math.ceil(index);
-      const weight = index - lower;
-      return stocks[lower] * (1 - weight) + stocks[upper] * weight;
-    };
-    return {
-      min: stocks[0],
-      q1: q(0.25),
-      mediana: q(0.5),
-      q3: q(0.75),
-      max: stocks[stocks.length - 1]
-    };
-  }, [productos]);
+  /* Utilidad por producto: de mayor a menor ganancia real. */
+  const porUtilidad = useMemo(
+    () => [...top].sort((a, b) => toNumber(b.utilidad) - toNumber(a.utilidad)).slice(0, 8),
+    [top]
+  );
 
   useEffect(() => {
     chartRef.current?.destroy();
     chartRef.current = null;
 
-    if (tipo === 'caja' || !canvasRef.current) return;
+    if (!canvasRef.current) return;
 
     const ctx = canvasRef.current.getContext('2d');
     if (!ctx) return;
@@ -1088,7 +1074,7 @@ const opciones: any = {
               const num = Number(v);
               if (!Number.isFinite(num)) return ctx.label ?? '';
               const label = ctx.dataset?.label ?? ctx.label ?? '';
-              const esMoneda = /vendid|total|ventas|valor|precio/i.test(String(label));
+              const esMoneda = /vendid|total|ventas|valor|precio|utilidad|ganancia|margen/i.test(String(label));
               const valor = esMoneda ? formatMoney(num) : formatNumber(num);
               return `${label}: ${valor}`;
             }
@@ -1231,11 +1217,54 @@ const opciones: any = {
       });
     }
 
+    if (tipo === 'utilidad') {
+      const labels = porUtilidad.map((p) => p.nombre);
+      chartRef.current = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels,
+          datasets: [
+            {
+              label: 'Utilidad',
+              data: porUtilidad.map((p) => toNumber(p.utilidad)),
+              backgroundColor: porUtilidad.map((p) => (toNumber(p.utilidad) < 0 ? '#f43f5e' : '#22c55e')),
+              borderRadius: 6,
+              barThickness: 14
+            }
+          ]
+        },
+        options: {
+          ...opciones,
+          indexAxis: 'y',
+          scales: {
+            x: {
+              ticks: {
+                color: '#94a3b8',
+                font: { size: 11 },
+                callback: (valor: any) => formatMoney(Number(valor))
+              },
+              grid: { color: 'rgba(148,163,184,0.08)' },
+              border: { color: 'rgba(148,163,184,0.15)' }
+            },
+            y: {
+              ticks: { color: '#cbd5e1', font: { size: 11 } },
+              grid: { display: false },
+              border: { color: 'rgba(148,163,184,0.15)' }
+            }
+          },
+          plugins: {
+            ...opciones.plugins,
+            legend: { display: false }
+          }
+        }
+      });
+    }
+
     return () => {
       chartRef.current?.destroy();
       chartRef.current = null;
     };
-  }, [tipo, categorias, daily, niveles, top]);
+  }, [tipo, categorias, daily, niveles, top, porUtilidad]);
 
   const info = TITULOS[tipo];
 
@@ -1248,18 +1277,13 @@ const opciones: any = {
             Stock {formatNumber(productos.reduce((s, p) => s + toNumber(p.stock), 0))} · Valor {formatMoney(productos.reduce((s, p) => s + toNumber(p.precio) * toNumber(p.stock), 0))} · {productos.length} productos
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => setAuto((v) => !v)}
-          className={`inline-flex items-center gap-2 rounded-xl border px-3 py-1.5 text-xs font-bold transition ${
-            auto
-              ? 'border-kaja-blue bg-kaja-blue/20 text-kaja-blue shadow-[0_0_12px_rgba(56,189,248,0.25)]'
-              : 'border-slate-700 bg-slate-900/60 text-slate-400 hover:text-white hover:border-slate-600'
-          }`}
-        >
-          <i className={`fa-solid ${auto ? 'fa-pause text-kaja-blue' : 'fa-play text-slate-400'} text-[10px]`} aria-hidden="true" />
-          <span>{auto ? 'Rotación activa' : 'Auto rotar'}</span>
-        </button>
+        <div className="inline-flex items-center gap-2 rounded-xl border border-kaja-blue/40 bg-kaja-blue/15 px-3 py-1.5 text-xs font-bold text-kaja-blue">
+          <span className="relative flex h-2 w-2">
+            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-kaja-blue opacity-70" />
+            <span className="relative inline-flex h-2 w-2 rounded-full bg-kaja-blue" />
+          </span>
+          Rotación automática activa
+        </div>
       </div>
 
       <div className="border-b border-slate-800/80 bg-slate-950/30 px-5 py-3">
@@ -1268,10 +1292,7 @@ const opciones: any = {
             <button
               key={t}
               type="button"
-              onClick={() => {
-                setAuto(false);
-                setTipo(t);
-              }}
+              onClick={() => setTipo(t)}
               className={`rounded-lg px-3 py-1 text-xs font-semibold capitalize transition-all ${
                 tipo === t
                   ? 'bg-kaja-yellow text-kaja-bg font-bold shadow-sm'
@@ -1296,10 +1317,8 @@ const opciones: any = {
             </span>
           </div>
 
-          {sinDatos && tipo !== 'caja' ? (
+          {sinDatos ? (
             <EmptyState title="Sin datos para graficar" description="Registra ventas y productos para ver el analisis." />
-          ) : tipo === 'caja' ? (
-            <BoxPlot values={boxplot} />
           ) : (
             <button type="button" onClick={onOpenSales} className="block h-[320px] w-full cursor-pointer">
               <canvas ref={canvasRef} />
@@ -1308,43 +1327,12 @@ const opciones: any = {
 
           <div className="mt-3 h-1 overflow-hidden rounded-full bg-slate-800">
             <div
-              key={`${tipo}-${auto}`}
+              key={tipo}
               className="h-full bg-kaja-blue"
-              style={auto ? { animation: 'kajaProgress 6s linear' } : { width: '100%', opacity: 0.25 }}
+              style={{ animation: 'kajaProgress 6s linear' }}
             />
           </div>
         </div>
-      </div>
-    </div>
-  );
-}
-
-function BoxPlot({ values }: { values: { min: number; q1: number; mediana: number; q3: number; max: number } | null }) {
-  if (!values) return <EmptyState title="Sin inventario suficiente" />;
-  const max = values.max || 1;
-  const pct = (v: number) => `${Math.max(0, Math.min(100, (v / max) * 100))}%`;
-
-  return (
-    <div className="py-10">
-      <div className="relative mx-auto h-16 max-w-xl">
-        <div className="absolute left-0 right-0 top-1/2 h-0.5 -translate-y-1/2 bg-slate-600" />
-        <div
-          className="absolute top-1/2 h-8 -translate-y-1/2 rounded-kaja border-2 border-kaja-blue bg-kaja-blue/20"
-          style={{ left: pct(values.q1), width: `calc(${pct(values.q3)} - ${pct(values.q1)})` }}
-        />
-        <div
-          className="absolute top-1/2 h-12 w-0.5 -translate-y-1/2 bg-kaja-yellow"
-          style={{ left: pct(values.mediana) }}
-        />
-        <div className="absolute top-1/2 h-3 w-0.5 -translate-y-1/2 bg-slate-500" style={{ left: '0%' }} />
-        <div className="absolute top-1/2 h-3 w-0.5 -translate-y-1/2 bg-slate-500" style={{ left: '100%' }} />
-      </div>
-      <div className="mt-4 grid grid-cols-5 gap-2 text-center text-[11px] text-slate-400">
-        <span>Min<br /><b className="text-white">{formatNumber(values.min)}</b></span>
-        <span>Q1<br /><b className="text-white">{formatNumber(values.q1)}</b></span>
-        <span>Mediana<br /><b className="text-white">{formatNumber(values.mediana)}</b></span>
-        <span>Q3<br /><b className="text-white">{formatNumber(values.q3)}</b></span>
-        <span>Max<br /><b className="text-white">{formatNumber(values.max)}</b></span>
       </div>
     </div>
   );
