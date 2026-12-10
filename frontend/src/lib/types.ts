@@ -332,6 +332,14 @@ export interface RolSistema {
 }
 
 export interface DashboardData {
+  /* Periodo real usado por el backend (desde el ultimo cierre cuando no se
+     envia un rango manual). `desde`/`hasta` son timestamps ISO exactos. */
+  periodo?: {
+    desde: string;
+    hasta: string;
+    desde_dia?: string;
+    hasta_dia?: string;
+  } | null;
   kpis: {
     facturas: number | string;
     ventas: number | string;
@@ -368,6 +376,9 @@ export interface DashboardData {
    son los nuevos del dashboard "Hoy"; los demás no cambian. */
 export interface ResumenDia {
   fecha: string;
+  /* Rango real calculado por el servidor y contra que se compara la delta. */
+  periodo?: { desde: string; hasta: string; desde_dia?: string; hasta_dia?: string };
+  comparacion?: 'dia_anterior' | 'periodo_anterior';
   total: number;
   count: number;
   por_metodo: Array<{ metodo_pago: string; count: number; total: number }>;
@@ -377,7 +388,7 @@ export interface ResumenDia {
   anuladas?: { count: number; total: number };
   devoluciones?: { count: number; total: number };
   ayer?: {
-    fecha: string;
+    fecha: string | null;
     total: number;
     count: number;
     iva?: number;

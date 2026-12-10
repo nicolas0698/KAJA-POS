@@ -16,7 +16,7 @@ import {
 } from 'chart.js';
 import { api } from '../../lib/api';
 import type { DashboardData, Producto, Venta } from '../../lib/types';
-import { formatDate, formatDateTime, formatMoney, formatNumber, todayISO, toISODate, toNumber } from '../../lib/format';
+import { formatDate, formatDateTime, formatMoney, formatNumber, toISODate, toNumber } from '../../lib/format';
 import { useAuth } from '../store/auth';
 import { Badge, Card, cn, EmptyState, Skeleton } from '../components/ui';
 import type { Section } from '../layout/Shell';
@@ -71,21 +71,14 @@ const TITULOS: Record<ChartType, { titulo: string; tag: string; desc: string }> 
   }
 };
 
-function ultimos30(): { desde: string; hasta: string } {
-  const hasta = todayISO();
-  /* Local, no UTC: con toISOString() a partir de ~19:00 COT el rango quedaba
-     invertido (desde > hasta) y el dashboard salia vacio por las tardes. */
-  const desde = toISODate(new Date(Date.now() - 29 * 24 * 60 * 60 * 1000));
-  return { desde, hasta };
-}
-
 export function DashboardPage({ onNavigate }: { onNavigate: (section: Section) => void }) {
   const { isGuest, can } = useAuth();
-  const inicial = ultimos30();
-
-  const [desde, setDesde] = useState(inicial.desde);
-  const [hasta, setHasta] = useState(inicial.hasta);
-  const [filtro, setFiltro] = useState(inicial);
+  /* Sin rango manual: el backend usa el periodo abierto desde el ULTIMO
+     CIERRE. Los inputs arrancan vacios y "Desde último cierre" limpia el
+     filtro; asi el dashboard y las facturas cuadran por periodo. */
+  const [desde, setDesde] = useState('');
+  const [hasta, setHasta] = useState('');
+  const [filtro, setFiltro] = useState<{ desde?: string; hasta?: string }>({});
   const [hora, setHora] = useState(() => new Date());
 
   useEffect(() => {
@@ -98,7 +91,7 @@ export function DashboardPage({ onNavigate }: { onNavigate: (section: Section) =
     queryFn: () => api.dashboard(filtro.desde, filtro.hasta, { comparar: true }),
     enabled: !isGuest,
     staleTime: 30_000,
-    /* El dashboard se refresca SOLO cada minuto (KPIs "Hoy", graficos y
+    /* El dashboard se refresca SOLO cada minuto (KPIs del periodo, graficos y
        actividad reciente) sin recargar la pagina. */
     refetchInterval: 60_000,
     retry: 1
@@ -125,15 +118,15 @@ export function DashboardPage({ onNavigate }: { onNavigate: (section: Section) =
   });
   const ventas: Venta[] = ventasQuery.data?.data || [];
 
-  /* RESUMEN DEL DÍA REAL (servidor, solo EMITIDA, hoy). */
-  const hoy = todayISO();
+  /* PERIODO ABIERTO (desde el ultimo cierre), calculado en el servidor y
+     solo con facturas EMITIDA. */
   const resumenDiaQuery = useQuery({
-    queryKey: ['sales', 'dashboard-resumen-dia', hoy],
-    queryFn: () => api.resumenDia(hoy),
+    queryKey: ['sales', 'dashboard-resumen-periodo'],
+    queryFn: () => api.resumenDia(),
     enabled: !isGuest,
     staleTime: 30_000,
-    /* "Hoy" se actualiza cada minuto: los deltas vs ayer y la operacion
-       del dia quedan frescos sin refrescar la pagina. */
+    /* El periodo abierto se actualiza cada minuto: los deltas vs el periodo
+       anterior quedan frescos sin refrescar la pagina. */
     refetchInterval: 60_000,
     retry: 1
   });
@@ -240,19 +233,23 @@ export function DashboardPage({ onNavigate }: { onNavigate: (section: Section) =
         </div>
       ) : null}
 
-      {/* KPIs DE HOY — resumen del dia calculado EN EL SERVIDOR, con delta
-          contra el dia anterior (`ayer`) para leer la tendencia de un vistazo. */}
+      {/* PERIODO ABIERTO — resumen calculado EN EL SERVIDOR desde el ultimo
+          cierre, con delta contra el periodo anterior de igual duracion. */}
       <div>
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-sm font-bold uppercase tracking-[0.16em] text-slate-400">
-            Hoy · {formatDate(resumenHoy?.fecha || hoy)}
+            {resumenHoy?.periodo
+              ? `Desde el último cierre · ${formatDate(resumenHoy.periodo.desde_dia || resumenHoy.periodo.desde)} → ${formatDate(resumenHoy.periodo.hasta_dia || resumenHoy.periodo.hasta)}`
+              : 'Desde el último cierre'}
           </h2>
           <span className="text-[11px] text-slate-500">
             {resumenDiaQuery.isLoading
               ? 'Calculando…'
-              : resumenHoy?.ayer?.fecha
-                ? `Comparado con ayer (${formatDate(resumenHoy.ayer.fecha)})`
-                : 'Comparado con ayer'}
+              : resumenHoy?.comparacion === 'periodo_anterior'
+                ? 'Comparado con el periodo anterior'
+                : resumenHoy?.ayer?.fecha
+                  ? `Comparado con ayer (${formatDate(resumenHoy.ayer.fecha)})`
+                  : 'Comparado con el periodo anterior'}
           </span>
         </div>
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
@@ -263,7 +260,7 @@ export function DashboardPage({ onNavigate }: { onNavigate: (section: Section) =
               <KpiCard
                 icono="fa-file-invoice"
                 tono="gold"
-                titulo="Facturas hoy"
+                titulo="Facturas del periodo"
                 valor={formatNumber(resumenHoy?.count)}
                 delta={deltaPct(resumenHoy?.count, resumenHoy?.ayer?.count)}
                 onClick={() => onNavigate('ventas')}
@@ -271,7 +268,7 @@ export function DashboardPage({ onNavigate }: { onNavigate: (section: Section) =
               <KpiCard
                 icono="fa-sack-dollar"
                 tono="blue"
-                titulo="Ventas hoy"
+                titulo="Ventas del periodo"
                 valor={formatMoney(resumenHoy?.total)}
                 delta={deltaPct(resumenHoy?.total, resumenHoy?.ayer?.total)}
                 onClick={() => onNavigate('ventas')}
@@ -279,7 +276,7 @@ export function DashboardPage({ onNavigate }: { onNavigate: (section: Section) =
               <KpiCard
                 icono="fa-receipt"
                 tono="gold"
-                titulo="Ticket promedio hoy"
+                titulo="Ticket promedio"
                 valor={formatMoney(resumenHoy?.ticket_promedio)}
                 delta={deltaPct(resumenHoy?.ticket_promedio, resumenHoy?.ayer?.ticket_promedio)}
                 onClick={() => onNavigate('ventas')}
@@ -287,7 +284,7 @@ export function DashboardPage({ onNavigate }: { onNavigate: (section: Section) =
               <KpiCard
                 icono="fa-chart-line"
                 tono="green"
-                titulo="Utilidad hoy"
+                titulo="Utilidad del periodo"
                 valor={formatMoney(resumenHoy?.utilidad)}
                 delta={deltaPct(resumenHoy?.utilidad, resumenHoy?.ayer?.utilidad)}
                 onClick={() => onNavigate('ventas')}
@@ -471,6 +468,13 @@ export function DashboardPage({ onNavigate }: { onNavigate: (section: Section) =
       {/* FILTROS */}
       <div className="kaja-panel flex flex-wrap items-end gap-3 p-4">
         <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={() => { setDesde(''); setHasta(''); setFiltro({}); }}
+            className="h-9 rounded-kaja border border-kaja-yellow/50 bg-kaja-yellow/10 px-3 text-xs font-semibold text-kaja-yellow hover:bg-kaja-yellow/20"
+          >
+            Desde último cierre
+          </button>
           {[
             { label: 'Hoy', dias: 0 },
             { label: 'Ayer', dias: 1 },
@@ -517,7 +521,7 @@ export function DashboardPage({ onNavigate }: { onNavigate: (section: Section) =
         </label>
         <button
           type="button"
-          onClick={() => setFiltro({ desde, hasta })}
+          onClick={() => setFiltro({ desde: desde || undefined, hasta: hasta || undefined })}
           className="h-10 rounded-kaja bg-kaja-yellow px-4 text-sm font-bold text-kaja-bg hover:bg-kaja-yellow-strong"
         >
           Filtrar
@@ -658,11 +662,11 @@ export function DashboardPage({ onNavigate }: { onNavigate: (section: Section) =
           onClick={() => onNavigate('ventas')}
           className="kaja-panel p-4 text-left transition hover:border-kaja-blue/60"
         >
-          <PanelHeader titulo="Operación de hoy" tag="Calculado en el servidor" />
+          <PanelHeader titulo="Operación del periodo" tag="Calculado en el servidor" />
           <div className="grid grid-cols-2 gap-2 text-sm">
-            <ResumenItem label="Ventas hoy" valor={formatMoney(resumenHoy?.total)} />
-            <ResumenItem label="Facturas hoy" valor={formatNumber(resumenHoy?.count)} />
-            <ResumenItem label="IVA hoy" valor={formatMoney(resumenHoy?.iva)} />
+            <ResumenItem label="Ventas del periodo" valor={formatMoney(resumenHoy?.total)} />
+            <ResumenItem label="Facturas del periodo" valor={formatNumber(resumenHoy?.count)} />
+            <ResumenItem label="IVA del periodo" valor={formatMoney(resumenHoy?.iva)} />
             <ResumenItem label="Ticket promedio" valor={formatMoney(resumenHoy?.ticket_promedio)} />
           </div>
 
@@ -691,7 +695,7 @@ export function DashboardPage({ onNavigate }: { onNavigate: (section: Section) =
                 ))}
               </div>
             ) : (
-              <p className="text-sm text-slate-400">Sin ventas de hoy aun.</p>
+              <p className="text-sm text-slate-400">Sin ventas en el periodo.</p>
             )}
           </div>
 
@@ -699,7 +703,7 @@ export function DashboardPage({ onNavigate }: { onNavigate: (section: Section) =
               efectivo esperado en caja. */}
           <div className="mt-3 grid grid-cols-2 gap-2 text-sm">
             <ResumenItem
-              label="Anuladas hoy"
+              label="Anuladas del periodo"
               valor={`${formatNumber(resumenHoy?.anuladas?.count)} · ${formatMoney(resumenHoy?.anuladas?.total)}`}
             />
             <ResumenItem
@@ -725,7 +729,7 @@ export function DashboardPage({ onNavigate }: { onNavigate: (section: Section) =
       </div>
 
       <p className="text-center text-[11px] text-slate-600">
-        Reporte del {formatDate(filtro.desde)} al {formatDate(filtro.hasta)}
+        Reporte del {formatDate(data?.periodo?.desde_dia || data?.periodo?.desde || filtro.desde)} al {formatDate(data?.periodo?.hasta_dia || data?.periodo?.hasta || filtro.hasta)}
       </p>
     </div>
   );

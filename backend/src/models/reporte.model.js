@@ -1,15 +1,27 @@
-﻿const conexion = require('../config/conexion');
+const conexion = require('../config/conexion');
 const Cierre = require('../models/cierre.model');
 const paginacion = require('../utils/paginacion');
-const { inicioDia, finDia, zonaSQL, hoyISO, sumarDiasISO } = require('../utils/fecha');
+const { inicioDia, finDia, zonaSQL, hoyISO, sumarDiasISO, esFechaISO } = require('../utils/fecha');
 
 const dateFilter = (query, alias = 'v') => {
     const filters = [`${alias}.empresa_id = ?`];
     const params = [query.empresaId];
-    /* Dia local con offset explicito (ver utils/fecha.js): la sesion de BD
-       puede estar en UTC y el corte de "hoy" se corrÃ­a a las 19:00 (COT). */
-    if (query.desde) { filters.push(`${alias}.fecha_creacion >= ?`); params.push(inicioDia(query.desde)); }
-    if (query.hasta) { filters.push(`${alias}.fecha_creacion < ?`); params.push(finDia(query.hasta)); }
+    /* Periodo EXACTO [desde_ts, hasta_ts] (p. ej. desde el ultimo cierre):
+       timestamps con offset, no dias. Evita re-incluir ventas que ya quedaron
+       cerradas el mismo dia del cierre. */
+    if (query.desde_ts) {
+        filters.push(`${alias}.fecha_creacion >= ?`);
+        params.push(query.desde_ts);
+        if (query.hasta_ts) {
+            filters.push(`${alias}.fecha_creacion <= ?`);
+            params.push(query.hasta_ts);
+        }
+    } else {
+        /* Dia local con offset explicito (ver utils/fecha.js): la sesion de BD
+           puede estar en UTC y el corte de "hoy" se corría a las 19:00 (COT). */
+        if (query.desde) { filters.push(`${alias}.fecha_creacion >= ?`); params.push(inicioDia(query.desde)); }
+        if (query.hasta) { filters.push(`${alias}.fecha_creacion < ?`); params.push(finDia(query.hasta)); }
+    }
     return { where: filters.join(' AND '), params };
 };
 
@@ -23,8 +35,8 @@ const kpisQuery = async (where, params) => {
     );
     /* Utilidad REAL: precio de compra SNAPSHOT al vender (d.precio_compra_unitario);
        fallback al precio_compra actual del producto para ventas antiguas.
-       RESILIENTE: si la columna `precio_compra_unitario` aÃºn no existe
-       (migraciÃ³n 0025 no aplicada), se usa `p.precio_compra`. */
+       RESILIENTE: si la columna `precio_compra_unitario` aún no existe
+       (migración 0025 no aplicada), se usa `p.precio_compra`. */
     let utilidadVentas;
     try {
         [utilidadVentas] = await conexion.query(
@@ -55,14 +67,30 @@ const kpisQuery = async (where, params) => {
 };
 
 const dashboard = async (empresaId, query = {}) => {
-    /* Si no hay rango de fechas, usar el periodo abierto desde el ultimo cierre. */
-    const tieneRango = query.desde && query.hasta;
+    /* Sin rango manual: usar el periodo abierto desde el ULTIMO CIERRE. Se
+       trabaja con timestamps exactos (desde_ts/hasta_ts) para no re-incluir
+       ventas anteriores al cierre que ocurrio el mismo dia. */
+    const q = { ...query, empresaId };
+    let periodo = null;
+    const tieneRango = Boolean(query.desde && query.hasta);
     if (!tieneRango) {
         const { desde, hasta } = await Cierre.periodoAbierto(empresaId);
-        query.desde = desde ? desde.toISOString().slice(0, 10) : new Date().toISOString().slice(0, 10);
-        query.hasta = hasta.toISOString().slice(0, 10);
+        const inicio = desde ? new Date(desde) : new Date(hasta);
+        const fin = new Date(hasta);
+        q.desde_ts = inicio.toISOString();
+        q.hasta_ts = fin.toISOString();
+        /* Dias (zona del negocio) solo para etiquetas y para rellenar el
+           grafico diario; el filtro real usa los timestamps. */
+        q.desde = hoyISO(inicio);
+        q.hasta = hoyISO(fin);
+        periodo = {
+            desde: q.desde_ts,
+            hasta: q.hasta_ts,
+            desde_dia: q.desde,
+            hasta_dia: q.hasta
+        };
     }
-    const { where, params } = dateFilter({ ...query, empresaId });
+    const { where, params } = dateFilter(q);
 
     const kpisFinal = await kpisQuery(where, params);
 
@@ -136,7 +164,7 @@ const dashboard = async (empresaId, query = {}) => {
          ORDER BY p.stock ASC, p.nombre LIMIT 10`,
         [empresaId]
     );
-    /* Stock crÃ­tico REAL total (no capado por el LIMIT 10 de `alertas`). */
+    /* Stock crítico REAL total (no capado por el LIMIT 10 de `alertas`). */
     const [criticalCount] = await conexion.query(
         `SELECT COUNT(*) AS total
          FROM productos_producto p
@@ -159,24 +187,36 @@ const dashboard = async (empresaId, query = {}) => {
     // Comparativa con el periodo anterior (misma duracion, inmediatamente antes)
     let kpisAnterior = null;
     if (query.comparar) {
-        const desde = new Date((query.desde || new Date().toISOString().slice(0, 10)) + 'T00:00:00');
-        const hasta = new Date((query.hasta || new Date().toISOString().slice(0, 10)) + 'T00:00:00');
-        const duracion = Math.max(1, Math.round((hasta - desde) / 86400000) + 1);
-        const prevHasta = new Date(desde.getTime() - 86400000);
-        const prevDesde = new Date(prevHasta.getTime() - (duracion - 1) * 86400000);
-        const prevQuery = {
-            ...query,
-            desde: prevDesde.toISOString().slice(0, 10),
-            hasta: prevHasta.toISOString().slice(0, 10)
-        };
-        const { where: pw, params: pp } = dateFilter({ ...prevQuery, empresaId });
+        let prevQuery;
+        if (q.desde_ts) {
+            const inicio = new Date(q.desde_ts).getTime();
+            const fin = new Date(q.hasta_ts).getTime();
+            const duracion = Math.max(1, fin - inicio);
+            prevQuery = {
+                empresaId,
+                desde_ts: new Date(inicio - duracion).toISOString(),
+                hasta_ts: new Date(inicio).toISOString()
+            };
+        } else {
+            const desde = new Date((q.desde || hoyISO()) + 'T00:00:00');
+            const hasta = new Date((q.hasta || hoyISO()) + 'T00:00:00');
+            const duracion = Math.max(1, Math.round((hasta - desde) / 86400000) + 1);
+            const prevHasta = new Date(desde.getTime() - 86400000);
+            const prevDesde = new Date(prevHasta.getTime() - (duracion - 1) * 86400000);
+            prevQuery = {
+                ...q,
+                desde: prevDesde.toISOString().slice(0, 10),
+                hasta: prevHasta.toISOString().slice(0, 10)
+            };
+        }
+        const { where: pw, params: pp } = dateFilter(prevQuery);
         kpisAnterior = await kpisQuery(pw, pp);
     }
 
     let ventasPorDia = daily;
-    if (query.desde && query.hasta) {
-        const inicio = new Date(`${query.desde}T00:00:00`);
-        const fin = new Date(`${query.hasta}T00:00:00`);
+    if (q.desde && q.hasta) {
+        const inicio = new Date(`${q.desde}T00:00:00`);
+        const fin = new Date(`${q.hasta}T00:00:00`);
         if (!Number.isNaN(inicio.getTime()) && !Number.isNaN(fin.getTime()) && inicio <= fin) {
             const mapa = new Map(daily.map((fila) => [String(fila.fecha).slice(0, 10), fila]));
             ventasPorDia = [];
@@ -193,6 +233,7 @@ const dashboard = async (empresaId, query = {}) => {
     }
 
     return {
+        periodo,
         kpis: kpisFinal,
         kpis_anterior: kpisAnterior,
         ventas_por_dia: ventasPorDia,
@@ -205,9 +246,9 @@ const dashboard = async (empresaId, query = {}) => {
 };
 
 const inventario = async (empresaId, query = {}) => {
-    /* P1.12: paginaciÃ³n validada con helper. Antes `Number('abc')` era NaN,
+    /* P1.12: paginación validada con helper. Antes `Number('abc')` era NaN,
        OFFSET NaN tumbar la consulta con un 500. */
-    /* `sinPaginacion` (exportaciÃ³n Excel "todo el inventario"): omite
+    /* `sinPaginacion` (exportación Excel "todo el inventario"): omite
        LIMIT/OFFSET y devuelve todas las filas. El endpoint paginado
        GET /reportes/inventario no cambia: sin el flag, `maximo: 100`. */
     const sinPaginacion = query.sinPaginacion === true
@@ -245,7 +286,7 @@ const inventario = async (empresaId, query = {}) => {
 };
 
 /* -------------------------------------------------------------------------
-   TOTALES DE UN RANGO [desde, aqui) â€” helper compartido.
+   TOTALES DE UN RANGO [desde, aqui) — helper compartido.
    Cuenta SOLO facturas EMITIDA (las ANULADA se piden aparte, informativas).
    `opHasta`: '<' (semiabierto, el dia completo) o '<=' (cuando el limite
    superior llega como `hasta_ts` exacto). Con alias `v` sirve para los
@@ -306,24 +347,34 @@ const totalesRango = async (empresaId, desdeTs, hastaTs, opHasta = '<') => {
     };
 };
 
-/* P1.2: RESUMEN DEL DÃA para el punto de venta, calculado EN EL SERVIDOR.
-   El panel ya no suma 100 filas en el cliente (con >100 ventas del dÃ­a el
-   total salÃ­a recortado). Solo cuenta facturas EMITIDA.
+/* P1.2: RESUMEN DEL DÍA para el punto de venta, calculado EN EL SERVIDOR.
+   El panel ya no suma 100 filas en el cliente (con >100 ventas del día el
+   total salía recortado). Solo cuenta facturas EMITIDA.
    ENRIQUECIDO (dashboard "Hoy"): IVA, ticket promedio, utilidad, anuladas,
-   devoluciones y el dÃ­a ANTERIOR (para los deltas). Los campos viejos
+   devoluciones y el día ANTERIOR (para los deltas). Los campos viejos
    (`fecha`, `total`, `count`, `por_metodo`) no cambian. */
 const resumenDia = async (empresaId, query = {}) => {
     let desdeTs, hastaTs, opHasta;
+    /* Prioridad: jornada exacta (desde_ts) > dia explicito (fecha) > periodo
+       abierto desde el ultimo cierre. Esto conserva el "resumen del dia"
+       clasico (y sus tests) y a la vez permite el periodo del dashboard. */
+    const esDiaExplicito = esFechaISO(query.fecha);
+    const usaPeriodo = !query.desde_ts && !esDiaExplicito;
     if (query.desde_ts) {
-        desdeTs = String(query.desde_ts);
-        hastaTs = String(query.hasta_ts);
+        desdeTs = new Date(query.desde_ts).toISOString();
+        hastaTs = query.hasta_ts ? new Date(query.hasta_ts).toISOString() : new Date().toISOString();
         opHasta = query.hasta_ts ? '<=' : '<';
-    } else {
-        /* Sin desde_ts: usar periodo abierto desde el ultimo cierre. */
-        const { desde, hasta } = await Cierre.periodoAbierto(empresaId);
-        desdeTs = desde ? String(desde) : new Date().toISOString().slice(0, 10);
-        hastaTs = String(hasta);
+    } else if (esDiaExplicito) {
+        const dia = String(query.fecha);
+        desdeTs = inicioDia(dia);
+        hastaTs = finDia(dia);
         opHasta = '<';
+    } else {
+        const { desde, hasta } = await Cierre.periodoAbierto(empresaId);
+        const inicio = desde ? new Date(desde) : new Date(hasta);
+        desdeTs = inicio.toISOString();
+        hastaTs = new Date(hasta).toISOString();
+        opHasta = '<=';
     }
 
     const fecha = /^\d{4}-\d{2}-\d{2}$/.test(String(query.fecha || ''))
@@ -332,7 +383,7 @@ const resumenDia = async (empresaId, query = {}) => {
     /* Jornada: `desde_ts`/`hasta_ts` (timestamps exactos con offset) acotan a
        ventas POSTERIORES al ultimo cierre; sin ellos, dia completo.
        El corte por dia va con offset explicito y '<' (dia completo hasta el
-       ultimo milisegundo) â€” ver utils/fecha.js. */
+       ultimo milisegundo) — ver utils/fecha.js. */
     const totales = await totalesRango(empresaId, desdeTs, hastaTs, opHasta);
 
     const { where, params } = whereRango(empresaId, desdeTs, hastaTs, opHasta, '');
@@ -364,19 +415,55 @@ const resumenDia = async (empresaId, query = {}) => {
         devoluciones = { count: Number(dev[0]?.count || 0), total: Number(dev[0]?.total || 0) };
     } catch { /* tabla devoluciones aun no existe */ }
 
-    /* Dia ANTERIOR completo (para el delta "vs ayer" del dashboard). */
-    const ayerFecha = sumarDiasISO(fecha, -1);
-    const ayer = await totalesRango(empresaId, inicioDia(ayerFecha), finDia(ayerFecha), '<');
-    const [anuladasAyer] = await conexion.query(
-        `SELECT COUNT(*) AS count, COALESCE(SUM(total), 0) AS total
-         FROM ventas
-         WHERE empresa_id = ? AND estado = 'ANULADA'
-           AND fecha_creacion >= ? AND fecha_creacion < ?`,
-        [empresaId, inicioDia(ayerFecha), finDia(ayerFecha)]
-    );
+    /* Comparativo: con el periodo abierto se compara contra el PERIODO
+       ANTERIOR de igual duracion (el "dia anterior" no tiene sentido si el
+       periodo abarca varios dias). Con un dia explicito se mantiene "vs ayer". */
+    let ayerFecha = null;
+    let comparacion = 'dia_anterior';
+    let ayer;
+    let anuladasAyerCount = 0;
+    let anuladasAyerTotal = 0;
+    if (usaPeriodo) {
+        comparacion = 'periodo_anterior';
+        const inicio = new Date(desdeTs).getTime();
+        const fin = new Date(hastaTs).getTime();
+        const duracion = Math.max(1, fin - inicio);
+        const prevInicio = new Date(inicio - duracion).toISOString();
+        const prevFin = new Date(inicio).toISOString();
+        ayer = await totalesRango(empresaId, prevInicio, prevFin, '<=');
+        const [anuladasAyer] = await conexion.query(
+            `SELECT COUNT(*) AS count, COALESCE(SUM(total), 0) AS total
+             FROM ventas
+             WHERE empresa_id = ? AND estado = 'ANULADA'
+               AND fecha_creacion >= ? AND fecha_creacion <= ?`,
+            [empresaId, prevInicio, prevFin]
+        );
+        anuladasAyerCount = Number(anuladasAyer[0]?.count || 0);
+        anuladasAyerTotal = Number(anuladasAyer[0]?.total || 0);
+    } else {
+        ayerFecha = sumarDiasISO(fecha, -1);
+        ayer = await totalesRango(empresaId, inicioDia(ayerFecha), finDia(ayerFecha), '<');
+        const [anuladasAyer] = await conexion.query(
+            `SELECT COUNT(*) AS count, COALESCE(SUM(total), 0) AS total
+             FROM ventas
+             WHERE empresa_id = ? AND estado = 'ANULADA'
+               AND fecha_creacion >= ? AND fecha_creacion < ?`,
+            [empresaId, inicioDia(ayerFecha), finDia(ayerFecha)]
+        );
+        anuladasAyerCount = Number(anuladasAyer[0]?.count || 0);
+        anuladasAyerTotal = Number(anuladasAyer[0]?.total || 0);
+    }
 
     return {
         fecha,
+        periodo: {
+            desde: desdeTs,
+            hasta: hastaTs,
+            /* Dias en la zona del negocio (para etiquetas sin desfase UTC). */
+            desde_dia: hoyISO(new Date(desdeTs)),
+            hasta_dia: hoyISO(new Date(hastaTs))
+        },
+        comparacion,
         total: totales.total,
         count: totales.count,
         por_metodo: metodos.map((m) => ({
@@ -400,8 +487,8 @@ const resumenDia = async (empresaId, query = {}) => {
             ticket_promedio: ayer.ticket_promedio,
             utilidad: ayer.utilidad,
             anuladas: {
-                count: Number(anuladasAyer[0]?.count || 0),
-                total: Number(anuladasAyer[0]?.total || 0)
+                count: anuladasAyerCount,
+                total: anuladasAyerTotal
             }
         }
     };
