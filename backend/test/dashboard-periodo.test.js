@@ -56,6 +56,18 @@ test('dashboard SIN rango toma el periodo desde el ULTIMO CIERRE', async () => {
     assert.equal(resumen.count, 1, 'resumen: solo lo posterior al cierre');
     assert.equal(resumen.total, 300);
     assert.equal(resumen.comparacion, 'periodo_anterior');
+
+    /* GRAFICO: las fechas deben ser 'YYYY-MM-DD' y el dia de la venta debe
+       traer sus datos (antes String(Date) daba "Wed Dec 09" y todo era 0). */
+    assert.ok(dashboard.ventas_por_dia.length >= 1, 'el grafico tiene dias');
+    for (const punto of dashboard.ventas_por_dia) {
+        assert.match(String(punto.fecha), /^\d{4}-\d{2}-\d{2}$/, 'fecha normalizada');
+    }
+    const diaVenta = dashboard.periodo.hasta_dia;
+    const punto = dashboard.ventas_por_dia.find((d) => d.fecha === diaVenta);
+    assert.ok(punto, `el grafico incluye el dia ${diaVenta}`);
+    assert.equal(Number(punto.facturas), 1, 'la venta posterior al cierre aparece en el grafico');
+    assert.equal(Number(punto.total), 300);
 });
 
 test('un rango manual sigue usando dias (compatibilidad)', async () => {

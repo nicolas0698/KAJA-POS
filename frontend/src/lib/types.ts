@@ -261,6 +261,17 @@ export interface FacturaCompraDetalle {
   subtotal: number | string;
 }
 
+export interface FacturaCompraImpacto {
+  producto_id: number;
+  codigo?: string | null;
+  nombre: string;
+  cantidad: number;
+  stock_antes: number;
+  stock_despues: number;
+  costo_antes: number;
+  costo_despues: number;
+}
+
 export interface FacturaCompra {
   id: number;
   empresa_id: number;
@@ -273,7 +284,11 @@ export interface FacturaCompra {
   total: number | string;
   notas: string | null;
   fecha_creacion: string;
+  unidades?: number;
+  lineas?: number;
   detalles?: FacturaCompraDetalle[];
+  impacto?: FacturaCompraImpacto[];
+  notificados_cajeros?: number;
 }
 
 export interface Turno {
@@ -447,5 +462,22 @@ export interface CierreVenta {
   total: number | string;
   estado: string;
   pagos_detalle?: string | null;
+  detalle_items?: string | null;
   creado_en: string;
+}
+
+export interface CierreVentaItem {
+  codigo?: string | null;
+  nombre_producto: string;
+  cantidad: number;
+  precio_unitario: number;
+  subtotal: number;
+}
+
+export interface CierreVentaItems {
+  cierre_id: number;
+  cierre_venta_id: number;
+  venta_id: number | null;
+  numero_factura: string;
+  items: CierreVentaItem[];
 }

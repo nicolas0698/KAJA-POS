@@ -118,6 +118,18 @@ test('factura de compra: aumenta stock, actualiza precio_compra, movimiento ENTR
     items: [{ producto_id: producto.id, cantidad: 5, precio: 1234 }]
   });
   assert.equal(r.items, 1);
+  assert.equal(r.unidades, 5, 'devuelve unidades totales');
+  assert.equal(r.detalles.length, 1, 'devuelve el detalle de la factura');
+  assert.equal(r.impacto.length, 1, 'devuelve el impacto en inventario');
+  assert.equal(Number(r.impacto[0].stock_antes), stockAntes);
+  assert.equal(Number(r.impacto[0].stock_despues), stockAntes + 5);
+  assert.equal(Number(r.impacto[0].costo_despues), 1234);
+
+  const listado = await FacturaCompra.listar(empresaId);
+  const fila = listado.find((f) => Number(f.id) === Number(r.id));
+  assert.ok(fila, 'la factura aparece en el historial');
+  assert.equal(Number(fila.unidades), 5, 'el historial trae unidades');
+  assert.equal(Number(fila.lineas), 1, 'el historial trae lineas');
 
   const despues = await pool.query('SELECT stock, precio_compra FROM productos_producto WHERE id=$1', [producto.id]);
   assert.equal(Number(despues.rows[0].stock), stockAntes + 5, 'aumenta stock');

@@ -21,7 +21,9 @@ import type {
   Usuario,
   Venta,
   VentaItemInput,
-  FacturaCompra
+  FacturaCompra,
+  FacturaCompraImpacto,
+  CierreVentaItems
 } from './types';
 import { guardarSnapshotProductos } from './offline/snapshot';
 
@@ -387,7 +389,7 @@ export const api = {
       notas?: string;
       items: Array<{ producto_id: number; cantidad: number; precio_compra?: number }>;
       empresa_id?: number | string | null;
-    }) => request<{ mensaje: string; data: { id?: number; numero_factura?: string; proveedor?: string | null; total?: number } }>('/compras', { method: 'POST', body: data }),
+    }) => request<{ mensaje: string; data: FacturaCompra & { impacto?: FacturaCompraImpacto[]; notificados_cajeros?: number } }>('/compras', { method: 'POST', body: data }),
     listar: (empresaId?: number | string | null) => request<{ data: FacturaCompra[] }>(`/compras${qs({ empresa_id: empresaId ?? undefined })}`),
     obtener: (id: number, empresaId?: number | string | null) => request<FacturaCompra>(`/compras/${id}${qs({ empresa_id: empresaId ?? undefined })}`)
   },
@@ -484,6 +486,9 @@ export const api = {
     ultimoCierre: () => request<{ data: Array<Record<string, unknown>> }>(`/caja${qs({ limit: 1, tipo: 'CIERRE' })}`),
     detalle: (id: number | string) => request<{ data: Record<string, unknown> }>(`/caja/${id}`),
     ventasCierre: (id: number | string) => request<{ data: Array<Record<string, unknown>> }>(`/caja/${id}/ventas`),
+    /* Items (productos/cantidades) de UNA venta del cierre. */
+    ventaItems: (cierreId: number | string, ventaId: number | string) =>
+      request<{ data: CierreVentaItems }>(`/caja/${cierreId}/ventas/${ventaId}/items`),
     arqueo: (params: { fecha?: string; base_inicial?: number; ingresos_efectivo?: number; egresos_efectivo?: number } = {}) =>
       request<{ data: Record<string, unknown> }>(`/caja/arqueo${qs(params)}`),
     guardarArqueo: (body: Record<string, unknown>) =>

@@ -1,7 +1,7 @@
 const conexion = require('../config/conexion');
 const Cierre = require('../models/cierre.model');
 const paginacion = require('../utils/paginacion');
-const { inicioDia, finDia, zonaSQL, hoyISO, sumarDiasISO, esFechaISO } = require('../utils/fecha');
+const { inicioDia, finDia, zonaSQL, hoyISO, sumarDiasISO, esFechaISO, diaISO } = require('../utils/fecha');
 
 const dateFilter = (query, alias = 'v') => {
     const filters = [`${alias}.empresa_id = ?`];
@@ -213,12 +213,15 @@ const dashboard = async (empresaId, query = {}) => {
         kpisAnterior = await kpisQuery(pw, pp);
     }
 
-    let ventasPorDia = daily;
+    /* `date` de PostgreSQL llega como Date: se normaliza a 'YYYY-MM-DD'
+       (String(Date) daba "Wed Dec 09" y el grafico quedaba en cero). */
+    const dailyNormalizado = daily.map((fila) => ({ ...fila, fecha: diaISO(fila.fecha) }));
+    let ventasPorDia = dailyNormalizado;
     if (q.desde && q.hasta) {
         const inicio = new Date(`${q.desde}T00:00:00`);
         const fin = new Date(`${q.hasta}T00:00:00`);
         if (!Number.isNaN(inicio.getTime()) && !Number.isNaN(fin.getTime()) && inicio <= fin) {
-            const mapa = new Map(daily.map((fila) => [String(fila.fecha).slice(0, 10), fila]));
+            const mapa = new Map(dailyNormalizado.map((fila) => [fila.fecha, fila]));
             ventasPorDia = [];
             for (let cursor = new Date(inicio); cursor <= fin; cursor.setDate(cursor.getDate() + 1)) {
                 const fecha = `${cursor.getFullYear()}-${String(cursor.getMonth() + 1).padStart(2, '0')}-${String(cursor.getDate()).padStart(2, '0')}`;

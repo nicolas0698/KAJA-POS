@@ -366,19 +366,66 @@ const registrarVentasCierre = async (cierreId, empresaId, { desde, hasta }, conn
         }
     } catch { /* esquema sin venta_pagos: pagos_detalle queda null */ }
 
+    /* Items (productos/cantidades) de las ventas del rango en UNA consulta.
+       Se guardan como snapshot JSON para ver el detalle de cada venta aunque
+       luego cambie el catalogo o se borre `venta_detalles`. */
+    const itemsPorVenta = new Map();
+    try {
+        const [items] = await conn.query(
+            `SELECT d.venta_id, d.codigo, d.nombre_producto, d.cantidad, d.precio_unitario, d.subtotal
+               FROM venta_detalles d
+               INNER JOIN ventas v ON v.id = d.venta_id
+              WHERE v.empresa_id = ? AND v.fecha_creacion >= ? AND v.fecha_creacion < ?
+              ORDER BY d.id ASC`,
+            rango
+        );
+        for (const it of items) {
+            const lista = itemsPorVenta.get(it.venta_id) || [];
+            lista.push({
+                codigo: it.codigo,
+                nombre_producto: it.nombre_producto,
+                cantidad: Number(it.cantidad) || 0,
+                precio_unitario: r2(it.precio_unitario),
+                subtotal: r2(it.subtotal)
+            });
+            itemsPorVenta.set(it.venta_id, lista);
+        }
+    } catch { /* esquema sin venta_detalles: detalle_items queda null */ }
+
+    /* Resiliencia de despliegue: si la migracion 0031 aun no se aplico
+       (MIGRATE_ON_BOOT=false en produccion), se inserta sin `detalle_items`
+       y el cierre sigue funcionando (el detalle cae a venta_detalles). */
+    let tieneDetalleItems = true;
+    try { await conn.query('SELECT detalle_items FROM cierre_ventas LIMIT 1'); }
+    catch { tieneDetalleItems = false; }
+
     for (const v of ventas) {
         const pagos = pagosPorVenta.get(v.venta_id) || [];
         const pagosDetalle = pagos.length ? JSON.stringify(pagos) : null;
+        const items = itemsPorVenta.get(v.venta_id) || [];
+        const detalleItems = items.length ? JSON.stringify(items) : null;
         const usuarioNombre = v.u_nombre || v.u_usuario || null;
-        await conn.query(
-            `INSERT INTO cierre_ventas (
-               cierre_id, empresa_id, venta_id, numero_factura, fecha_creacion, usuario_id, usuario_nombre,
-               caja, metodo_pago, subtotal, iva, total, estado, pagos_detalle
-             ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-            [cierreId, empresaId, v.venta_id ?? null, v.numero_factura, v.fecha_creacion ?? null, v.usuario_id ?? null,
-                usuarioNombre, v.caja ?? null, v.metodo_pago ?? null, r2(v.subtotal), r2(v.iva), r2(v.total),
-                v.estado || 'EMITIDA', pagosDetalle]
-        );
+        if (tieneDetalleItems) {
+            await conn.query(
+                `INSERT INTO cierre_ventas (
+                   cierre_id, empresa_id, venta_id, numero_factura, fecha_creacion, usuario_id, usuario_nombre,
+                   caja, metodo_pago, subtotal, iva, total, estado, pagos_detalle, detalle_items
+                 ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                [cierreId, empresaId, v.venta_id ?? null, v.numero_factura, v.fecha_creacion ?? null, v.usuario_id ?? null,
+                    usuarioNombre, v.caja ?? null, v.metodo_pago ?? null, r2(v.subtotal), r2(v.iva), r2(v.total),
+                    v.estado || 'EMITIDA', pagosDetalle, detalleItems]
+            );
+        } else {
+            await conn.query(
+                `INSERT INTO cierre_ventas (
+                   cierre_id, empresa_id, venta_id, numero_factura, fecha_creacion, usuario_id, usuario_nombre,
+                   caja, metodo_pago, subtotal, iva, total, estado, pagos_detalle
+                 ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                [cierreId, empresaId, v.venta_id ?? null, v.numero_factura, v.fecha_creacion ?? null, v.usuario_id ?? null,
+                    usuarioNombre, v.caja ?? null, v.metodo_pago ?? null, r2(v.subtotal), r2(v.iva), r2(v.total),
+                    v.estado || 'EMITIDA', pagosDetalle]
+            );
+        }
     }
     return ventas.length;
 };
@@ -394,6 +441,64 @@ const detalleVentas = async (cierreId, empresaId) => {
         [Math.trunc(Number(cierreId)) || 0, empresaId]
     );
     return rows;
+};
+
+/* Items de UNA venta del cierre: usa el snapshot `detalle_items` y, si no
+   existe (cierres previos a la migracion 0031), cae a `venta_detalles`. */
+const detalleItemsVenta = async (cierreId, empresaId, cierreVentaId) => {
+    const id = Math.trunc(Number(cierreVentaId)) || 0;
+    const cierre = Math.trunc(Number(cierreId)) || 0;
+    if (!id || !cierre) return null;
+
+    let fila = null;
+    try {
+        const [rows] = await conexion.query(
+            `SELECT id, venta_id, numero_factura, detalle_items FROM cierre_ventas
+              WHERE id = ? AND cierre_id = ? AND empresa_id = ? LIMIT 1`,
+            [id, cierre, empresaId]
+        );
+        fila = rows[0] || null;
+    } catch {
+        /* Columna `detalle_items` aun no existe (migracion pendiente). */
+        const [rows] = await conexion.query(
+            `SELECT id, venta_id, numero_factura FROM cierre_ventas
+              WHERE id = ? AND cierre_id = ? AND empresa_id = ? LIMIT 1`,
+            [id, cierre, empresaId]
+        );
+        fila = rows[0] || null;
+    }
+    if (!fila) return null;
+
+    let items = [];
+    if (fila.detalle_items) {
+        try { items = JSON.parse(fila.detalle_items); } catch { items = []; }
+    }
+    if (!Array.isArray(items) || !items.length) {
+        if (fila.venta_id != null) {
+            try {
+                const [det] = await conexion.query(
+                    `SELECT codigo, nombre_producto, cantidad, precio_unitario, subtotal
+                       FROM venta_detalles WHERE venta_id = ? ORDER BY id`,
+                    [fila.venta_id]
+                );
+                items = det;
+            } catch { items = []; }
+        }
+    }
+
+    return {
+        cierre_id: cierre,
+        cierre_venta_id: Number(fila.id),
+        venta_id: fila.venta_id ?? null,
+        numero_factura: fila.numero_factura,
+        items: (Array.isArray(items) ? items : []).map((it) => ({
+            codigo: it.codigo ?? null,
+            nombre_producto: it.nombre_producto ?? '',
+            cantidad: Number(it.cantidad) || 0,
+            precio_unitario: Number(it.precio_unitario) || 0,
+            subtotal: Number(it.subtotal) || 0
+        }))
+    };
 };
 
 /* Un cierre por id (y empresa). */
@@ -475,4 +580,4 @@ const eliminar = async ({ cierreId, empresaId, usuarioId = null, usuarioNombre =
     return { eliminado, id, empresaId, antes };
 };
 
-module.exports = { crear, listar, hoyISO, periodoAbierto, calcularArqueo, obtenerArqueo, guardarArqueo, registrarVentasCierre, detalleVentas, obtener, eliminar };
+module.exports = { crear, listar, hoyISO, periodoAbierto, calcularArqueo, obtenerArqueo, guardarArqueo, registrarVentasCierre, detalleVentas, detalleItemsVenta, obtener, eliminar };

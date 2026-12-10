@@ -84,6 +84,24 @@ const inicioDia = (fecha) => {
    incluye hasta el ultimo milisegundo del dia pedido). */
 const finDia = (fecha) => inicioDia(sumarDiasISO(esFechaISO(fecha) ? String(fecha) : hoyISO(), 1));
 
+/* Valor `date` de PostgreSQL -> 'YYYY-MM-DD'.
+   node-postgres entrega un `Date` (medianoche local) y hacer
+   `String(fecha).slice(0, 10)` producia "Wed Dec 09", que NUNCA coincidia
+   con los dias del eje del grafico (2026-12-09): por eso las barras salian
+   en cero. Acepta Date, 'YYYY-MM-DD' y texto ISO. */
+const diaISO = (valor) => {
+  if (valor == null) return '';
+  if (valor instanceof Date) {
+    if (Number.isNaN(valor.getTime())) return '';
+    return `${valor.getFullYear()}-${String(valor.getMonth() + 1).padStart(2, '0')}-${String(valor.getDate()).padStart(2, '0')}`;
+  }
+  const texto = String(valor).trim();
+  if (/^\d{4}-\d{2}-\d{2}/.test(texto)) return texto.slice(0, 10);
+  const fecha = new Date(texto);
+  if (Number.isNaN(fecha.getTime())) return texto.slice(0, 10);
+  return `${fecha.getFullYear()}-${String(fecha.getMonth() + 1).padStart(2, '0')}-${String(fecha.getDate()).padStart(2, '0')}`;
+};
+
 /* Nombre de zona para `AT TIME ZONE` (agrupaciones por dia en SQL). */
 const zonaSQL = () => {
   try {
@@ -94,4 +112,4 @@ const zonaSQL = () => {
   }
 };
 
-module.exports = { hoyISO, esFechaISO, zonaHoraria, inicioDia, finDia, sumarDiasISO, zonaSQL };
+module.exports = { hoyISO, esFechaISO, zonaHoraria, inicioDia, finDia, sumarDiasISO, zonaSQL, diaISO };

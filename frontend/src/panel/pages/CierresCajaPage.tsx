@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { Fragment, useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../lib/api';
 import type { CierreCaja, CierreVenta } from '../../lib/types';
@@ -10,7 +10,8 @@ import { useAuth } from '../store/auth';
    CIERRES DE CAJA — historial (panel izquierdo, sección `cierres-caja`).
    Cajero ve. SOLO ADMIN elimina cierre/arqueo (`DELETE /api/caja/:id`,
    `soloAdmin`, CAJERO 403; auditoría `CIERRE_ELIMINADO`). Cada cierre con
-   `fecha` + `fecha_creacion` tiene snapshot `cierre_ventas`. No se borran `ventas`.
+   `fecha` + `fecha_creacion` tiene snapshot `cierre_ventas` (con items).
+   No se borran `ventas`.
    ========================================================================= */
 
 const TIPO_LABEL: Record<string, string> = { CIERRE: 'Cierre de caja', ARQUEO: 'Arqueo' };
@@ -26,6 +27,21 @@ function rangoPeriodo(c: CierreCaja): string | null {
   const hasta = c.periodo_hasta ? corto(c.periodo_hasta) : null;
   if (desde && hasta) return `${desde} → ${hasta}`;
   return desde || hasta;
+}
+
+/* Duracion legible del periodo cubierto por el cierre. */
+function duracionPeriodo(c: CierreCaja): string | null {
+  if (!c.periodo_desde || !c.periodo_hasta) return null;
+  const desde = new Date(c.periodo_desde).getTime();
+  const hasta = new Date(c.periodo_hasta).getTime();
+  if (!Number.isFinite(desde) || !Number.isFinite(hasta) || hasta < desde) return null;
+  const minutos = Math.round((hasta - desde) / 60000);
+  const horas = Math.floor(minutos / 60);
+  if (horas >= 24) {
+    const dias = Math.floor(horas / 24);
+    return `${dias}d ${horas % 24}h`;
+  }
+  return horas > 0 ? `${horas}h ${minutos % 60}m` : `${minutos}m`;
 }
 
 function money(v: number | string | null | undefined): string {
@@ -53,13 +69,132 @@ function CierresCajaSkeleton() {
   );
 }
 
-function VentasDiscriminadas({ cierreId }: { cierreId: number }) {
+type FilaGrupo = { nombre: string; count: number; total: number };
+
+/* Totales por cajero / por caja (solo facturas EMITIDA). */
+function agruparVentas(ventas: CierreVenta[], campo: 'usuario_nombre' | 'caja'): FilaGrupo[] {
+  const mapa = new Map<string, FilaGrupo>();
+  for (const v of ventas) {
+    if (v.estado !== 'EMITIDA') continue;
+    const nombre = String(v[campo] || (campo === 'caja' ? 'Sin caja' : 'Sin cajero'));
+    const actual = mapa.get(nombre) || { nombre, count: 0, total: 0 };
+    actual.count += 1;
+    actual.total += toNumber(v.total);
+    mapa.set(nombre, actual);
+  }
+  return Array.from(mapa.values()).sort((a, b) => b.total - a.total);
+}
+
+function GrupoResumen({ titulo, filas }: { titulo: string; filas: FilaGrupo[] }) {
+  return (
+    <div className="rounded-kaja border border-slate-800/70 bg-slate-950/50 p-3">
+      <span className="mb-2 block text-[10px] font-bold uppercase tracking-wide text-slate-500">{titulo}</span>
+      {filas.length ? (
+        <div className="space-y-1.5 text-xs">
+          {filas.map((f) => (
+            <div key={f.nombre} className="flex items-center justify-between gap-2">
+              <span className="min-w-0 truncate text-slate-300">
+                {f.nombre} <span className="text-slate-600">· {f.count}</span>
+              </span>
+              <b className="shrink-0 tabular-nums text-white">{money(f.total)}</b>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <p className="text-xs text-slate-500">Sin datos.</p>
+      )}
+    </div>
+  );
+}
+
+/* Items de UNA venta del cierre (fila expandible). Se cargan bajo demanda. */
+function ItemsVenta({ cierreId, ventaCierreId, colSpan }: { cierreId: number; ventaCierreId: number; colSpan: number }) {
+  const q = useQuery({
+    queryKey: ['caja', 'venta-items', cierreId, ventaCierreId],
+    queryFn: () => api.caja.ventaItems(cierreId, ventaCierreId),
+    staleTime: 60_000
+  });
+  const items = q.data?.data?.items || [];
+
+  return (
+    <tr className="bg-slate-950/70">
+      <td colSpan={colSpan} className="px-4 py-3">
+        {q.isLoading ? (
+          <div className="flex items-center gap-2 text-xs text-slate-400">
+            <Spinner className="h-3.5 w-3.5" /> Cargando productos…
+          </div>
+        ) : q.isError ? (
+          <p className="text-xs text-red-300">No se pudo cargar el detalle de productos.</p>
+        ) : items.length === 0 ? (
+          <p className="text-xs text-slate-500">Esta venta no tiene detalle de productos (cierre anterior o venta sin ítems).</p>
+        ) : (
+          <div className="overflow-x-auto rounded border border-slate-800">
+            <table className="w-full min-w-[420px] text-[11px]">
+              <thead className="bg-slate-900 text-slate-400">
+                <tr>
+                  <th className="px-2 py-1.5 text-left">Producto</th>
+                  <th className="px-2 py-1.5 text-left">Código</th>
+                  <th className="px-2 py-1.5 text-right">Cantidad</th>
+                  <th className="px-2 py-1.5 text-right">Precio unit.</th>
+                  <th className="px-2 py-1.5 text-right">Subtotal</th>
+                </tr>
+              </thead>
+              <tbody>
+                {items.map((it, idx) => (
+                  <tr key={`${it.codigo || it.nombre_producto}-${idx}`} className="border-t border-slate-800">
+                    <td className="px-2 py-1.5 text-white">{it.nombre_producto}</td>
+                    <td className="px-2 py-1.5 text-slate-400">{it.codigo || '—'}</td>
+                    <td className="px-2 py-1.5 text-right tabular-nums">{it.cantidad}</td>
+                    <td className="px-2 py-1.5 text-right tabular-nums">{money(it.precio_unitario)}</td>
+                    <td className="px-2 py-1.5 text-right tabular-nums text-white">{money(it.subtotal)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </td>
+    </tr>
+  );
+}
+
+function VentasDiscriminadas({ cierre }: { cierre: CierreCaja }) {
+  const cierreId = Number(cierre.id);
+  const [abierta, setAbierta] = useState<number | null>(null);
   const q = useQuery({
     queryKey: ['caja', 'cierre-ventas', cierreId],
     queryFn: () => api.caja.ventasCierre(cierreId),
     staleTime: 30_000
   });
   const ventas = (q.data?.data || []) as unknown as CierreVenta[];
+
+  /* Resumen del cierre calculado desde el snapshot (solo EMITIDA suma). */
+  const resumen = useMemo(() => {
+    let emitidasCount = 0;
+    let emitidasTotal = 0;
+    let anuladasCount = 0;
+    let anuladasTotal = 0;
+    for (const v of ventas) {
+      if (v.estado === 'ANULADA') {
+        anuladasCount += 1;
+        anuladasTotal += toNumber(v.total);
+      } else {
+        emitidasCount += 1;
+        emitidasTotal += toNumber(v.total);
+      }
+    }
+    return {
+      emitidasCount,
+      emitidasTotal,
+      anuladasCount,
+      anuladasTotal,
+      ticketPromedio: emitidasCount ? emitidasTotal / emitidasCount : 0
+    };
+  }, [ventas]);
+
+  const porCajero = useMemo(() => agruparVentas(ventas, 'usuario_nombre'), [ventas]);
+  const porCaja = useMemo(() => agruparVentas(ventas, 'caja'), [ventas]);
+  const duracion = duracionPeriodo(cierre);
 
   if (q.isLoading) {
     return (
@@ -76,45 +211,73 @@ function VentasDiscriminadas({ cierreId }: { cierreId: number }) {
   }
 
   return (
-    <div className="max-h-[420px] overflow-auto border-t border-slate-800/60">
-      <table className="w-full min-w-[820px] border-collapse text-xs">
-        <thead className="sticky top-0 bg-slate-900/95 backdrop-blur">
-          <tr className="text-[10px] uppercase tracking-wide text-slate-400">
-            <th className="px-3 py-2 text-left">Factura</th>
-            <th className="px-3 py-2 text-left">Hora</th>
-            <th className="px-3 py-2 text-left">Cajero</th>
-            <th className="px-3 py-2 text-left">Caja</th>
-            <th className="px-3 py-2 text-left">Método</th>
-            <th className="px-3 py-2 text-left">Estado</th>
-            <th className="px-3 py-2 text-right">Subtotal</th>
-            <th className="px-3 py-2 text-right">IVA</th>
-            <th className="px-3 py-2 text-right">Total</th>
-          </tr>
-        </thead>
-        <tbody>
-          {ventas.map((v) => {
-            const anulada = v.estado === 'ANULADA';
-            return (
-              <tr key={v.id} className={`border-b border-slate-800/50 ${anulada ? 'opacity-60' : ''}`}>
-                <td className="px-3 py-1.5 font-semibold text-white">{v.numero_factura}</td>
-                <td className="px-3 py-1.5 text-slate-400">{v.fecha_creacion ? formatDateTime(v.fecha_creacion) : '—'}</td>
-                <td className="px-3 py-1.5 text-slate-300">{v.usuario_nombre || '—'}</td>
-                <td className="px-3 py-1.5 text-slate-400">{v.caja || '—'}</td>
-                <td className="px-3 py-1.5">
-                  {v.metodo_pago || '—'}
-                  {v.pagos_detalle ? <span className="ml-1 text-[10px] text-slate-500" title={pagosTitle(v.pagos_detalle)}>·mixto</span> : null}
-                </td>
-                <td className="px-3 py-1.5">
-                  <Badge tone={anulada ? 'red' : 'green'}>{anulada ? 'Anulada' : 'Emitida'}</Badge>
-                </td>
-                <td className="px-3 py-1.5 text-right tabular-nums">{money(v.subtotal)}</td>
-                <td className="px-3 py-1.5 text-right tabular-nums">{money(v.iva)}</td>
-                <td className="px-3 py-1.5 text-right font-semibold tabular-nums text-white">{money(v.total)}</td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
+    <div className="border-t border-slate-800/60">
+      {/* Resumen del periodo */}
+      <div className="grid grid-cols-2 gap-2 px-4 py-3 sm:grid-cols-4">
+        <Resumen titulo="Ticket promedio" valor={money(resumen.ticketPromedio)} />
+        <Resumen titulo="Facturas emitidas" valor={`${resumen.emitidasCount} · ${money(resumen.emitidasTotal)}`} tono="green" />
+        <Resumen titulo="Anuladas" valor={`${resumen.anuladasCount} · ${money(resumen.anuladasTotal)}`} tono={resumen.anuladasCount ? 'red' : 'white'} />
+        <Resumen titulo="Duración del periodo" valor={duracion || '—'} />
+      </div>
+
+      {/* Totales por cajero / por caja */}
+      <div className="grid gap-2 px-4 pb-3 lg:grid-cols-2">
+        <GrupoResumen titulo="Ventas por cajero" filas={porCajero} />
+        <GrupoResumen titulo="Ventas por caja" filas={porCaja} />
+      </div>
+
+      <div className="max-h-[460px] overflow-auto">
+        <table className="w-full min-w-[860px] border-collapse text-xs">
+          <thead className="sticky top-0 bg-slate-900/95 backdrop-blur">
+            <tr className="text-[10px] uppercase tracking-wide text-slate-400">
+              <th className="px-3 py-2 text-left">Factura</th>
+              <th className="px-3 py-2 text-left">Hora</th>
+              <th className="px-3 py-2 text-left">Cajero</th>
+              <th className="px-3 py-2 text-left">Caja</th>
+              <th className="px-3 py-2 text-left">Método</th>
+              <th className="px-3 py-2 text-left">Estado</th>
+              <th className="px-3 py-2 text-right">Subtotal</th>
+              <th className="px-3 py-2 text-right">IVA</th>
+              <th className="px-3 py-2 text-right">Total</th>
+            </tr>
+          </thead>
+          <tbody>
+            {ventas.map((v) => {
+              const anulada = v.estado === 'ANULADA';
+              const expandida = abierta === Number(v.id);
+              return (
+                <Fragment key={v.id}>
+                  <tr
+                    onClick={() => setAbierta(expandida ? null : Number(v.id))}
+                    className={`cursor-pointer border-b border-slate-800/50 transition hover:bg-white/5 ${anulada ? 'opacity-60' : ''}`}
+                    title="Ver productos de esta venta"
+                  >
+                    <td className="px-3 py-1.5 font-semibold text-white">
+                      <i className={`fa-solid fa-chevron-${expandida ? 'down' : 'right'} mr-1.5 text-[9px] text-slate-500`} aria-hidden="true" />
+                      {v.numero_factura}
+                      {v.venta_id == null ? <span className="ml-1 text-[10px] text-slate-500">(legacy)</span> : null}
+                    </td>
+                    <td className="px-3 py-1.5 text-slate-400">{v.fecha_creacion ? formatDateTime(v.fecha_creacion) : '—'}</td>
+                    <td className="px-3 py-1.5 text-slate-300">{v.usuario_nombre || '—'}</td>
+                    <td className="px-3 py-1.5 text-slate-400">{v.caja || '—'}</td>
+                    <td className="px-3 py-1.5">
+                      {v.metodo_pago || '—'}
+                      {v.pagos_detalle ? <span className="ml-1 text-[10px] text-slate-500" title={pagosTitle(v.pagos_detalle)}>·mixto</span> : null}
+                    </td>
+                    <td className="px-3 py-1.5">
+                      <Badge tone={anulada ? 'red' : 'green'}>{anulada ? 'Anulada' : 'Emitida'}</Badge>
+                    </td>
+                    <td className="px-3 py-1.5 text-right tabular-nums">{money(v.subtotal)}</td>
+                    <td className="px-3 py-1.5 text-right tabular-nums">{money(v.iva)}</td>
+                    <td className="px-3 py-1.5 text-right font-semibold tabular-nums text-white">{money(v.total)}</td>
+                  </tr>
+                  {expandida ? <ItemsVenta cierreId={cierreId} ventaCierreId={Number(v.id)} colSpan={9} /> : null}
+                </Fragment>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }
@@ -282,7 +445,7 @@ export function CierresCajaPage() {
                   )}
                 </div>
 
-                {abierto ? <VentasDiscriminadas cierreId={id} /> : null}
+                {abierto ? <VentasDiscriminadas cierre={c} /> : null}
               </Card>
             );
           })}

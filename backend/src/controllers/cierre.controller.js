@@ -97,6 +97,18 @@ const detalleVentas = async (req, res) => {
     }
 };
 
+const detalleItems = async (req, res) => {
+    try {
+        const empresaId = req.usuario?.empresa_id;
+        if (!empresaId) return res.status(400).json({ mensaje: 'Empresa no válida' });
+        const data = await Cierre.detalleItemsVenta(req.params.id, empresaId, req.params.ventaId);
+        if (!data) return res.status(404).json({ mensaje: 'Venta del cierre no encontrada' });
+        return res.json({ data });
+    } catch {
+        return res.status(500).json({ mensaje: 'No se pudo cargar el detalle de la venta' });
+    }
+};
+
 /* ELIMINAR cierre (admin; CAJERO no llega aquí). Auditoría `CIERRE_ELIMINADO`. */
 const eliminar = async (req, res) => {
     try {
@@ -117,4 +129,4 @@ const eliminar = async (req, res) => {
     }
 };
 
-module.exports = { crear, listar, arqueoPreview, guardarArqueo, detalle, detalleVentas, eliminar };
+module.exports = { crear, listar, arqueoPreview, guardarArqueo, detalle, detalleVentas, detalleItems, eliminar };

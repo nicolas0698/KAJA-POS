@@ -32,11 +32,15 @@ const crear = async ({ empresaId, usuarioId, proveedor = null, numeroFactura = n
 
         const ids = [...new Set(normalized.map((i) => i.id))];
         const [products] = await connection.query(
-            `SELECT id, codigo, nombre FROM productos_producto
+            `SELECT id, codigo, nombre, stock, precio_compra FROM productos_producto
              WHERE empresa_id = ? AND id IN (${ids.map(() => '?').join(', ')})`,
             [empresaId, ...ids]
         );
         const byId = new Map(products.map((p) => [Number(p.id), p]));
+        /* Estado previo por producto: permite devolver el IMPACTO real
+           (stock y costo antes -> despues) para el modal de confirmacion. */
+        const stockActual = new Map(products.map((p) => [Number(p.id), Number(p.stock) || 0]));
+        const costoActual = new Map(products.map((p) => [Number(p.id), Number(p.precio_compra) || 0]));
 
         const subtotalTotal = roundMoney(normalized.reduce((sum, i) => sum + roundMoney(i.precio * i.cantidad), 0));
         const numero = numeroFactura ? String(numeroFactura).slice(0, 60) : `COMPRA-${Date.now()}`;
@@ -49,15 +53,28 @@ const crear = async ({ empresaId, usuarioId, proveedor = null, numeroFactura = n
         );
         const facturaId = result.insertId;
 
+        const detalles = [];
+        const impacto = [];
         for (const item of normalized) {
             const prod = byId.get(item.id);
             if (!prod) throw new Error(`Producto #${item.id} no encontrado en esta empresa`);
             const subtotal = roundMoney(item.precio * item.cantidad);
-            await connection.query(
+            const precio = roundMoney(item.precio);
+            const [detalle] = await connection.query(
                 `INSERT INTO factura_compra_detalles (factura_compra_id, producto_id, codigo, nombre_producto, cantidad, precio_compra, subtotal)
                  VALUES (?, ?, ?, ?, ?, ?, ?)`,
-                [facturaId, prod.id, prod.codigo, prod.nombre, item.cantidad, roundMoney(item.precio), subtotal]
+                [facturaId, prod.id, prod.codigo, prod.nombre, item.cantidad, precio, subtotal]
             );
+            detalles.push({
+                id: detalle.insertId,
+                factura_compra_id: facturaId,
+                producto_id: prod.id,
+                codigo: prod.codigo,
+                nombre_producto: prod.nombre,
+                cantidad: item.cantidad,
+                precio_compra: precio,
+                subtotal
+            });
             /* AUMENTA INVENTARIO (movimiento ENTRADA) referenciando la compra. */
             await ajustarStock(connection, {
                 productoId: item.id, empresaId, delta: item.cantidad, tipo: 'ENTRADA',
@@ -66,8 +83,23 @@ const crear = async ({ empresaId, usuarioId, proveedor = null, numeroFactura = n
             /* ACTUALIZA precio_compra (costo); no toca precio de venta. */
             await connection.query(
                 'UPDATE productos_producto SET precio_compra = ? WHERE id = ? AND empresa_id = ?',
-                [roundMoney(item.precio), item.id, empresaId]
+                [precio, item.id, empresaId]
             );
+
+            const stockAntes = stockActual.get(item.id) ?? 0;
+            const costoAntes = costoActual.get(item.id) ?? 0;
+            impacto.push({
+                producto_id: item.id,
+                codigo: prod.codigo,
+                nombre: prod.nombre,
+                cantidad: item.cantidad,
+                stock_antes: stockAntes,
+                stock_despues: stockAntes + item.cantidad,
+                costo_antes: costoAntes,
+                costo_despues: precio
+            });
+            stockActual.set(item.id, stockAntes + item.cantidad);
+            costoActual.set(item.id, precio);
         }
 
         await connection.commit();
@@ -90,7 +122,22 @@ const crear = async ({ empresaId, usuarioId, proveedor = null, numeroFactura = n
             detalle: `Factura de compra ${numero} (${proveedor || 'sin proveedor'}) total ${subtotalTotal}; +stock`
         }).catch(() => {});
 
-        return { id: facturaId, numero_factura: numero, proveedor: proveedor || null, total: subtotalTotal, items: normalized.length, notificados_cajeros: cajeros.length };
+        const unidades = normalized.reduce((s, i) => s + i.cantidad, 0);
+        return {
+            id: facturaId,
+            numero_factura: numero,
+            proveedor: proveedor || null,
+            fecha_compra: fechaCompra || null,
+            notas: notas ? String(notas).slice(0, 255) : null,
+            subtotal: subtotalTotal,
+            iva: 0,
+            total: subtotalTotal,
+            items: normalized.length,
+            unidades,
+            detalles,
+            impacto,
+            notificados_cajeros: cajeros.length
+        };
     } catch (error) {
         await connection.rollback().catch(() => {});
         throw error;
@@ -101,7 +148,8 @@ const getById = async (id, empresaId) => {
     const [rows] = await conexion.query('SELECT * FROM facturas_compra WHERE id = ? AND empresa_id = ? LIMIT 1', [id, empresaId]);
     if (!rows[0]) return null;
     const [detalles] = await conexion.query('SELECT * FROM factura_compra_detalles WHERE factura_compra_id = ? ORDER BY id', [id]);
-    return { ...rows[0], detalles };
+    const unidades = detalles.reduce((s, d) => s + (Number(d.cantidad) || 0), 0);
+    return { ...rows[0], unidades, lineas: detalles.length, detalles };
 };
 
 const listar = async (empresaId) => {
@@ -109,7 +157,29 @@ const listar = async (empresaId) => {
         'SELECT * FROM facturas_compra WHERE empresa_id = ? ORDER BY fecha_creacion DESC, id DESC LIMIT 100',
         [empresaId]
     );
-    return rows;
+    if (!rows.length) return rows;
+    /* Unidades y lineas por factura en UNA consulta (sin N+1). */
+    const ids = rows.map((r) => Number(r.id));
+    const porFactura = new Map();
+    try {
+        const [agregados] = await conexion.query(
+            `SELECT factura_compra_id, SUM(cantidad) AS unidades, COUNT(*) AS lineas
+               FROM factura_compra_detalles
+              WHERE factura_compra_id IN (${ids.map(() => '?').join(', ')})
+              GROUP BY factura_compra_id`,
+            ids
+        );
+        for (const a of agregados) {
+            porFactura.set(Number(a.factura_compra_id), {
+                unidades: Number(a.unidades) || 0,
+                lineas: Number(a.lineas) || 0
+            });
+        }
+    } catch { /* sin detalle: la lista sigue funcionando */ }
+    return rows.map((r) => {
+        const agg = porFactura.get(Number(r.id)) || { unidades: 0, lineas: 0 };
+        return { ...r, ...agg };
+    });
 };
 
 module.exports = { crear, getById, listar };

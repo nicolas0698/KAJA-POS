@@ -179,7 +179,11 @@ export function DashboardPage({ onNavigate }: { onNavigate: (section: Section) =
   }, [productos]);
 
   const kpis = data?.kpis;
-  const kpisAnt = data?.kpis_anterior;
+  /* Salud del negocio (NO repite ventas/facturas/ticket del bloque de arriba). */
+  const ventasPeriodo = toNumber(kpis?.ventas);
+  const utilidadPeriodo = toNumber(kpis?.utilidad);
+  const margenPct = ventasPeriodo > 0 ? (utilidadPeriodo / ventasPeriodo) * 100 : 0;
+  const utilidadPorFactura = toNumber(kpis?.facturas) > 0 ? utilidadPeriodo / toNumber(kpis?.facturas) : 0;
   const deltaPct = (a: any, b: any) => {
     const x = Number(a); const y = Number(b);
     if (!Number.isFinite(x) || !Number.isFinite(y) || y === 0) return null;
@@ -294,47 +298,44 @@ export function DashboardPage({ onNavigate }: { onNavigate: (section: Section) =
         </div>
       </div>
 
-      {/* KPIs PRINCIPALES */}
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
-        <KpiCard
-          icono="fa-sack-dollar"
-          tono="blue"
-          titulo="Ventas del periodo"
-          valor={formatMoney(kpis?.ventas)}
-          delta={deltaPct(kpis?.ventas, kpisAnt?.ventas)}
-          onClick={() => onNavigate('ventas')}
-        />
-        <KpiCard
-          icono="fa-file-invoice"
-          tono="gold"
-          titulo="Facturas emitidas"
-          valor={formatNumber(kpis?.facturas)}
-          delta={deltaPct(kpis?.facturas, kpisAnt?.facturas)}
-          onClick={() => onNavigate('ventas')}
-        />
-        <KpiCard
-          icono="fa-receipt"
-          tono="gold"
-          titulo="Ticket promedio"
-          valor={formatMoney(kpis?.ticket_promedio)}
-          delta={deltaPct(kpis?.ticket_promedio, kpisAnt?.ticket_promedio)}
-          onClick={() => onNavigate('ventas')}
-        />
-        <KpiCard
-          icono="fa-boxes-stacked"
-          tono="red"
-          titulo="Valor inventario"
-          valor={formatMoney(inventario.valor)}
-          onClick={() => onNavigate('inventario')}
-        />
-        <KpiCard
-          icono="fa-chart-line"
-          tono="green"
-          titulo="Utilidad del periodo"
-          valor={formatMoney(kpis?.utilidad)}
-          delta={deltaPct(kpis?.utilidad, kpisAnt?.utilidad)}
-          onClick={() => onNavigate('ventas')}
-        />
+      {/* SALUD DEL NEGOCIO — costo, margen y catalogo del periodo. Asi no se
+          repiten Ventas/Facturas/Ticket/Utilidad del bloque "Desde el ultimo
+          cierre" (esas cifras viven SOLO alli). */}
+      <div>
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-sm font-bold uppercase tracking-[0.16em] text-slate-400">Salud del negocio</h2>
+          <span className="text-[11px] text-slate-500">Costo, rentabilidad y catalogo · periodo</span>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <KpiCard
+            icono="fa-coins"
+            tono="red"
+            titulo="Costo de ventas"
+            valor={formatMoney(kpis?.costo_total)}
+            onClick={() => onNavigate('ventas')}
+          />
+          <KpiCard
+            icono="fa-percent"
+            tono="green"
+            titulo="Margen de utilidad"
+            valor={`${margenPct.toFixed(1)}%`}
+            onClick={() => onNavigate('ventas')}
+          />
+          <KpiCard
+            icono="fa-hand-holding-dollar"
+            tono="blue"
+            titulo="Utilidad por factura"
+            valor={formatMoney(utilidadPorFactura)}
+            onClick={() => onNavigate('ventas')}
+          />
+          <KpiCard
+            icono="fa-boxes-stacked"
+            tono="gold"
+            titulo="Productos activos"
+            valor={formatNumber(inventario.activos)}
+            onClick={() => onNavigate('inventario')}
+          />
+        </div>
       </div>
 
       {/* CENTRO ESTADISTICO */}
@@ -662,16 +663,10 @@ export function DashboardPage({ onNavigate }: { onNavigate: (section: Section) =
           onClick={() => onNavigate('ventas')}
           className="kaja-panel p-4 text-left transition hover:border-kaja-blue/60"
         >
-          <PanelHeader titulo="Operación del periodo" tag="Calculado en el servidor" />
-          <div className="grid grid-cols-2 gap-2 text-sm">
-            <ResumenItem label="Ventas del periodo" valor={formatMoney(resumenHoy?.total)} />
-            <ResumenItem label="Facturas del periodo" valor={formatNumber(resumenHoy?.count)} />
-            <ResumenItem label="IVA del periodo" valor={formatMoney(resumenHoy?.iva)} />
-            <ResumenItem label="Ticket promedio" valor={formatMoney(resumenHoy?.ticket_promedio)} />
-          </div>
+          <PanelHeader titulo="Medios de pago del periodo" tag="Solo facturas emitidas" />
 
           {/* Desglose por medio de pago (solo facturas EMITIDA). */}
-          <div className="mt-3">
+          <div className="mt-1">
             <span className="mb-1.5 block text-[10px] font-extrabold uppercase tracking-[0.15em] text-slate-500">
               Por medio de pago
             </span>
@@ -699,9 +694,10 @@ export function DashboardPage({ onNavigate }: { onNavigate: (section: Section) =
             )}
           </div>
 
-          {/* Anuladas: informativas (NO suman). Devoluciones: restan del
-              efectivo esperado en caja. */}
-          <div className="mt-3 grid grid-cols-2 gap-2 text-sm">
+          {/* Informacion complementaria (IVA, anuladas, devoluciones): NO
+              repite los KPI del periodo. */}
+          <div className="mt-3 grid grid-cols-2 gap-2 text-sm sm:grid-cols-3">
+            <ResumenItem label="IVA del periodo" valor={formatMoney(resumenHoy?.iva)} />
             <ResumenItem
               label="Anuladas del periodo"
               valor={`${formatNumber(resumenHoy?.anuladas?.count)} · ${formatMoney(resumenHoy?.anuladas?.total)}`}

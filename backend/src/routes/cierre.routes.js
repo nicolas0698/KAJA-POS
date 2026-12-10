@@ -38,6 +38,7 @@ router.get('/arqueo', requirePermission('VENTA_VER'), controller.arqueoPreview);
 router.post('/arqueo', soloAdmin, controller.guardarArqueo);
 router.post('/', puedeCerrarCaja, controller.crear);
 /* Historial: detalle de un cierre + ventas discriminadas (después de /arqueo). */
+router.get('/:id/ventas/:ventaId/items', requirePermission('VENTA_VER'), controller.detalleItems);
 router.get('/:id/ventas', requirePermission('VENTA_VER'), controller.detalleVentas);
 router.get('/:id', requirePermission('VENTA_VER'), controller.detalle);
 /* ELIMINAR (admin): cierre diario o arqueo; NO cajero; auditoría. */
