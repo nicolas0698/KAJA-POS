@@ -7,6 +7,7 @@ import { exportInvoiceCsv, invoiceNumber, printInvoice } from '../../lib/invoice
 import { useAuth } from '../store/auth';
 import { Badge, Button, Modal, Spinner, useToast } from '../components/ui';
 import { InvoiceTicket } from '../components/InvoiceTicket';
+import { PrintFormatSelect } from '../components/PrintFormatSelect';
 import { ReporteFacturas } from './ReporteFacturas';
 
 /* =========================================================================
@@ -114,7 +115,7 @@ export function ReporteFacturasPage() {
   };
 
   const imprimir = (venta: Partial<Venta>) => {
-    if (!printInvoice(venta, empresa, usuarioLabel)) {
+    if (!printInvoice(venta, empresa, usuarioLabel, { documento: 'FACTURA' })) {
       toast.warn('El navegador bloqueó la ventana de impresión. Habilita las ventanas emergentes.');
     }
   };
@@ -171,6 +172,7 @@ export function ReporteFacturasPage() {
         footer={
           factura ? (
             <>
+              <PrintFormatSelect />
               <Button variant="secondary" onClick={() => imprimir(factura)}>
                 <i className="fa-solid fa-print text-kaja-yellow" aria-hidden="true" /> Imprimir / PDF
               </Button>

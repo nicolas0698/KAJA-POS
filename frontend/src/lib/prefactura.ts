@@ -1,7 +1,7 @@
 /* PREFACTURA (proforma) DE MESA — antes de cerrar, sin stock ni factura.
    Reutiliza printInvoice/InvoiceTicket. `estado='PREFACTURA'`. */
 import type { Empresa, Preventa, PreventaDetalle, Venta, VentaDetalle } from './types';
-import { printInvoice } from './invoice';
+import { printInvoice, type InvoicePrintFormat } from './invoice';
 
 /** Detalle de preventa -> VentaDetalle. */
 export function preventaDetalleToVentaDetalle(d: PreventaDetalle, ventaId = 0): VentaDetalle {
@@ -54,7 +54,7 @@ export function preventaToPrefactura(
     iva: Number(preventa?.iva ?? 0),
     iva_tasa: Number(preventa?.iva_tasa ?? 0),
     total: Number(preventa?.total ?? 0),
-    estado: 'EMITIDA', // se sobreescribe a PREFACTURA en printPrefactura
+    estado: 'EMITIDA', // el título/leyenda de prefactura lo controla `documento`
     fecha_creacion: preventa?.fecha_creacion || new Date().toISOString(),
     detalles: detallesBase.map((d) => preventaDetalleToVentaDetalle(d)),
     /* `Pago`. */
@@ -73,10 +73,23 @@ export function printPrefactura(
   preventa: Partial<Preventa> | null | undefined,
   empresa: Empresa | null | undefined,
   cajero = 'Usuario',
-  opts: Parameters<typeof preventaToPrefactura>[1] = {}
+  opts: Parameters<typeof preventaToPrefactura>[1] = {},
+  printOpts: { formato?: InvoicePrintFormat } = {}
 ): boolean {
   const preview = preventaToPrefactura(preventa, opts);
-  preview.estado = 'EMITIDA'; // no afecta; título lo controla `numero_factura`
   preview.numero_factura = `PREFACTURA-${preventa?.numero_preventa || `MESA${preventa?.mesa_numero ?? ''}`}`;
-  return printInvoice(preview, empresa, cajero);
+  /* Evita imprimir "Mesa: Mesa 3": si el nombre ya trae el prefijo, se quita. */
+  const mesaNombre = preventa?.mesa_nombre?.trim();
+  const mesa = mesaNombre
+    ? mesaNombre.replace(/^mesa\s+/i, '')
+    : preventa?.mesa_numero != null
+      ? String(preventa.mesa_numero)
+      : undefined;
+  /* `documento: 'PREFACTURA'` controla el título, la leyenda y que no se
+     impriman resolución/CUFE: la prefactura no es un documento fiscal. */
+  return printInvoice(preview, empresa, cajero, {
+    documento: 'PREFACTURA',
+    mesa,
+    formato: printOpts.formato
+  });
 }

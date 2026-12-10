@@ -8,6 +8,7 @@ import { useProducts } from '../hooks/useInventario';
 import { useAuth } from '../store/auth';
 import { Badge, Button, Modal, Select, Spinner, useToast } from '../components/ui';
 import { InvoiceTicket } from '../components/InvoiceTicket';
+import { PrintFormatSelect } from '../components/PrintFormatSelect';
 import { printPrefactura } from '../../lib/prefactura';
 import { printInvoice } from '../../lib/invoice';
 import type { Venta } from '../../lib/types';
@@ -363,6 +364,7 @@ export function PreventaPage() {
             </button>
 
             <div className="mt-3 grid gap-2">
+              <PrintFormatSelect className="justify-center" />
               <Button variant="secondary" loading={guardando} disabled={!puedeCrear} onClick={() => void guardar()}>Guardar (no descuenta stock)</Button>
               <Button variant="secondary" disabled={items.length === 0} onClick={imprimirPrefactura}>
                 <i className="fa-solid fa-print" aria-hidden="true" /> Imprimir prefactura
@@ -483,6 +485,7 @@ export function PreventaPage() {
       {/* FACTURA EN PANTALLA tras cerrar */}
       <Modal open={facturaOpen} title="Factura generada" onClose={() => setFacturaOpen(false)} size="lg"
         footer={<>
+          <PrintFormatSelect />
           <Button variant="secondary" onClick={imprimirVenta}><i className="fa-solid fa-print" aria-hidden="true" /> Imprimir / PDF</Button>
           <Button variant="gold" onClick={() => setFacturaOpen(false)}>Cerrar</Button>
         </>}>

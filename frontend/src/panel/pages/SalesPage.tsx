@@ -15,6 +15,7 @@ import { useCierreCaja, useUltimoCierre, fechaUltimoCierre } from '../hooks/useC
 import { useAuth } from '../store/auth';
 import { Button, Modal, Select, Spinner, useToast } from '../components/ui';
 import { InvoiceTicket } from '../components/InvoiceTicket';
+import { PrintFormatSelect } from '../components/PrintFormatSelect';
 import { ArqueoModal } from '../components/ArqueoModal';
 import type { Section } from '../layout/Shell';
 import { encolarVenta, resumenColaHoy, suscribirCola, type VentaOffline } from '../../lib/offline/cola';
@@ -684,7 +685,7 @@ export function SalesPage({ onNavigate }: { onNavigate?: (section: Section) => v
   };
 
   const imprimirFactura = (factura: Partial<Venta>) => {
-    if (!printInvoice(factura, empresa, cajeroLabel)) {
+    if (!printInvoice(factura, empresa, cajeroLabel, { documento: 'FACTURA' })) {
       toast.warn(
         'El navegador bloqueó la ventana de impresión. Habilita las ventanas emergentes.'
       );
@@ -766,6 +767,7 @@ export function SalesPage({ onNavigate }: { onNavigate?: (section: Section) => v
             <i className="fa-solid fa-file-excel text-emerald-300" aria-hidden="true" /> Exportar
             Excel
           </Button>
+          <PrintFormatSelect />
           <Button
             variant="secondary"
             size="sm"
@@ -1426,6 +1428,7 @@ export function SalesPage({ onNavigate }: { onNavigate?: (section: Section) => v
         footer={
           ultimaFactura ? (
             <>
+              <PrintFormatSelect />
               <Button variant="secondary" onClick={() => imprimirFactura(ultimaFactura)}>
                 <i className="fa-solid fa-print text-kaja-yellow" aria-hidden="true" /> Imprimir /
                 PDF
