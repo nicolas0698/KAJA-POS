@@ -1,4 +1,4 @@
-const conexion = require('../config/conexion');
+﻿const conexion = require('../config/conexion');
 const Cierre = require('../models/cierre.model');
 const paginacion = require('../utils/paginacion');
 const { inicioDia, finDia, zonaSQL, hoyISO, sumarDiasISO } = require('../utils/fecha');
@@ -7,7 +7,7 @@ const dateFilter = (query, alias = 'v') => {
     const filters = [`${alias}.empresa_id = ?`];
     const params = [query.empresaId];
     /* Dia local con offset explicito (ver utils/fecha.js): la sesion de BD
-       puede estar en UTC y el corte de "hoy" se corría a las 19:00 (COT). */
+       puede estar en UTC y el corte de "hoy" se corrÃ­a a las 19:00 (COT). */
     if (query.desde) { filters.push(`${alias}.fecha_creacion >= ?`); params.push(inicioDia(query.desde)); }
     if (query.hasta) { filters.push(`${alias}.fecha_creacion < ?`); params.push(finDia(query.hasta)); }
     return { where: filters.join(' AND '), params };
@@ -23,8 +23,8 @@ const kpisQuery = async (where, params) => {
     );
     /* Utilidad REAL: precio de compra SNAPSHOT al vender (d.precio_compra_unitario);
        fallback al precio_compra actual del producto para ventas antiguas.
-       RESILIENTE: si la columna `precio_compra_unitario` aún no existe
-       (migración 0025 no aplicada), se usa `p.precio_compra`. */
+       RESILIENTE: si la columna `precio_compra_unitario` aÃºn no existe
+       (migraciÃ³n 0025 no aplicada), se usa `p.precio_compra`. */
     let utilidadVentas;
     try {
         [utilidadVentas] = await conexion.query(
@@ -59,7 +59,7 @@ const dashboard = async (empresaId, query = {}) => {
     const tieneRango = query.desde && query.hasta;
     if (!tieneRango) {
         const { desde, hasta } = await Cierre.periodoAbierto(empresaId);
-        query.desde = desde.toISOString().slice(0, 10);
+        query.desde = desde ? desde.toISOString().slice(0, 10) : new Date().toISOString().slice(0, 10);
         query.hasta = hasta.toISOString().slice(0, 10);
     }
     const { where, params } = dateFilter({ ...query, empresaId });
@@ -136,7 +136,7 @@ const dashboard = async (empresaId, query = {}) => {
          ORDER BY p.stock ASC, p.nombre LIMIT 10`,
         [empresaId]
     );
-    /* Stock crítico REAL total (no capado por el LIMIT 10 de `alertas`). */
+    /* Stock crÃ­tico REAL total (no capado por el LIMIT 10 de `alertas`). */
     const [criticalCount] = await conexion.query(
         `SELECT COUNT(*) AS total
          FROM productos_producto p
@@ -205,9 +205,9 @@ const dashboard = async (empresaId, query = {}) => {
 };
 
 const inventario = async (empresaId, query = {}) => {
-    /* P1.12: paginación validada con helper. Antes `Number('abc')` era NaN,
+    /* P1.12: paginaciÃ³n validada con helper. Antes `Number('abc')` era NaN,
        OFFSET NaN tumbar la consulta con un 500. */
-    /* `sinPaginacion` (exportación Excel "todo el inventario"): omite
+    /* `sinPaginacion` (exportaciÃ³n Excel "todo el inventario"): omite
        LIMIT/OFFSET y devuelve todas las filas. El endpoint paginado
        GET /reportes/inventario no cambia: sin el flag, `maximo: 100`. */
     const sinPaginacion = query.sinPaginacion === true
@@ -245,7 +245,7 @@ const inventario = async (empresaId, query = {}) => {
 };
 
 /* -------------------------------------------------------------------------
-   TOTALES DE UN RANGO [desde, aqui) — helper compartido.
+   TOTALES DE UN RANGO [desde, aqui) â€” helper compartido.
    Cuenta SOLO facturas EMITIDA (las ANULADA se piden aparte, informativas).
    `opHasta`: '<' (semiabierto, el dia completo) o '<=' (cuando el limite
    superior llega como `hasta_ts` exacto). Con alias `v` sirve para los
@@ -306,11 +306,11 @@ const totalesRango = async (empresaId, desdeTs, hastaTs, opHasta = '<') => {
     };
 };
 
-/* P1.2: RESUMEN DEL DÍA para el punto de venta, calculado EN EL SERVIDOR.
-   El panel ya no suma 100 filas en el cliente (con >100 ventas del día el
-   total salía recortado). Solo cuenta facturas EMITIDA.
+/* P1.2: RESUMEN DEL DÃA para el punto de venta, calculado EN EL SERVIDOR.
+   El panel ya no suma 100 filas en el cliente (con >100 ventas del dÃ­a el
+   total salÃ­a recortado). Solo cuenta facturas EMITIDA.
    ENRIQUECIDO (dashboard "Hoy"): IVA, ticket promedio, utilidad, anuladas,
-   devoluciones y el día ANTERIOR (para los deltas). Los campos viejos
+   devoluciones y el dÃ­a ANTERIOR (para los deltas). Los campos viejos
    (`fecha`, `total`, `count`, `por_metodo`) no cambian. */
 const resumenDia = async (empresaId, query = {}) => {
     let desdeTs, hastaTs, opHasta;
@@ -321,7 +321,7 @@ const resumenDia = async (empresaId, query = {}) => {
     } else {
         /* Sin desde_ts: usar periodo abierto desde el ultimo cierre. */
         const { desde, hasta } = await Cierre.periodoAbierto(empresaId);
-        desdeTs = String(desde);
+        desdeTs = desde ? String(desde) : new Date().toISOString().slice(0, 10);
         hastaTs = String(hasta);
         opHasta = '<';
     }
@@ -332,7 +332,7 @@ const resumenDia = async (empresaId, query = {}) => {
     /* Jornada: `desde_ts`/`hasta_ts` (timestamps exactos con offset) acotan a
        ventas POSTERIORES al ultimo cierre; sin ellos, dia completo.
        El corte por dia va con offset explicito y '<' (dia completo hasta el
-       ultimo milisegundo) — ver utils/fecha.js. */
+       ultimo milisegundo) â€” ver utils/fecha.js. */
     const totales = await totalesRango(empresaId, desdeTs, hastaTs, opHasta);
 
     const { where, params } = whereRango(empresaId, desdeTs, hastaTs, opHasta, '');
@@ -408,3 +408,7 @@ const resumenDia = async (empresaId, query = {}) => {
 };
 
 module.exports = { dashboard, inventario, resumenDia, totalesRango };
+
+
+
+
