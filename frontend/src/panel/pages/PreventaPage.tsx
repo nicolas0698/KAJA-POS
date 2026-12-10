@@ -525,7 +525,11 @@ export function PreventaPage() {
             return (
               <div
                 key={m.id}
-                className={`kaja-panel flex flex-col gap-2 p-4 ${abierta ? 'border-kaja-yellow/50' : ''}`}
+                className={`kaja-panel flex flex-col gap-2 p-4 transition-colors duration-200 ${
+                  abierta
+                    ? 'border-kaja-yellow/50 hover:border-kaja-yellow'
+                    : 'hover:border-kaja-blue/70'
+                }`}
               >
                 <button
                   type="button"
