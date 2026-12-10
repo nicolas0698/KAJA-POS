@@ -150,7 +150,7 @@ test('pago mixto con suma != total rechazado', async () => {
 
 test('mesa sin IVA + pago mixto: preventa.total == venta.total == suma pagos', async () => {
   const mesa = await Preventa.abrirMesa({ empresaId, mesaNumero: 11, usuarioId });
-  assert.equal(Number(mesa.aplicar_iva), 1); // mesa nueva arranca con IVA
+  assert.equal(Number(mesa.aplicar_iva), 0); // mesa nueva arranca SIN IVA
 
   await Preventa.editar(mesa.id, empresaId, {
     items: [{ producto_id: producto.id, cantidad: 2, precio_unitario: precio() }],

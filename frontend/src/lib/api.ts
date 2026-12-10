@@ -368,11 +368,29 @@ export const api = {
   /* FACTURAS DE PREVENTA POR MESA (hasta 12 mesas por empresa). */
   preventas: {
     mesas: () => request<{ data: Mesa[]; max_mesas: number }>('/preventas/mesas'),
+    renombrarMesa: (mesaNumero: number, nombre: string) =>
+      request<{ mensaje: string; data: Mesa }>(`/preventas/mesas/${mesaNumero}`, {
+        method: 'PATCH',
+        body: { nombre }
+      }),
     abrirMesa: (mesaNumero: number) =>
       request<{ mensaje: string; data: Preventa }>(`/preventas/mesas/${mesaNumero}/abrir`, { method: 'POST' }),
     obtener: (id: number) => request<Preventa>(`/preventas/${id}`),
     editar: (id: number, body: { items?: PreventaItemInput[]; notas?: string | null; aplicar_iva?: boolean }) =>
       request<{ mensaje: string; data: Preventa }>(`/preventas/${id}`, { method: 'PUT', body }),
+    crearCuenta: (id: number) =>
+      request<{ mensaje: string; data: Preventa }>(`/preventas/${id}/cuentas`, { method: 'POST', body: {} }),
+    eliminarCuenta: (id: number, cuenta: number) =>
+      request<{ mensaje: string; data: Preventa }>(`/preventas/${id}/cuentas/${cuenta}`, { method: 'DELETE' }),
+    cerrarCuenta: (id: number, cuenta: number, body: { metodo_pago?: string; pagos?: Array<{ metodo_pago: string; monto: number }>; caja?: string; aplicar_iva?: boolean }) =>
+      request<{ mensaje: string; data: Preventa; venta: Venta; facturacion?: unknown }>(
+        `/preventas/${id}/cuentas/${cuenta}/cerrar`, { method: 'POST', body }
+      ),
+    trasladarCuenta: (id: number, cuenta: number, mesaDestino: number) =>
+      request<{ mensaje: string; data: Preventa; destino: Preventa; cuenta_destino: number }>(
+        `/preventas/${id}/cuentas/${cuenta}/trasladar`,
+        { method: 'POST', body: { mesa_destino: mesaDestino } }
+      ),
     cerrar: (id: number, body: { metodo_pago?: string; pagos?: Array<{ metodo_pago: string; monto: number }>; caja?: string; aplicar_iva?: boolean }) =>
       request<{ mensaje: string; data: Preventa; venta: Venta; facturacion?: unknown }>(
         `/preventas/${id}/cerrar`, { method: 'POST', body }

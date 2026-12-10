@@ -2,6 +2,7 @@
    Reutiliza printInvoice/InvoiceTicket. `estado='PREFACTURA'`. */
 import type { Empresa, Preventa, PreventaDetalle, Venta, VentaDetalle } from './types';
 import { printInvoice, type InvoicePrintFormat } from './invoice';
+import { calcularSubtotal, calcularTotales, leerAplicarIva } from './money';
 
 /** Detalle de preventa -> VentaDetalle. */
 export function preventaDetalleToVentaDetalle(d: PreventaDetalle, ventaId = 0): VentaDetalle {
@@ -22,10 +23,11 @@ export function preventaDetalleToVentaDetalle(d: PreventaDetalle, ventaId = 0): 
 export function preventaToPrefactura(
   preventa: Partial<Preventa> | null | undefined,
   opts: {
-    items?: Array<{ producto_id?: number | null; codigo?: string; nombre_producto?: string; cantidad: number; precio_unitario: number }>;
+    items?: Array<{ producto_id?: number | null; codigo?: string; nombre_producto?: string; cantidad: number; precio_unitario: number; cuenta?: number }>;
     metodo_pago?: string;
     caja?: string;
     empresa_id?: number;
+    cuenta?: number;
   } = {}
 ): Partial<Venta> {
   const detallesPreventa = preventa?.detalles || [];
@@ -45,7 +47,8 @@ export function preventaToPrefactura(
           nombre_producto: it.nombre_producto || guardado?.nombre_producto || '',
           cantidad: Number(it.cantidad),
           precio_unitario: Number(it.precio_unitario),
-          subtotal: Number((Number(it.precio_unitario) * Number(it.cantidad)).toFixed(2))
+          subtotal: Number((Number(it.precio_unitario) * Number(it.cantidad)).toFixed(2)),
+          cuenta: Number(it.cuenta ?? opts.cuenta ?? 1)
         };
       })
     : detallesPreventa;
@@ -67,13 +70,26 @@ export function preventaToPrefactura(
     estado: 'EMITIDA', // el título/leyenda de prefactura lo controla `documento`
     fecha_creacion: preventa?.fecha_creacion || new Date().toISOString(),
     detalles: detallesBase.map((d) => preventaDetalleToVentaDetalle(d)),
-    /* `Pago`. */
+    /* `Pago`. Con items locales (p. ej. una CUENTA) recalcula subtotal,
+       IVA y total para la selección elegida, con el mismo núcleo del POS. */
     ...(opts.items
-      ? {
-          subtotal: Number(opts.items.reduce((s, i) => s + Number(i.precio_unitario) * Number(i.cantidad), 0).toFixed(2)),
-          iva: Number(preventa?.iva ?? 0),
-          total: Number(preventa?.total ?? 0)
-        }
+      ? (() => {
+          const subtotalItems = calcularSubtotal(opts.items!.map((i) => ({
+            precio_unitario: Number(i.precio_unitario),
+            cantidad: Number(i.cantidad)
+          })));
+          const totales = calcularTotales({
+            subtotal: subtotalItems,
+            ivaTasa: Number(preventa?.iva_tasa ?? 0),
+            aplicarIva: leerAplicarIva(preventa?.aplicar_iva, false)
+          });
+          return {
+            subtotal: totales.subtotal,
+            iva: totales.iva,
+            total: totales.total,
+            iva_tasa: totales.iva_tasa
+          };
+        })()
       : {})
   };
 }
@@ -84,10 +100,11 @@ export function printPrefactura(
   empresa: Empresa | null | undefined,
   cajero = 'Usuario',
   opts: Parameters<typeof preventaToPrefactura>[1] = {},
-  printOpts: { formato?: InvoicePrintFormat } = {}
+  printOpts: { formato?: InvoicePrintFormat; cuenta?: number } = {}
 ): boolean {
   const preview = preventaToPrefactura(preventa, opts);
-  preview.numero_factura = `PREFACTURA-${preventa?.numero_preventa || `MESA${preventa?.mesa_numero ?? ''}`}`;
+  const cuenta = printOpts.cuenta ?? opts.cuenta;
+  preview.numero_factura = `PREFACTURA-${preventa?.numero_preventa || `MESA${preventa?.mesa_numero ?? ''}`}${cuenta ? `-C${cuenta}` : ''}`;
   /* Evita imprimir "Mesa: Mesa 3": si el nombre ya trae el prefijo, se quita. */
   const mesaNombre = preventa?.mesa_nombre?.trim();
   const mesa = mesaNombre
@@ -100,6 +117,7 @@ export function printPrefactura(
   return printInvoice(preview, empresa, cajero, {
     documento: 'PREFACTURA',
     mesa,
+    cuenta,
     formato: printOpts.formato
   });
 }

@@ -49,6 +49,8 @@ export interface InvoicePrintOptions {
   documento?: InvoiceDocumentKind;
   /** Mesa de origen cuando se imprime una prefactura. */
   mesa?: string;
+  /** Sub-cuenta de la mesa (prefactura/cobro por cuenta). */
+  cuenta?: number | string;
 }
 
 export function getEmpresaFiscal(
@@ -135,9 +137,9 @@ function buildInvoicePrintHtml(
   const subtotal = Number(factura.subtotal || 0);
   const iva = Number(factura.iva || 0);
   const total = Number(factura.total || 0);
-  /* Solo se imprimen datos/cufes DIAN si la empresa tiene resolucion real
-     capturada (empresas.resolucion en BD). Sin ella: "Factura de venta".
-     Una prefactura nunca es un documento fiscal: jamás lleva CUFE. */
+  const ivaTasa = Number(factura.iva_tasa ?? 19);
+  /* COP sin IVA: se imprime "Sin IVA" en vez de "IVA (0%)". */
+  const ivaLabel = ivaTasa === 0 && iva === 0 ? 'Sin IVA' : `IVA (${ivaTasa}%)`;
   const conResolucion = !esPrefactura && Boolean(fiscal.resolucion && fiscal.resolucion.trim());
   const cufe = conResolucion ? invoiceCufe(factura, empresa) : '';
   const fecha = factura.fecha_creacion
@@ -233,6 +235,7 @@ function buildInvoicePrintHtml(
         <span><b>Atendido por:</b> ${esc(atendido)}</span>
         <span>${opts.mesa ? `<b>Mesa:</b> ${esc(opts.mesa)}` : '<b>Tipo de venta:</b> Contado'}</span>
       </div>
+      ${opts.cuenta ? `<div class="ticket-meta"><span><b>Cuenta:</b> ${esc(opts.cuenta)}</span></div>` : ''}
 
       <table>
         <thead>
@@ -248,7 +251,7 @@ function buildInvoicePrintHtml(
 
       <div class="ticket-summary">
         <div><span>Subtotal base gravable</span><strong>${formatMoney(subtotal)}</strong></div>
-        <div><span>IVA (${Number(factura.iva_tasa ?? 19)}%)</span><strong>${formatMoney(iva)}</strong></div>
+        <div><span>${ivaLabel}</span><strong>${formatMoney(iva)}</strong></div>
         <div class="total"><span>TOTAL A PAGAR</span><strong>${formatMoney(total)}</strong></div>
       </div>
 
@@ -365,6 +368,7 @@ function buildPosTicketHtml(
     <div class="sep"></div>
     <div class="row"><span>Fecha</span><span>${esc(fecha)}</span></div>
     ${opts.mesa ? `<div class="row"><span>Mesa</span><span>${esc(opts.mesa)}</span></div>` : ''}
+    ${opts.cuenta ? `<div class="row"><span>Cuenta</span><span>${esc(opts.cuenta)}</span></div>` : ''}
     <div class="row"><span>Caja</span><span>${esc(factura.caja || 'Caja principal')}</span></div>
     <div class="row"><span>Atendido por</span><span>${esc(atendido)}</span></div>
     <div class="row"><span>Medio de pago</span><span>${esc(factura.metodo_pago || 'EFECTIVO')}</span></div>

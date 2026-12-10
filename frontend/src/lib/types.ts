@@ -208,7 +208,20 @@ export interface Mesa {
     numero_preventa: string;
     total: number | string;
     fecha_creacion: string;
+    cuentas_abiertas?: number;
   } | null;
+}
+
+export interface PreventaCuenta {
+  id: number;
+  numero: number;
+  nombre?: string | null;
+  estado: 'ABIERTA' | 'CERRADA';
+  venta_id?: number | null;
+  origen_mesa_numero?: number | null;
+  fecha_creacion?: string;
+  fecha_traslado?: string | null;
+  fecha_cierre?: string | null;
 }
 
 export interface PreventaDetalle {
@@ -219,6 +232,8 @@ export interface PreventaDetalle {
   cantidad: number;
   precio_unitario: number | string;
   subtotal: number | string;
+  /** Sub-cuenta a la que pertenece la línea (1..50). */
+  cuenta: number;
 }
 
 export interface Preventa {
@@ -241,6 +256,7 @@ export interface Preventa {
   fecha_creacion: string;
   fecha_actualizacion?: string;
   fecha_cierre?: string | null;
+  cuentas?: PreventaCuenta[];
   detalles?: PreventaDetalle[];
 }
 
@@ -248,6 +264,7 @@ export interface PreventaItemInput {
   producto_id: number;
   cantidad: number;
   precio_unitario?: number;
+  cuenta?: number;
 }
 
 export interface FacturaCompraDetalle {

@@ -204,7 +204,11 @@ KAJA/
 
 - `PREVENTA ABIERTA` no crea venta; `PREFACTURA` no crea venta; `CANCELADA` no toca stock.
 - `POST /api/preventas/:id/cerrar` → `PREVENTA CERRADA`, `venta_id`, `Venta.crear`, `ventas EMITIDA`, `venta_detalles`, `venta_pagos`, `movimientos_inventario`, stock descuenta, `client_uuid='preventa-<id>'`, facturación opcional.
-- `Ventas → Reporte de facturas` usa `GET /api/ventas`; **no excluye mesas**; `Venta.listar` no filtra `preventa`; `PREVENTA CERRADA` aparece; `PREVENTA ABIERTA/CANCELADA` no.
+- **Renombrar mesas:** `PATCH /api/preventas/mesas/:mesa` (`PREVENTA_CREAR`) actualiza `mesas.nombre` (vacío ⇒ `Mesa N`).
+- **Sub-cuentas por mesa** (`preventa_cuentas` + `preventa_detalles.cuenta`): cada cuenta agrupa líneas y puede cobrarse o trasladarse por separado. `POST /api/preventas/:id/cuentas` crea la siguiente; `DELETE /api/preventas/:id/cuentas/:cuenta` elimina una vacía; `POST /api/preventas/:id/cuentas/:cuenta/cerrar` (`PREVENTA_CERRAR`) genera una venta solo con sus productos y descuenta su stock (`client_uuid='preventa-<id>-c<cuenta>'`); si no quedan líneas, la preventa pasa a `CERRADA`.
+- **Traslado de cuentas:** `POST /api/preventas/:id/cuentas/:cuenta/trasladar` mueve una cuenta abierta a otra mesa sin venta ni stock. En destino se crea una cuenta nueva (registra `origen_mesa_numero`) y la cuenta adopta el IVA de la mesa destino. La mesa origen queda `ABIERTA` (con una cuenta nueva si quedó vacía); los números de cuenta cobrados no se reutilizan.
+- **IVA de mesas:** arranca **desactivado** (`aplicar_iva=0`, `iva=0`, `iva_tasa=0`); se activa manualmente con el botón y solo entonces se incluye en el cobro y la prefactura. La prefactura imprime la cuenta activa e indica `Cuenta N`.
+- `Ventas → Reporte de facturas` usa `GET /api/ventas`; **no excluye mesas**; `Venta.listar` no filtra `preventa`; `PREVENTA CERRADA` aparece; `PREVENTA ABIERTA/CANCELADA` no. Cada cobro parcial de cuenta aparece como una venta independiente.
 - `Ver` `GET /api/ventas/:id`; `Anular` `PATCH /api/ventas/:id/anular`; `VENTA_VER`, `VENTA_ANULAR`; anulación lógica `ANULADA`, stock vuelve; `PREVENTA.venta_id` no se desenlaza.
 - `PreventaPage` invalida/refetch `['sales']`, `['sales','list']`, `['sales','daily']`, `['sales','daily-resumen']`; `SalesPage` key incluye `empresa_id`; `await refrescarVentas`.
 - `facturas_compra` no es `Reporte de facturas`; es factura de compra separada.
