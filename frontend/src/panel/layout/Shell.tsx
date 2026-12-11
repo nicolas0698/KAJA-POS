@@ -109,7 +109,7 @@ const GRUPOS: Array<{ titulo: string; items: MenuLink[] }> = [
     ]
   },
   {
-    titulo: 'Administracion',
+    titulo: 'Administración',
     items: [
       { section: 'empresas', icono: 'fa-building', texto: 'Empresas', permiso: 'EMPRESA_VER', soloDev: true },
       { section: 'usuarios', icono: 'fa-users', texto: 'Usuarios', permiso: 'USUARIO_VER', modulo: 'usuarios' },
@@ -441,7 +441,7 @@ export function Shell({
       ) : null}
 
       <main className="flex min-w-0 flex-1 flex-col">
-        <header className="flex items-center gap-3 border-b border-slate-700/40 bg-slate-950/40 px-4 py-3 backdrop-blur lg:px-6">
+        <header className="flex items-center gap-3 border-b border-slate-700/40 bg-slate-950/55 px-4 py-3 backdrop-blur-md lg:px-6">
           <button
             type="button"
             className="rounded-md p-2 text-slate-300 hover:bg-white/5 lg:hidden"
@@ -454,15 +454,18 @@ export function Shell({
           <div className="min-w-0 flex-1">
             {meta.topbar ? (
               <>
-                <h1 className="truncate text-lg font-semibold text-white sm:text-xl">
+                <h1 className="truncate text-xl font-semibold tracking-tight text-white sm:text-2xl">
                   {isGuest && section === 'dashboard' ? 'Dashboard' : meta.titulo}
                 </h1>
-                <p className="truncate text-xs text-slate-400">
+                <p className="truncate text-xs text-slate-400 sm:text-sm">
                   {isGuest && section === 'dashboard' ? 'Vista limitada para invitado' : meta.subtitulo}
                 </p>
               </>
             ) : (
-              <span className="text-sm font-semibold text-slate-300">{meta.titulo}</span>
+              <div>
+                <span className="block truncate text-sm font-semibold text-white sm:text-base">{meta.titulo}</span>
+                <span className="block truncate text-[11px] text-slate-400">{meta.subtitulo}</span>
+              </div>
             )}
           </div>
 

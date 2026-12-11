@@ -51,7 +51,7 @@ interface AuthState {
 }
 
 interface AuthContextValue extends AuthState {
-  /** true solo despues de validar la empresa en esta sesion de login. */
+  /** true solo después de validar la empresa en esta sesión de login. */
   companyValidated: boolean;
   /** Paso 1 del login: valida NIT + contrasena de la empresa. */
   companyLogin: (nit: string, password: string) => Promise<Empresa>;

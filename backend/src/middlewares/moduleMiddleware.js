@@ -1,4 +1,4 @@
-﻿const conexion = require('../config/conexion');
+const conexion = require('../config/conexion');
 const { moduloHabilitado } = require('../utils/modulos');
 
 const ROLES_CON_ACCESO_TOTAL = ['DESARROLLADOR', 'DEVELOPER'];

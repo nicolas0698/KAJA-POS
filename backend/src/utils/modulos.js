@@ -1,4 +1,4 @@
-﻿/* Modulos habilitados por empresa. NULL/ausente = todos habilitados (compatibilidad). */
+/* Modulos habilitados por empresa. NULL/ausente = todos habilitados (compatibilidad). */
 const MODULOS_DISPONIBLES = [
   'dashboard',
   'ventas',

@@ -11,9 +11,9 @@ const normalizeItems = (items) => {
         const precioRaw = item.precio_compra ?? item.precioUnitario ?? item.precio ?? item.costo;
         const precio = precioRaw == null || precioRaw === '' ? 0 : Number(precioRaw);
         if (!Number.isInteger(id) || id <= 0 || !Number.isInteger(cantidad) || cantidad <= 0) {
-            throw new Error('Los productos y cantidades de la compra no son válidos');
+            throw new Error('Los productos y cantidades de la compra no son vÃ¡lidos');
         }
-        if (!Number.isFinite(precio) || precio < 0) throw new Error('El precio de compra no es válido');
+        if (!Number.isFinite(precio) || precio < 0) throw new Error('El precio de compra no es vÃ¡lido');
         return { id, cantidad, precio };
     });
 };
@@ -38,7 +38,7 @@ const crear = async ({ empresaId, usuarioId, proveedor = null, numeroFactura = n
         );
         const byId = new Map(products.map((p) => [Number(p.id), p]));
         /* Estado previo por producto: permite devolver el IMPACTO real
-           (stock y costo antes -> despues) para el modal de confirmacion. */
+           (stock y costo antes -> después) para el modal de confirmacion. */
         const stockActual = new Map(products.map((p) => [Number(p.id), Number(p.stock) || 0]));
         const costoActual = new Map(products.map((p) => [Number(p.id), Number(p.precio_compra) || 0]));
 
@@ -112,7 +112,7 @@ const crear = async ({ empresaId, usuarioId, proveedor = null, numeroFactura = n
             [empresaId]
         );
         const titulo = 'Factura de compra registrada';
-        const mensaje = `${proveedor ? proveedor + ' · ' : ''}${numero}: inventario aumentado (${normalized.reduce((s, i) => s + i.cantidad, 0)} unidades). Total ${subtotalTotal}.`;
+        const mensaje = `${proveedor ? proveedor + ' Â· ' : ''}${numero}: inventario aumentado (${normalized.reduce((s, i) => s + i.cantidad, 0)} unidades). Total ${subtotalTotal}.`;
         for (const cajero of cajeros) {
             await Notificacion.crear(empresaId, { tipo: 'FACTURA_COMPRA', titulo, mensaje, usuario_id: cajero.id }).catch(() => {});
         }
@@ -183,3 +183,5 @@ const listar = async (empresaId) => {
 };
 
 module.exports = { crear, getById, listar };
+
+

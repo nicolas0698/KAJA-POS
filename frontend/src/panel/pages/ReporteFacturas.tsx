@@ -6,9 +6,9 @@ import { formatDateTime, formatMoney, formatNumber, todayISO } from '../../lib/f
 import { Badge, Button, Spinner, useToast } from '../components/ui';
 
 /* =========================================================================
-   REPORTE DE FACTURAS — paginación y filtros EN EL SERVIDOR.
-   Antes el navegador bajaba hasta 20.000 filas (40 páginas de 500) y filtraba
-   en cliente; ahora una sola página (50) con `q`, `estado`, `orden` y
+   REPORTE DE FACTURAS â€” paginaciÃ³n y filtros EN EL SERVIDOR.
+   Antes el navegador bajaba hasta 20.000 filas (40 pÃ¡ginas de 500) y filtraba
+   en cliente; ahora una sola pÃ¡gina (50) con `q`, `estado`, `orden` y
    `direccion` resueltos por el backend, y los contadores de badges llegan
    en `meta` (emitidas / anuladas / total) sin traer todas las filas.
    ========================================================================= */
@@ -162,8 +162,8 @@ export function ReporteFacturas({
           value={q}
           onChange={(e) => setQ(e.target.value)}
           onKeyDown={(e) => { if (e.key === 'Enter') aplicarFiltro(); }}
-          placeholder="Buscar N° factura"
-          aria-label="Buscar número de factura"
+          placeholder="Buscar NÂ° factura"
+          aria-label="Buscar nÃºmero de factura"
           className="h-9 min-w-[180px] rounded-kaja border border-slate-600/70 bg-slate-950/60 px-3 text-sm text-white placeholder:text-slate-500 focus:border-kaja-blue focus:outline-none"
         />
         <Button size="sm" disabled={!puedeVer} onClick={aplicarFiltro}>
@@ -181,25 +181,25 @@ export function ReporteFacturas({
         </Button>
       </div>
 
-      <div className="mt-3 overflow-x-auto rounded-kaja border border-kaja-yellow/20">
+      <div className="mt-3 overflow-x-auto rounded-xl border border-slate-700/70 bg-slate-950/30 shadow-sm">
         <table className="w-full min-w-[860px] border-collapse text-sm">
-          <thead className="bg-slate-900">
-            <tr className="text-[11px] uppercase tracking-wide text-slate-200">
-              <th className="border border-kaja-yellow/20 px-3 py-2 text-left font-bold">N°</th>
-              <th className="border border-kaja-yellow/20 px-3 py-2 text-left font-bold">
+          <thead className="bg-slate-900/95">
+            <tr className="text-[11px] uppercase tracking-[0.12em] text-slate-300">
+              <th className="border-b border-kaja-yellow/25 px-3 py-3 text-left font-semibold">NÂ°</th>
+              <th className="border-b border-kaja-yellow/25 px-3 py-3 text-left font-semibold">
                 <button type="button" onClick={() => cambiarOrden('fecha')} className="inline-flex items-center gap-1 hover:text-kaja-blue">
                   Fecha {iconoOrden('fecha')}
                 </button>
               </th>
-              <th className="border border-kaja-yellow/20 px-3 py-2 text-left font-bold">Caja</th>
-              <th className="border border-kaja-yellow/20 px-3 py-2 text-left font-bold">Pago</th>
-              <th className="border border-kaja-yellow/20 px-3 py-2 text-left font-bold">Estado</th>
+              <th className="border-b border-kaja-yellow/25 px-3 py-3 text-left font-semibold">Caja</th>
+              <th className="border-b border-kaja-yellow/25 px-3 py-3 text-left font-semibold">Pago</th>
+              <th className="border-b border-kaja-yellow/25 px-3 py-3 text-left font-semibold">Estado</th>
               <th className="border border-kaja-yellow/20 px-3 py-2 text-right font-bold">
                 <button type="button" onClick={() => cambiarOrden('total')} className="inline-flex items-center gap-1 hover:text-kaja-blue">
                   Total {iconoOrden('total')}
                 </button>
               </th>
-              <th className="border border-kaja-yellow/20 px-3 py-2 text-left font-bold">Acciones</th>
+              <th className="border-b border-kaja-yellow/25 px-3 py-3 text-left font-semibold">Acciones</th>
             </tr>
           </thead>
           <tbody>
@@ -231,7 +231,7 @@ export function ReporteFacturas({
               facturas.map((factura) => {
                 const emitida = factura.estado === 'EMITIDA';
                 return (
-                  <tr key={factura.id} className="border-t border-slate-800/80 odd:bg-slate-950/40 hover:bg-slate-900/60">
+                  <tr key={factura.id} className="border-t border-slate-800/70 odd:bg-slate-950/30 hover:bg-kaja-blue/5 transition-colors">
                     <td className="px-3 py-2 font-mono text-xs text-slate-200">{factura.numero_factura}</td>
                     <td className="px-3 py-2 text-slate-300">{formatDateTime(factura.fecha_creacion)}</td>
                     <td className="px-3 py-2 text-slate-300">{factura.caja || 'Caja principal'}</td>
@@ -278,12 +278,12 @@ export function ReporteFacturas({
         </table>
       </div>
 
-      {/* PAGINACIÓN EN EL SERVIDOR: solo se descarga la página visible. */}
+      {/* PAGINACIÃ“N EN EL SERVIDOR: solo se descarga la pÃ¡gina visible. */}
       <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
         <span className="text-xs text-slate-400">
-          {formatNumber(total)} factura(s) · {pageCount} página(s)
+          {formatNumber(total)} factura(s) Â· {pageCount} pÃ¡gina(s)
           {query.isFetching && !query.isLoading ? (
-            <span className="ml-2 text-slate-500">actualizando…</span>
+            <span className="ml-2 text-slate-500">actualizandoâ€¦</span>
           ) : null}
         </span>
         <div className="flex items-center gap-2">
@@ -296,7 +296,7 @@ export function ReporteFacturas({
             Anterior
           </Button>
           <span className="min-w-[110px] text-center text-xs font-semibold text-slate-300">
-            Página {paginaActual} de {pageCount}
+            PÃ¡gina {paginaActual} de {pageCount}
           </span>
           <Button
             variant="secondary"
@@ -311,3 +311,5 @@ export function ReporteFacturas({
     </section>
   );
 }
+
+

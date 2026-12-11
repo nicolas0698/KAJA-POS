@@ -59,7 +59,7 @@ const MODULES = [
     icon: 'fa-boxes-stacked',
     title: 'Inventario',
     text: 'Productos, precios, categorias personalizadas y control del stock en un solo lugar.',
-    features: ['Catalogo de productos con codigo y categoria', 'Control de stock con alertas de nivel bajo', 'Precios de compra y venta con margen', 'Importacion masiva desde Excel', 'Scanner de codigo de barras']
+    features: ['Catálogo de productos con código y categoría', 'Control de stock con alertas de nivel bajo', 'Precios de compra y venta con margen', 'Importación masiva desde Excel', 'Escáner de código de barras']
   },
   {
     icon: 'fa-file-invoice-dollar',

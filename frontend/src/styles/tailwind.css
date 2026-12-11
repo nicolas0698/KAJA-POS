@@ -279,3 +279,31 @@
   background-image: radial-gradient(circle at 10px -5px, transparent 12px, var(--color-kaja-panel-soft) 13px);
 }
 
+
+/* Mejoras visuales globales: tablas y encabezados */
+@layer components {
+  .kaja-table-wrap {
+    @apply overflow-x-auto rounded-xl border border-slate-700/70 bg-slate-950/30 shadow-sm;
+  }
+  .kaja-table {
+    @apply w-full border-collapse text-sm;
+  }
+  .kaja-table thead th {
+    @apply border-b border-kaja-yellow/25 bg-slate-900/95 px-3 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-300;
+  }
+  .kaja-table tbody tr {
+    @apply border-t border-slate-800/70 transition-colors;
+  }
+  .kaja-table tbody tr:nth-child(odd) {
+    @apply bg-slate-950/30;
+  }
+  .kaja-table tbody tr:hover {
+    @apply bg-kaja-blue/5;
+  }
+  .kaja-page-title {
+    @apply text-2xl font-semibold tracking-tight text-white;
+  }
+  .kaja-page-subtitle {
+    @apply mt-0.5 text-sm text-slate-400;
+  }
+}

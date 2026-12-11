@@ -17,15 +17,15 @@ import {
 } from '../components/ui';
 
 /* =========================================================================
-   USUARIOS — paridad con la sección `usuarios` del panel legacy
+   USUARIOS â€” paridad con la secciÃ³n `usuarios` del panel legacy
    (legacy panel/js/main.js:1881-1959 + backend usuario.*).
 
    Reglas conservadas:
    - Listado paginado por empresa (el backend firma empresa_id en el JWT).
    - El desarrollador puede elegir la empresa destino; el resto no.
    - Alta limitada por el plan (`403 LIMITE_USUARIOS`) con upsell PRO.
-   - Edición, activación/desactivación y cambio de contraseña.
-   - Exportación a Excel con el endpoint de exportaciones.
+   - EdiciÃ³n, activaciÃ³n/desactivaciÃ³n y cambio de contraseÃ±a.
+   - ExportaciÃ³n a Excel con el endpoint de exportaciones.
    ========================================================================= */
 
 const WHATSAPP_PRO =
@@ -215,11 +215,11 @@ export function UsersPage() {
       return;
     }
     if (form.password.length < 8) {
-      setErrorCrear('La contraseña debe tener al menos 8 caracteres.');
+      setErrorCrear('La contraseÃ±a debe tener al menos 8 caracteres.');
       return;
     }
     if (form.password !== form.password2) {
-      setErrorCrear('Las contraseñas no coinciden.');
+      setErrorCrear('Las contraseÃ±as no coinciden.');
       return;
     }
 
@@ -284,11 +284,11 @@ export function UsersPage() {
       return;
     }
     if (editForm.password && editForm.password.length < 8) {
-      setErrorEditar('La contraseña debe tener al menos 8 caracteres.');
+      setErrorEditar('La contraseÃ±a debe tener al menos 8 caracteres.');
       return;
     }
     if (editForm.password && editForm.password !== editForm.password2) {
-      setErrorEditar('Las contraseñas no coinciden.');
+      setErrorEditar('Las contraseÃ±as no coinciden.');
       return;
     }
 
@@ -303,7 +303,7 @@ export function UsersPage() {
         ...(isDeveloper ? { empresa_id: Number(editForm.empresaId || 0) } : {})
       });
 
-      /* La edicion legacy no guardaba la contraseña: se cambia por su endpoint. */
+      /* La edicion legacy no guardaba la contraseÃ±a: se cambia por su endpoint. */
       const empresaDestino = isDeveloper
         ? (Number(editForm.empresaId || 0) || empresaFiltro || editando.empresa_id || undefined)
         : undefined;
@@ -331,7 +331,7 @@ export function UsersPage() {
   };
 
   /* ---------------------------------------------------------------------
-     CONTRASEÑA Y ESTADO
+     CONTRASEÃ‘A Y ESTADO
      --------------------------------------------------------------------- */
   const [passwordUsuario, setPasswordUsuario] = useState<Usuario | null>(null);
   const [password, setPassword] = useState('');
@@ -349,11 +349,11 @@ export function UsersPage() {
   const guardarPassword = async () => {
     if (!passwordUsuario) return;
     if (password.length < 8) {
-      setErrorPassword('La contraseña debe tener al menos 8 caracteres.');
+      setErrorPassword('La contraseÃ±a debe tener al menos 8 caracteres.');
       return;
     }
     if (password !== password2) {
-      setErrorPassword('Las contraseñas no coinciden.');
+      setErrorPassword('Las contraseÃ±as no coinciden.');
       return;
     }
 
@@ -362,10 +362,10 @@ export function UsersPage() {
     try {
       await api.usuarios.cambiarPassword(passwordUsuario.id, password, isDeveloper ? (passwordUsuario.empresa_id ?? empresaFiltro ?? undefined) : undefined);
       setPasswordUsuario(null);
-      toast.ok('Contraseña actualizada');
+      toast.ok('ContraseÃ±a actualizada');
     } catch (error) {
       setErrorPassword(
-        error instanceof Error ? error.message : 'No se pudo cambiar la contraseña'
+        error instanceof Error ? error.message : 'No se pudo cambiar la contraseÃ±a'
       );
     } finally {
       setGuardandoPassword(false);
@@ -458,11 +458,11 @@ export function UsersPage() {
     <div className="flex flex-wrap items-end justify-between gap-3">
       <div>
         <div className="text-[11px] font-bold uppercase tracking-[0.16em] text-slate-400">
-          {rolLabel} · {usuarioLabel}
+          {rolLabel} Â· {usuarioLabel}
         </div>
         <h1 className="mt-1 text-2xl font-semibold text-white">Usuarios</h1>
         <p className="text-sm text-slate-400">
-          Accesos, roles y contraseñas del equipo · {empresaActual?.nombre || 'Empresa activa'}
+          Accesos, roles y contraseÃ±as del equipo Â· {empresaActual?.nombre || 'Empresa activa'}
         </p>
       </div>
 
@@ -483,7 +483,7 @@ export function UsersPage() {
           onClick={abrirCrear}
           title={
             limiteAlcanzado
-              ? 'El plan actual no permite más usuarios activos'
+              ? 'El plan actual no permite mÃ¡s usuarios activos'
               : 'Crear un usuario'
           }
         >
@@ -530,12 +530,12 @@ export function UsersPage() {
                   de <b className="text-white">{limite}</b>
                 </>
               ) : (
-                ' · sin límite configurado'
+                ' Â· sin lÃ­mite configurado'
               )}
             </span>
             {limiteAlcanzado ? (
               <span className="font-semibold text-amber-200">
-                Límite alcanzado: desactiva un usuario o activa PRO.
+                LÃ­mite alcanzado: desactiva un usuario o activa PRO.
               </span>
             ) : null}
           </div>
@@ -556,7 +556,7 @@ export function UsersPage() {
                 <option value="">Selecciona una empresa</option>
                 {empresas.map((empresa) => (
                   <option key={empresa.id} value={empresa.id}>
-                    {empresa.nombre} · {empresa.nit}
+                    {empresa.nombre} Â· {empresa.nit}
                   </option>
                 ))}
               </select>
@@ -663,21 +663,21 @@ export function UsersPage() {
           </Button>
         </div>
 
-        <div className="mt-3 overflow-x-auto rounded-kaja border border-kaja-yellow/20">
+        <div className="mt-3 overflow-x-auto rounded-xl border border-slate-700/70 bg-slate-950/30 shadow-sm">
           <table className="w-full min-w-[980px] border-collapse text-sm">
-            <thead className="bg-slate-900">
-              <tr className="text-[11px] uppercase tracking-wide text-slate-200">
-                <th className="border border-kaja-yellow/20 px-3 py-2 text-left font-bold">Nombre</th>
-                <th className="border border-kaja-yellow/20 px-3 py-2 text-left font-bold">Usuario</th>
+            <thead className="bg-slate-900/95">
+              <tr className="text-[11px] uppercase tracking-[0.12em] text-slate-300">
+                <th className="border-b border-kaja-yellow/25 px-3 py-3 text-left font-semibold">Nombre</th>
+                <th className="border-b border-kaja-yellow/25 px-3 py-3 text-left font-semibold">Usuario</th>
                 {isDeveloper ? (
-                  <th className="border border-kaja-yellow/20 px-3 py-2 text-left font-bold">
+                  <th className="border-b border-kaja-yellow/25 px-3 py-3 text-left font-semibold">
                     Empresa
                   </th>
                 ) : null}
-                <th className="border border-kaja-yellow/20 px-3 py-2 text-left font-bold">Rol</th>
-                <th className="border border-kaja-yellow/20 px-3 py-2 text-left font-bold">Estado</th>
-                <th className="border border-kaja-yellow/20 px-3 py-2 text-left font-bold">Creado</th>
-                <th className="border border-kaja-yellow/20 px-3 py-2 text-left font-bold">
+                <th className="border-b border-kaja-yellow/25 px-3 py-3 text-left font-semibold">Rol</th>
+                <th className="border-b border-kaja-yellow/25 px-3 py-3 text-left font-semibold">Estado</th>
+                <th className="border-b border-kaja-yellow/25 px-3 py-3 text-left font-semibold">Creado</th>
+                <th className="border-b border-kaja-yellow/25 px-3 py-3 text-left font-semibold">
                   Acciones
                 </th>
               </tr>
@@ -720,7 +720,7 @@ export function UsersPage() {
                   return (
                     <tr
                       key={usuario.id}
-                      className="border-t border-slate-800/80 odd:bg-slate-950/40 hover:bg-slate-900/60"
+                      className="border-t border-slate-800/70 odd:bg-slate-950/30 hover:bg-kaja-blue/5 transition-colors"
                     >
                       <td className="px-3 py-2">
                         <div className="flex items-center gap-2">
@@ -736,7 +736,7 @@ export function UsersPage() {
                             </strong>
                             {esYo ? (
                               <small className="text-[10px] uppercase tracking-wide text-kaja-yellow">
-                                Tú
+                                TÃº
                               </small>
                             ) : null}
                           </span>
@@ -752,7 +752,7 @@ export function UsersPage() {
                       </td>
                       {isDeveloper ? (
                         <td className="px-3 py-2 text-slate-300">
-                          {usuario.empresa_nombre || '—'}
+                          {usuario.empresa_nombre || 'â€”'}
                         </td>
                       ) : null}
                       <td className="px-3 py-2">
@@ -766,7 +766,7 @@ export function UsersPage() {
                         </Badge>
                       </td>
                       <td className="px-3 py-2 text-[11px] text-slate-400">
-                        {usuario.fecha_creacion ? formatDateTime(usuario.fecha_creacion) : '—'}
+                        {usuario.fecha_creacion ? formatDateTime(usuario.fecha_creacion) : 'â€”'}
                       </td>
                       <td className="px-3 py-2">
                         <div className="flex flex-wrap gap-1.5">
@@ -784,7 +784,7 @@ export function UsersPage() {
                             onClick={() => abrirPassword(usuario)}
                             className="rounded border border-slate-500/50 bg-slate-800/80 px-2 py-1 text-[10px] font-bold text-slate-100 hover:border-kaja-blue/60 disabled:opacity-40"
                           >
-                            Contraseña
+                            ContraseÃ±a
                           </button>
                           <button
                             type="button"
@@ -825,7 +825,7 @@ export function UsersPage() {
 
         <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
           <span className="text-xs text-slate-400">
-            {total} usuario(s) · {pageCount} página(s)
+            {total} usuario(s) Â· {pageCount} pÃ¡gina(s)
           </span>
           <div className="flex items-center gap-2">
             <Button
@@ -837,7 +837,7 @@ export function UsersPage() {
               Anterior
             </Button>
             <span className="min-w-[110px] text-center text-xs font-semibold text-slate-300">
-              Página {page} de {pageCount}
+              PÃ¡gina {page} de {pageCount}
             </span>
             <Button
               variant="secondary"
@@ -880,7 +880,7 @@ export function UsersPage() {
               <option value="">Selecciona una empresa</option>
               {empresas.map((empresa) => (
                 <option key={empresa.id} value={empresa.id}>
-                  {empresa.nombre} · {empresa.nit}
+                  {empresa.nombre} Â· {empresa.nit}
                 </option>
               ))}
             </Select>
@@ -908,7 +908,7 @@ export function UsersPage() {
               onChange={(event) => setForm((prev) => ({ ...prev, email: event.target.value }))}
             />
             <Input
-              label="Teléfono (opcional)"
+              label="TelÃ©fono (opcional)"
               placeholder="3000000000"
               value={form.telefono}
               onChange={(event) => setForm((prev) => ({ ...prev, telefono: event.target.value }))}
@@ -930,15 +930,15 @@ export function UsersPage() {
 
           <div className="grid gap-3 sm:grid-cols-2">
             <PasswordInput
-              label="Contraseña (mínimo 8 caracteres)"
-              placeholder="Mínimo 8 caracteres"
+              label="ContraseÃ±a (mÃ­nimo 8 caracteres)"
+              placeholder="MÃ­nimo 8 caracteres"
               autoComplete="new-password"
               value={form.password}
               onChange={(event) => setForm((prev) => ({ ...prev, password: event.target.value }))}
             />
             <PasswordInput
-              label="Repetir contraseña"
-              placeholder="Repite la contraseña"
+              label="Repetir contraseÃ±a"
+              placeholder="Repite la contraseÃ±a"
               autoComplete="new-password"
               value={form.password2}
               onChange={(event) => setForm((prev) => ({ ...prev, password2: event.target.value }))}
@@ -949,7 +949,7 @@ export function UsersPage() {
             <div className="rounded-kaja border border-kaja-yellow/50 bg-kaja-yellow/10 px-3 py-3 text-sm text-amber-100">
               <p className="font-semibold">
                 <i className="fa-solid fa-crown mr-2" aria-hidden="true" />
-                Límite del plan alcanzado
+                LÃ­mite del plan alcanzado
               </p>
               <p className="mt-1 text-[12px]">{limiteError}</p>
               <a
@@ -1013,7 +1013,7 @@ export function UsersPage() {
               }
             />
             <Input
-              label="Teléfono"
+              label="TelÃ©fono"
               value={editForm.telefono}
               onChange={(event) =>
                 setEditForm((prev) => ({ ...prev, telefono: event.target.value }))
@@ -1063,8 +1063,8 @@ export function UsersPage() {
 
           <div className="grid gap-3 sm:grid-cols-2">
             <PasswordInput
-              label="Nueva contraseña (opcional)"
-              placeholder="Dejar vacío para no cambiar"
+              label="Nueva contraseÃ±a (opcional)"
+              placeholder="Dejar vacÃ­o para no cambiar"
               autoComplete="new-password"
               value={editForm.password}
               onChange={(event) =>
@@ -1072,8 +1072,8 @@ export function UsersPage() {
               }
             />
             <PasswordInput
-              label="Repetir nueva contraseña"
-              placeholder="Repite la contraseña"
+              label="Repetir nueva contraseÃ±a"
+              placeholder="Repite la contraseÃ±a"
               autoComplete="new-password"
               value={editForm.password2}
               onChange={(event) =>
@@ -1090,10 +1090,10 @@ export function UsersPage() {
         </div>
       </Modal>
 
-      {/* MODAL CONTRASEÑA */}
+      {/* MODAL CONTRASEÃ‘A */}
       <Modal
         open={Boolean(passwordUsuario)}
-        title={`Cambiar contraseña: ${passwordUsuario?.usuario || ''}`}
+        title={`Cambiar contraseÃ±a: ${passwordUsuario?.usuario || ''}`}
         onClose={() => setPasswordUsuario(null)}
         size="sm"
         footer={
@@ -1102,22 +1102,22 @@ export function UsersPage() {
               Cancelar
             </Button>
             <Button loading={guardandoPassword} onClick={() => void guardarPassword()}>
-              Guardar contraseña
+              Guardar contraseÃ±a
             </Button>
           </>
         }
       >
         <div className="space-y-3">
           <PasswordInput
-            label="Nueva contraseña"
-            placeholder="Mínimo 8 caracteres"
+            label="Nueva contraseÃ±a"
+            placeholder="MÃ­nimo 8 caracteres"
             autoComplete="new-password"
             value={password}
             onChange={(event) => setPassword(event.target.value)}
           />
           <PasswordInput
-            label="Repetir contraseña"
-            placeholder="Repite la contraseña"
+            label="Repetir contraseÃ±a"
+            placeholder="Repite la contraseÃ±a"
             autoComplete="new-password"
             value={password2}
             onChange={(event) => setPassword2(event.target.value)}
@@ -1132,3 +1132,5 @@ export function UsersPage() {
     </div>
   );
 }
+
+

@@ -81,7 +81,7 @@ const crearConAdministrador = async ({ empresa, administrador }) => {
    Las claves foraneas hacia empresas no son CASCADE, asi que la empresa no
    se puede borrar mientras tenga usuarios, categorias, productos, ventas,
    turnos o auditoria. En PostgreSQL se desvinculan todas las tablas hijas
-   en el orden correcto (primero los nietos, despues los padres) dentro de
+   en el orden correcto (primero los nietos, después los padres) dentro de
    una sola transaccion: o se borra todo, o no se toca nada. */
 const DEPENDIENTES = [
     /* Los detalles cuelgan de la venta: van primero. Subconsulta IN en vez
@@ -155,3 +155,4 @@ module.exports = {
     eliminar,
     crearConAdministrador
 };
+

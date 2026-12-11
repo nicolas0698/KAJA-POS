@@ -13,23 +13,23 @@ import { useAuth } from '../store/auth';
 import { Badge, Button, Spinner, useToast } from '../components/ui';
 
 /* =========================================================================
-   TURNOS — paridad con la rejilla semanal del panel legacy
+   TURNOS â€” paridad con la rejilla semanal del panel legacy
    (legacy panel/js/main.js:1334-1844).
 
    Conserva:
-   - Gate del plan PRO y reacción a `PLAN_REQUIERE_PRO`.
-   - Semana actual con navegación anterior/siguiente.
-   - Filas = empleados activos; columnas = 7 días.
+   - Gate del plan PRO y reacciÃ³n a `PLAN_REQUIERE_PRO`.
+   - Semana actual con navegaciÃ³n anterior/siguiente.
+   - Filas = empleados activos; columnas = 7 dÃ­as.
    - Paleta MANANA / TARDE / NOCHE / FINDE.
    - Asignar, cambiar y quitar con clic o arrastrar y soltar.
    - Guardado por celda y resumen del resultado.
-   - Lista de turnos programados con estado y eliminación.
+   - Lista de turnos programados con estado y eliminaciÃ³n.
    ========================================================================= */
 
 const TURNOS = [
   {
     codigo: 'MANANA',
-    etiqueta: 'MAÑANA',
+    etiqueta: 'MAÃ‘ANA',
     horario: ['06:00', '14:00'],
     chip: 'border-amber-400/50 bg-amber-400/15 text-amber-200',
     pill: 'border-amber-400/50 bg-amber-400/15 text-amber-200'
@@ -84,7 +84,7 @@ function fechaCorta(fecha: string): string {
 
 function diaSemanaCorto(fecha: string): string {
   const d = new Date(`${fecha}T00:00:00`);
-  return ['DOM', 'LUN', 'MAR', 'MIÉ', 'JUE', 'VIE', 'SÁB'][d.getDay()] || '';
+  return ['DOM', 'LUN', 'MAR', 'MIÃ‰', 'JUE', 'VIE', 'SÃB'][d.getDay()] || '';
 }
 
 function hhmm(valor: string | null | undefined): string {
@@ -223,11 +223,11 @@ export function TurnosPage() {
 
   const resumenTexto =
     resumen ||
-    `${empleados.length} empleado(s) · ${turnosSemana.length} turno(s) esta semana`;
+    `${empleados.length} empleado(s) Â· ${turnosSemana.length} turno(s) esta semana`;
 
   const resumenEstados = Object.entries(porEstado)
     .map(([estado, total]) => `${total} ${estado.toLowerCase()}`)
-    .join(' · ');
+    .join(' Â· ');
 
   const moverSemana = (delta: number) => {
     setSemanaBase(sumarDias(desde, delta * 7));
@@ -262,7 +262,7 @@ export function TurnosPage() {
       }
       const guardado = await api.turnos.asignar({ desde, hasta, celdas });
       setResumen(
-        `${guardado.creados} nuevo(s) · ${guardado.actualizados} actualizado(s) · ${guardado.eliminados} eliminado(s) (copiados)`
+        `${guardado.creados} nuevo(s) Â· ${guardado.actualizados} actualizado(s) Â· ${guardado.eliminados} eliminado(s) (copiados)`
       );
       toast.ok(`${celdas.length} turno(s) copiados de la semana anterior`);
       await queryClient.invalidateQueries({ queryKey: ['turnos'] });
@@ -292,7 +292,7 @@ export function TurnosPage() {
       });
 
       setResumen(
-        `${respuesta.creados} nuevo(s) · ${respuesta.actualizados} actualizado(s) · ${respuesta.eliminados} eliminado(s)`
+        `${respuesta.creados} nuevo(s) Â· ${respuesta.actualizados} actualizado(s) Â· ${respuesta.eliminados} eliminado(s)`
       );
       toast.ok(turno ? `Turno ${turno} asignado` : 'Turno quitado');
 
@@ -416,11 +416,11 @@ export function TurnosPage() {
     <div className="flex flex-wrap items-end justify-between gap-3">
       <div>
         <div className="text-[11px] font-bold uppercase tracking-[0.16em] text-slate-400">
-          {rolLabel} · {usuarioLabel}
+          {rolLabel} Â· {usuarioLabel}
         </div>
         <h1 className="mt-1 text-2xl font-semibold text-white">Turnos</h1>
         <p className="text-sm text-slate-400">
-          Elige un turno en la paleta y pulsa la celda del empleado y del día. Se guarda solo.
+          Elige un turno en la paleta y pulsa la celda del empleado y del dÃ­a. Se guarda solo.
         </p>
       </div>
 
@@ -464,14 +464,14 @@ export function TurnosPage() {
           <div className="mx-auto grid h-16 w-16 place-items-center rounded-full border border-kaja-yellow/40 bg-kaja-yellow/10 text-2xl text-kaja-yellow">
             <i className="fa-solid fa-crown" aria-hidden="true" />
           </div>
-          <h2 className="mt-4 text-xl font-bold text-white">Turnos es una función del plan PRO</h2>
+          <h2 className="mt-4 text-xl font-bold text-white">Turnos es una funciÃ³n del plan PRO</h2>
           <p className="mx-auto mt-2 max-w-xl text-sm text-slate-400">
             {planError
-              ? 'El servidor indicó que la empresa no tiene el plan PRO activo (PLAN_REQUIERE_PRO).'
+              ? 'El servidor indicÃ³ que la empresa no tiene el plan PRO activo (PLAN_REQUIERE_PRO).'
               : 'Programa a tu equipo por semanas, con horarios y estados, desde cualquier dispositivo.'}
           </p>
           <p className="mt-1 text-xs text-slate-500">
-            Empresa: <b className="text-slate-300">{empresa?.nombre || 'Empresa activa'}</b> · Plan
+            Empresa: <b className="text-slate-300">{empresa?.nombre || 'Empresa activa'}</b> Â· Plan
             actual: <b className="text-slate-300">{empresa?.plan || 'FREE'}</b>
           </p>
           <a
@@ -493,7 +493,7 @@ export function TurnosPage() {
         {cabecera}
         <div className="rounded-kaja border border-red-400/40 bg-red-950/40 px-4 py-6 text-center text-sm text-red-200">
           <i className="fa-solid fa-lock mr-2" aria-hidden="true" />
-          Tu rol no tiene permiso <b>TURNO_GESTIONAR</b> para editar la programación.
+          Tu rol no tiene permiso <b>TURNO_GESTIONAR</b> para editar la programaciÃ³n.
         </div>
       </div>
     );
@@ -544,7 +544,7 @@ export function TurnosPage() {
               onClick={() => setSelectedTurno(null)}
               className="text-[11px] font-semibold text-slate-400 underline hover:text-white"
             >
-              Quitar selección
+              Quitar selecciÃ³n
             </button>
           ) : null}
         </div>
@@ -606,7 +606,7 @@ export function TurnosPage() {
               ) : empleados.length === 0 ? (
                 <tr>
                   <td colSpan={8} className="px-4 py-10 text-center text-slate-400">
-                    Esta empresa aún no tiene empleados. Crea usuarios desde la sección Usuarios.
+                    Esta empresa aÃºn no tiene empleados. Crea usuarios desde la secciÃ³n Usuarios.
                   </td>
                 </tr>
               ) : (
@@ -703,8 +703,8 @@ export function TurnosPage() {
 
       <p className="text-[11px] text-slate-500">
         <i className="fa-solid fa-circle-info mr-1" aria-hidden="true" />
-        Pulsa un turno de la paleta y luego la celda. También puedes arrastrar la etiqueta hasta la
-        celda. Para quitar un turno, pulsa la celda sin ningún turno seleccionado.
+        Pulsa un turno de la paleta y luego la celda. TambiÃ©n puedes arrastrar la etiqueta hasta la
+        celda. Para quitar un turno, pulsa la celda sin ningÃºn turno seleccionado.
       </p>
 
       {/* TURNOS PROGRAMADOS */}
@@ -715,13 +715,13 @@ export function TurnosPage() {
             Turnos programados
           </h2>
           <Badge tone="slate">
-            {turnosSemana.length} turno(s){resumenEstados ? ` · ${resumenEstados}` : ''}
+            {turnosSemana.length} turno(s){resumenEstados ? ` Â· ${resumenEstados}` : ''}
           </Badge>
         </div>
 
         <div className="mt-3 overflow-x-auto rounded-kaja border border-slate-700/70">
           <table className="w-full min-w-[760px] border-collapse text-sm">
-            <thead className="bg-slate-900">
+            <thead className="bg-slate-900/95">
               <tr className="text-[11px] uppercase tracking-wide text-slate-300">
                 <th className="px-3 py-2 text-left font-bold">Fecha</th>
                 <th className="px-3 py-2 text-left font-bold">Empleado</th>
@@ -852,3 +852,4 @@ export function TurnosPage() {
     </div>
   );
 }
+
