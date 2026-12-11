@@ -418,6 +418,11 @@ export const api = {
       request<{ mensaje: string; data: unknown }>('/inventario/ajuste', {
         method: 'POST',
         body: { producto_id, delta, motivo, empresa_id: empresa_id ?? undefined }
+      }),
+    ajusteMasivo: (items: Array<{ producto_id: number; delta?: number; tipo?: 'AUMENTAR' | 'DESCONTAR'; cantidad?: number; motivo?: string }>, motivo?: string, empresa_id?: number | string | null) =>
+      request<{ mensaje: string; data: { aplicados: number; items: Array<{ productoId: number; stockAnterior: number; stockNuevo: number; delta: number }> } }>('/inventario/ajuste-masivo', {
+        method: 'POST',
+        body: { items, motivo, empresa_id: empresa_id ?? undefined }
       })
   },
 

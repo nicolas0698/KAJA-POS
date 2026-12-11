@@ -16,7 +16,7 @@ interface LineaCompra {
 
 function fechaCorta(valor: unknown): string {
   const s = String(valor ?? '').trim();
-  if (!s) return 'â€”';
+  if (!s) return '—';
   return s.slice(0, 10);
 }
 
@@ -38,25 +38,25 @@ function DetalleFacturaCompra({
   return (
     <div className="space-y-4 text-sm">
       <div className="grid gap-2 sm:grid-cols-2">
-        <div><span className="text-slate-400">Proveedor:</span> <b>{factura.proveedor || 'â€”'}</b></div>
-        <div><span className="text-slate-400">NÂ° factura:</span> <b>{factura.numero_factura || 'â€”'}</b></div>
+        <div><span className="text-slate-400">Proveedor:</span> <b>{factura.proveedor || '—'}</b></div>
+        <div><span className="text-slate-400">N° factura:</span> <b>{factura.numero_factura || '—'}</b></div>
         <div><span className="text-slate-400">Fecha compra:</span> <b>{fechaCorta(factura.fecha_compra)}</b></div>
         <div><span className="text-slate-400">Fecha registro:</span> <b>{fechaCorta(factura.fecha_creacion)}</b></div>
         <div><span className="text-slate-400">Subtotal:</span> <b>{formatMoney(Number(factura.subtotal || 0))}</b></div>
         <div><span className="text-slate-400">IVA:</span> <b>{formatMoney(Number(factura.iva || 0))}</b></div>
         <div><span className="text-slate-400">Total:</span> <b>{formatMoney(Number(factura.total || 0))}</b></div>
         <div><span className="text-slate-400">Unidades:</span> <b>{unidades || factura.unidades || 0}</b></div>
-        <div className="sm:col-span-2"><span className="text-slate-400">Notas:</span> <b>{factura.notas || 'â€”'}</b></div>
+        <div className="sm:col-span-2"><span className="text-slate-400">Notas:</span> <b>{factura.notas || '—'}</b></div>
       </div>
 
       <div>
-        <h4 className="mb-2 font-semibold text-white">QuÃ© se comprÃ³</h4>
+        <h4 className="mb-2 font-semibold text-white">Qué se compró</h4>
         <div className="overflow-x-auto rounded border border-slate-800">
           <table className="w-full text-left text-xs">
             <thead className="bg-slate-900/95 text-slate-300">
               <tr>
                 <th className="px-2 py-2">Producto</th>
-                <th className="px-2 py-2">CÃ³digo</th>
+                <th className="px-2 py-2">Código</th>
                 <th className="px-2 py-2 text-right">Cantidad</th>
                 <th className="px-2 py-2 text-right">Precio compra</th>
                 <th className="px-2 py-2 text-right">Subtotal</th>
@@ -65,7 +65,7 @@ function DetalleFacturaCompra({
             <tbody>
               {detalles.map((d) => (
                 <tr key={d.id} className="border-t border-slate-800">
-                  <td className="px-2 py-2 text-white">{d.nombre_producto}{d.producto_id == null ? <span className="text-slate-500"> (histÃ³rico)</span> : null}</td>
+                  <td className="px-2 py-2 text-white">{d.nombre_producto}{d.producto_id == null ? <span className="text-slate-500"> (histórico)</span> : null}</td>
                   <td className="px-2 py-2">{d.codigo}</td>
                   <td className="px-2 py-2 text-right tabular-nums">{d.cantidad}</td>
                   <td className="px-2 py-2 text-right tabular-nums">{formatMoney(Number(d.precio_compra || 0))}</td>
@@ -169,7 +169,7 @@ export function CompraPage() {
   });
   const compras = comprasQuery.data?.data || [];
 
-  /* Ver quÃ© se comprÃ³: GET /api/compras/:id devuelve factura + factura_compra_detalles. */
+  /* Ver qué se compró: GET /api/compras/:id devuelve factura + factura_compra_detalles. */
   const [compraSeleccionadaId, setCompraSeleccionadaId] = useState<number | null>(null);
   const compraDetalleQuery = useQuery({
     queryKey: ['compras', 'detalle', compraSeleccionadaId ?? null, eid ?? null],
@@ -244,7 +244,7 @@ export function CompraPage() {
         <p className="text-sm text-slate-400">
           {puedeCrearCompra
             ? <>Administrador registra factura de proveedor: <b>aumenta inventario</b>, actualiza precio de compra y <b>notifica al cajero</b>.</>
-            : <>Cajero puede <b>visualizar</b> la factura, <b>quÃ© se comprÃ³</b> y el <b>aumento de inventario</b>. Solo administrador registra facturas de compra.</>}
+            : <>Cajero puede <b>visualizar</b> la factura, <b>qué se compró</b> y el <b>aumento de inventario</b>. Solo administrador registra facturas de compra.</>}
         </p>
         {isDeveloper ? (
           <label className="mt-2 block">
@@ -269,7 +269,7 @@ export function CompraPage() {
             <div className="grid gap-3 sm:grid-cols-2">
               <label className="block space-y-1.5"><span className="block text-xs font-bold uppercase tracking-wide text-slate-400">Proveedor</span>
                 <input value={proveedor} onChange={(e) => setProveedor(e.target.value)} className="h-11 w-full rounded-kaja border border-slate-600/70 bg-slate-950/60 px-3 text-white" /></label>
-              <label className="block space-y-1.5"><span className="block text-xs font-bold uppercase tracking-wide text-slate-400">NÂ° factura proveedor</span>
+              <label className="block space-y-1.5"><span className="block text-xs font-bold uppercase tracking-wide text-slate-400">N° factura proveedor</span>
                 <input value={numero} onChange={(e) => setNumero(e.target.value)} className="h-11 w-full rounded-kaja border border-slate-600/70 bg-slate-950/60 px-3 text-white" /></label>
               <label className="block space-y-1.5"><span className="block text-xs font-bold uppercase tracking-wide text-slate-400">Fecha</span>
                 <input type="date" value={fecha} onChange={(e) => setFecha(e.target.value)} className="h-11 w-full rounded-kaja border border-slate-600/70 bg-slate-950/60 px-3 text-white" /></label>
@@ -281,7 +281,7 @@ export function CompraPage() {
           <div className="grid gap-4 lg:grid-cols-[1fr_1fr]">
             <Card>
               <h3 className="mb-3 text-base font-semibold text-white">Productos</h3>
-              <input value={busqueda} onChange={(e) => setBusqueda(e.target.value)} placeholder="Buscarâ€¦" className="mb-3 h-10 w-full rounded-kaja border border-slate-600/70 bg-slate-950/60 px-3 text-sm text-white" />
+              <input value={busqueda} onChange={(e) => setBusqueda(e.target.value)} placeholder="Buscar…" className="mb-3 h-10 w-full rounded-kaja border border-slate-600/70 bg-slate-950/60 px-3 text-sm text-white" />
               <div className="max-h-[40vh] space-y-1 overflow-y-auto">
                 {productosFiltrados.map((p) => (
                   <button key={p.id} type="button" onClick={() => agregar(p)} className="flex w-full items-center justify-between gap-2 rounded border border-slate-700/60 px-3 py-2 text-left text-sm hover:border-kaja-blue/60">
@@ -296,8 +296,8 @@ export function CompraPage() {
             </Card>
 
             <Card>
-              <h3 className="mb-3 text-base font-semibold text-white">Ãtems de la compra</h3>
-              {lineas.length === 0 ? <p className="text-sm text-slate-500">Sin Ã­tems.</p> : (
+              <h3 className="mb-3 text-base font-semibold text-white">Ítems de la compra</h3>
+              {lineas.length === 0 ? <p className="text-sm text-slate-500">Sin ítems.</p> : (
                 <ul className="space-y-2">
                   {lineas.map((l) => (
                     <li key={l.producto_id} className="rounded border border-slate-700/60 px-3 py-2">
@@ -317,7 +317,7 @@ export function CompraPage() {
                 </ul>
               )}
               <div className="mt-3 flex items-center justify-between border-t border-slate-800 pt-2 text-xs text-slate-400">
-                <span>{lineas.length} lÃ­nea(s) Â· {unidades} unidad(es)</span>
+                <span>{lineas.length} línea(s) · {unidades} unidad(es)</span>
                 <span>Total <b className="text-sm text-white">{formatMoney(total)}</b></span>
               </div>
               <div className="mt-3"><Button variant="gold" loading={enviando} disabled={lineas.length === 0} onClick={() => void registrar()}>Registrar factura de compra</Button></div>
@@ -326,7 +326,7 @@ export function CompraPage() {
         </>
       ) : null}
 
-      {/* Historial + detalle quÃ© se comprÃ³ */}
+      {/* Historial + detalle qué se compró */}
       <Card className="pb-6">
         <h3 className="mb-3 text-base font-semibold text-white">Facturas de compra recientes</h3>
         <div className="max-h-[34vh] overflow-y-auto text-sm">
@@ -338,12 +338,12 @@ export function CompraPage() {
                 <div className="min-w-0">
                   <div className="truncate text-white">
                     <b>{c.proveedor || 'Sin proveedor'}</b>
-                    {c.numero_factura ? <span className="text-slate-400"> Â· {c.numero_factura}</span> : null}
+                    {c.numero_factura ? <span className="text-slate-400"> · {c.numero_factura}</span> : null}
                   </div>
                   <div className="text-[11px] text-slate-500">
                     {fechaCorta(c.fecha_compra || c.fecha_creacion)}
-                    {unidadesFactura ? ` Â· ${unidadesFactura} und` : ''}
-                    {lineasFactura ? ` Â· ${lineasFactura} lÃ­nea(s)` : ''}
+                    {unidadesFactura ? ` · ${unidadesFactura} und` : ''}
+                    {lineasFactura ? ` · ${lineasFactura} línea(s)` : ''}
                   </div>
                 </div>
                 <span className="flex shrink-0 items-center gap-2">
@@ -372,7 +372,7 @@ export function CompraPage() {
 
       {/* Detalle desde el historial. */}
       <Modal open={compraSeleccionadaId != null} title="Factura de compra" onClose={() => setCompraSeleccionadaId(null)} size="lg">
-        {compraDetalleQuery.isLoading ? <p className="text-sm text-slate-400">Cargando facturaâ€¦</p> : null}
+        {compraDetalleQuery.isLoading ? <p className="text-sm text-slate-400">Cargando factura…</p> : null}
         {compraDetalleQuery.isError ? <p className="text-sm text-red-200">No se pudo cargar la factura de compra.</p> : null}
         {compraDetalle ? <DetalleFacturaCompra factura={compraDetalle} /> : null}
       </Modal>

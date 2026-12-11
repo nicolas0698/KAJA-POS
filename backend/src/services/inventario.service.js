@@ -49,4 +49,41 @@ const ajustarInventario = async ({ empresaId, productoId, delta, motivo = null, 
     } finally { connection.release(); }
 };
 
-module.exports = { ajustarStock, ajustarInventario, roundMoney };
+/* Ajuste masivo: aplica varios ajustes en una sola transaccion (todo-o-nada). */
+const ajustarInventarioMasivo = async ({ empresaId, items = [], motivo = null, usuarioId = null }) => {
+    if (!Array.isArray(items) || items.length === 0) {
+        throw new Error('Debes enviar al menos un producto para ajustar');
+    }
+    const connection = await conexion.getConnection();
+    try {
+        await connection.beginTransaction();
+        const resultados = [];
+        for (const item of items) {
+            const productoId = Number(item?.producto_id ?? item?.productoId);
+            let delta = item?.delta;
+            if (delta == null) {
+                const cantidad = Math.abs(Math.trunc(Number(item?.cantidad || 0)));
+                const tipo = String(item?.tipo || 'AUMENTAR').toUpperCase();
+                delta = tipo.startsWith('DESC') || tipo.startsWith('REST') || tipo.startsWith('SALIDA') ? -cantidad : cantidad;
+            }
+            delta = Math.trunc(Number(delta));
+            const motivoItem = item?.motivo ?? motivo ?? null;
+            const resultado = await ajustarStock(connection, {
+                productoId,
+                empresaId,
+                delta,
+                tipo: 'AJUSTE',
+                usuarioId,
+                referencia: motivoItem ? `AJUSTE: ${String(motivoItem).slice(0, 100)}` : 'AJUSTE_MANUAL'
+            });
+            resultados.push({ ...resultado, delta, motivo: motivoItem || null });
+        }
+        await connection.commit();
+        return { aplicados: resultados.length, items: resultados };
+    } catch (error) {
+        await connection.rollback().catch(() => {});
+        throw error;
+    } finally { connection.release(); }
+};
+
+module.exports = { ajustarStock, ajustarInventario, ajustarInventarioMasivo, roundMoney };

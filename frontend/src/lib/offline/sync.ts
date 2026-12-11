@@ -5,11 +5,11 @@
 
    Disparadores:
    - evento `online` del navegador
-   - pestaÃ±a vuelve a primer plano (visibilitychange)
+   - pestaña vuelve a primer plano (visibilitychange)
    - reintento periodico con backoff mientras haya pendientes
 
    Reglas de reintento:
-   - Sin red / API_NO_DISPONIBLE  -> se queda PENDIENTE, reintenta después.
+   - Sin red / API_NO_DISPONIBLE  -> se queda PENDIENTE, reintenta despu?s.
    - 401 (JWT vencido)           -> se queda PENDIENTE; NO se pierde nada.
                                     El cajero vuelve a entrar y el sync
                                     reintenta con su token nuevo.

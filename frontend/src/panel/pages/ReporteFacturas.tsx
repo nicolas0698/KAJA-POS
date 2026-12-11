@@ -6,9 +6,9 @@ import { formatDateTime, formatMoney, formatNumber, todayISO } from '../../lib/f
 import { Badge, Button, Spinner, useToast } from '../components/ui';
 
 /* =========================================================================
-   REPORTE DE FACTURAS â€” paginaciÃ³n y filtros EN EL SERVIDOR.
-   Antes el navegador bajaba hasta 20.000 filas (40 pÃ¡ginas de 500) y filtraba
-   en cliente; ahora una sola pÃ¡gina (50) con `q`, `estado`, `orden` y
+   REPORTE DE FACTURAS — paginación y filtros EN EL SERVIDOR.
+   Antes el navegador bajaba hasta 20.000 filas (40 páginas de 500) y filtraba
+   en cliente; ahora una sola página (50) con `q`, `estado`, `orden` y
    `direccion` resueltos por el backend, y los contadores de badges llegan
    en `meta` (emitidas / anuladas / total) sin traer todas las filas.
    ========================================================================= */
@@ -162,8 +162,8 @@ export function ReporteFacturas({
           value={q}
           onChange={(e) => setQ(e.target.value)}
           onKeyDown={(e) => { if (e.key === 'Enter') aplicarFiltro(); }}
-          placeholder="Buscar NÂ° factura"
-          aria-label="Buscar nÃºmero de factura"
+          placeholder="Buscar N° factura"
+          aria-label="Buscar número de factura"
           className="h-9 min-w-[180px] rounded-kaja border border-slate-600/70 bg-slate-950/60 px-3 text-sm text-white placeholder:text-slate-500 focus:border-kaja-blue focus:outline-none"
         />
         <Button size="sm" disabled={!puedeVer} onClick={aplicarFiltro}>
@@ -185,7 +185,7 @@ export function ReporteFacturas({
         <table className="w-full min-w-[860px] border-collapse text-sm">
           <thead className="bg-slate-900/95">
             <tr className="text-[11px] uppercase tracking-[0.12em] text-slate-300">
-              <th className="border-b border-kaja-yellow/25 px-3 py-3 text-left font-semibold">NÂ°</th>
+              <th className="border-b border-kaja-yellow/25 px-3 py-3 text-left font-semibold">N°</th>
               <th className="border-b border-kaja-yellow/25 px-3 py-3 text-left font-semibold">
                 <button type="button" onClick={() => cambiarOrden('fecha')} className="inline-flex items-center gap-1 hover:text-kaja-blue">
                   Fecha {iconoOrden('fecha')}
@@ -278,12 +278,12 @@ export function ReporteFacturas({
         </table>
       </div>
 
-      {/* PAGINACIÃ“N EN EL SERVIDOR: solo se descarga la pÃ¡gina visible. */}
+      {/* PAGINACIÓN EN EL SERVIDOR: solo se descarga la página visible. */}
       <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
         <span className="text-xs text-slate-400">
-          {formatNumber(total)} factura(s) Â· {pageCount} pÃ¡gina(s)
+          {formatNumber(total)} factura(s) · {pageCount} página(s)
           {query.isFetching && !query.isLoading ? (
-            <span className="ml-2 text-slate-500">actualizandoâ€¦</span>
+            <span className="ml-2 text-slate-500">actualizando…</span>
           ) : null}
         </span>
         <div className="flex items-center gap-2">
@@ -296,7 +296,7 @@ export function ReporteFacturas({
             Anterior
           </Button>
           <span className="min-w-[110px] text-center text-xs font-semibold text-slate-300">
-            PÃ¡gina {paginaActual} de {pageCount}
+            Página {paginaActual} de {pageCount}
           </span>
           <Button
             variant="secondary"

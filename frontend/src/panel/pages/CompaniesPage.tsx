@@ -18,7 +18,7 @@ import {
 import { EmpresaDetalleModal } from '../components/EmpresaDetalleModal';
 
 /* =========================================================================
-   EMPRESAS â€” paridad con la secciÃ³n `empresas` del panel legacy
+   EMPRESAS — paridad con la sección `empresas` del panel legacy
    (legacy panel/js/main.js:1855-1879 + backend empresa.*).
 
    Reglas conservadas:
@@ -26,8 +26,8 @@ import { EmpresaDetalleModal } from '../components/EmpresaDetalleModal';
    - Un administrador solo gestiona la suya (el backend firma empresa_id
      en el JWT y responde 403 si intenta otra).
    - El resto de roles con EMPRESA_VER solo consulta.
-   - El plan FREE/PRO, vencimiento y lÃ­mite de usuarios solo se cambian
-     en la secciÃ³n Desarrollador.
+   - El plan FREE/PRO, vencimiento y límite de usuarios solo se cambian
+     en la sección Desarrollador.
    ========================================================================= */
 
 const ROLES_ADMIN = ['ADMINISTRADOR'] as const;
@@ -148,11 +148,11 @@ export function CompaniesPage() {
       return;
     }
     if (form.password.length < 8) {
-      setErrorCrear('La contraseÃ±a debe tener al menos 8 caracteres.');
+      setErrorCrear('La contraseña debe tener al menos 8 caracteres.');
       return;
     }
     if (form.password !== form.password2) {
-      setErrorCrear('Las contraseÃ±as no coinciden.');
+      setErrorCrear('Las contraseñas no coinciden.');
       return;
     }
 
@@ -200,7 +200,7 @@ export function CompaniesPage() {
 
   const copiarCredenciales = async () => {
     if (!credenciales) return;
-    const texto = `NIT: ${credenciales.nit}\nUsuario: ${credenciales.usuario}\nContraseÃ±a: ${credenciales.password}`;
+    const texto = `NIT: ${credenciales.nit}\nUsuario: ${credenciales.usuario}\nContraseña: ${credenciales.password}`;
     try {
       await navigator.clipboard.writeText(texto);
       toast.ok('Credenciales copiadas');
@@ -272,7 +272,7 @@ export function CompaniesPage() {
   };
 
   /* ---------------------------------------------------------------------
-     ESTADO Y ELIMINACIÃ“N
+     ESTADO Y ELIMINACIÓN
      --------------------------------------------------------------------- */
   const [cambiandoId, setCambiandoId] = useState<number | null>(null);
 
@@ -319,7 +319,7 @@ export function CompaniesPage() {
     }
   };
 
-  /* Limpia el mensaje de error al cerrar el modal de ediciÃ³n. */
+  /* Limpia el mensaje de error al cerrar el modal de edición. */
   useEffect(() => {
     if (!editando) setErrorEditar(null);
   }, [editando]);
@@ -328,13 +328,13 @@ export function CompaniesPage() {
     <div className="flex flex-wrap items-end justify-between gap-3">
       <div>
         <div className="text-[11px] font-bold uppercase tracking-[0.16em] text-slate-400">
-          {rolLabel} Â· {usuarioLabel}
+          {rolLabel} · {usuarioLabel}
         </div>
         <h1 className="mt-1 text-2xl font-semibold text-white">Empresas</h1>
         <p className="text-sm text-slate-400">
           {isDeveloper
-            ? 'Control de compaÃ±Ã­as: crea, edita, activa y elimina empresas de la plataforma.'
-            : 'Consulta de compaÃ±Ã­as registradas. Solo puedes gestionar tu propia empresa.'}
+            ? 'Control de compañías: crea, edita, activa y elimina empresas de la plataforma.'
+            : 'Consulta de compañías registradas. Solo puedes gestionar tu propia empresa.'}
         </p>
       </div>
 
@@ -385,7 +385,7 @@ export function CompaniesPage() {
 
       <section className="kaja-panel p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-base font-bold text-white">CompaÃ±Ã­as registradas</h2>
+          <h2 className="text-base font-bold text-white">Compañías registradas</h2>
           <Badge tone="slate">{empresas.length} empresa(s)</Badge>
         </div>
 
@@ -397,7 +397,7 @@ export function CompaniesPage() {
                 <th className="border-b border-kaja-yellow/25 px-3 py-3 text-left font-semibold">NIT</th>
                 <th className="border-b border-kaja-yellow/25 px-3 py-3 text-left font-semibold">Plan</th>
                 <th className="border-b border-kaja-yellow/25 px-3 py-3 text-left font-semibold">Vence</th>
-                <th className="border-b border-kaja-yellow/25 px-3 py-3 text-left font-semibold">LÃ­mite</th>
+                <th className="border-b border-kaja-yellow/25 px-3 py-3 text-left font-semibold">Límite</th>
                 <th className="border-b border-kaja-yellow/25 px-3 py-3 text-left font-semibold">Estado</th>
                 <th className="border-b border-kaja-yellow/25 px-3 py-3 text-left font-semibold">Acciones</th>
               </tr>
@@ -461,7 +461,7 @@ export function CompaniesPage() {
                         {empresa.plan_vence ? formatDate(empresa.plan_vence) : 'Sin vencimiento'}
                       </td>
                       <td className="px-3 py-2 text-slate-300">
-                        {empresa.limite_usuarios ?? 'â€”'}
+                        {empresa.limite_usuarios ?? '—'}
                       </td>
                       <td className="px-3 py-2">
                         <Badge tone={activa ? 'green' : 'red'}>
@@ -530,13 +530,13 @@ export function CompaniesPage() {
         {!isDeveloper ? (
           <p className="mt-3 text-[11px] text-slate-500">
             <i className="fa-solid fa-circle-info mr-1" aria-hidden="true" />
-            El plan, el vencimiento y el lÃ­mite de usuarios solo los cambia el rol
-            DESARROLLADOR desde la secciÃ³n Desarrollador web.
+            El plan, el vencimiento y el límite de usuarios solo los cambia el rol
+            DESARROLLADOR desde la sección Desarrollador web.
           </p>
         ) : null}
       </section>
 
-      {/* OJITO â€” solo desarrollador: ver empresa + usuarios + lo que tiene */}
+      {/* OJITO — solo desarrollador: ver empresa + usuarios + lo que tiene */}
       <EmpresaDetalleModal
         empresa={empresaVer}
         open={!!empresaVer}
@@ -568,7 +568,7 @@ export function CompaniesPage() {
             </legend>
             <div className="space-y-3">
               <Input
-                label="Nombre o razÃ³n social"
+                label="Nombre o razón social"
                 placeholder="Comercializadora del Norte S.A.S."
                 value={form.nombre}
                 onChange={campo('nombre').onChange}
@@ -580,26 +580,26 @@ export function CompaniesPage() {
                 onChange={campo('nit').onChange}
               />
               <Input
-                label="DirecciÃ³n (opcional)"
-                placeholder="Calle 10 #5-25, BogotÃ¡"
+                label="Dirección (opcional)"
+                placeholder="Calle 10 #5-25, Bogotá"
                 value={form.empresaDireccion}
                 onChange={campo('empresaDireccion').onChange}
               />
               <Input
-                label="TelÃ©fono de la empresa (opcional)"
+                label="Teléfono de la empresa (opcional)"
                 placeholder="6010000000"
                 value={form.empresaTelefono}
                 onChange={campo('empresaTelefono').onChange}
               />
               <Input
-                label="RÃ©gimen (opcional)"
+                label="Régimen (opcional)"
                 placeholder="Responsable de IVA"
                 value={form.empresaRegimen}
                 onChange={campo('empresaRegimen').onChange}
               />
               <Input
-                label="ResoluciÃ³n de facturaciÃ³n (opcional)"
-                placeholder="ResoluciÃ³n DIAN 18764000123456 del 2026-01-01"
+                label="Resolución de facturación (opcional)"
+                placeholder="Resolución DIAN 18764000123456 del 2026-01-01"
                 value={form.empresaResolucion}
                 onChange={campo('empresaResolucion').onChange}
               />
@@ -610,7 +610,7 @@ export function CompaniesPage() {
                 onChange={campo('empresaPrefijo').onChange}
               />
               <Input
-                label="TelÃ©fono del administrador (opcional)"
+                label="Teléfono del administrador (opcional)"
                 placeholder="3000000000"
                 value={form.telefono}
                 onChange={campo('telefono').onChange}
@@ -625,7 +625,7 @@ export function CompaniesPage() {
             <div className="space-y-3">
               <Input
                 label="Nombre completo"
-                placeholder="Ana GÃ³mez"
+                placeholder="Ana Gómez"
                 value={form.adminNombre}
                 onChange={campo('adminNombre').onChange}
               />
@@ -657,19 +657,19 @@ export function CompaniesPage() {
 
           <fieldset className="rounded-kaja border border-slate-700/60 bg-slate-950/40 p-4 md:col-span-2">
             <legend className="px-1 text-xs font-bold uppercase tracking-wide text-kaja-blue">
-              <i className="fa-solid fa-key mr-1.5" aria-hidden="true" /> ContraseÃ±a de acceso
+              <i className="fa-solid fa-key mr-1.5" aria-hidden="true" /> Contraseña de acceso
             </legend>
             <div className="grid gap-3 md:grid-cols-2">
               <PasswordInput
-                label="ContraseÃ±a (mÃ­nimo 8 caracteres)"
-                placeholder="MÃ­nimo 8 caracteres"
+                label="Contraseña (mínimo 8 caracteres)"
+                placeholder="Mínimo 8 caracteres"
                 value={form.password}
                 onChange={campo('password').onChange}
                 autoComplete="new-password"
               />
               <PasswordInput
-                label="Repetir contraseÃ±a"
-                placeholder="Repite la contraseÃ±a"
+                label="Repetir contraseña"
+                placeholder="Repite la contraseña"
                 value={form.password2}
                 onChange={campo('password2').onChange}
                 autoComplete="new-password"
@@ -677,7 +677,7 @@ export function CompaniesPage() {
             </div>
             <p className="mt-2 text-[11px] text-slate-500">
               <i className="fa-solid fa-circle-info mr-1" aria-hidden="true" />
-              Guarda esta contraseÃ±a: es la que usarÃ¡ el administrador para entrar.
+              Guarda esta contraseña: es la que usará el administrador para entrar.
             </p>
           </fieldset>
         </div>
@@ -716,7 +716,7 @@ export function CompaniesPage() {
               <p className="text-[11px] text-slate-400">NIT {credenciales.nit}</p>
             </div>
             <p className="text-sm text-slate-300">
-              Guarda estas credenciales: son la Ãºnica forma de entrar al sistema.
+              Guarda estas credenciales: son la única forma de entrar al sistema.
             </p>
             <div className="space-y-2 rounded-kaja border border-slate-700/70 bg-slate-950/60 p-3 text-sm">
               <div className="flex items-center justify-between gap-3">
@@ -728,7 +728,7 @@ export function CompaniesPage() {
                 <strong className="font-mono text-slate-100">{credenciales.usuario}</strong>
               </div>
               <div className="flex items-center justify-between gap-3">
-                <span className="text-[11px] uppercase tracking-wide text-slate-500">ContraseÃ±a</span>
+                <span className="text-[11px] uppercase tracking-wide text-slate-500">Contraseña</span>
                 <strong className="break-all font-mono text-kaja-yellow">{credenciales.password}</strong>
               </div>
             </div>
@@ -755,7 +755,7 @@ export function CompaniesPage() {
       >
         <div className="space-y-3">
           <Input
-            label="Nombre o razÃ³n social"
+            label="Nombre o razón social"
             value={editNombre}
             onChange={(event) => setEditNombre(event.target.value)}
           />
@@ -765,26 +765,26 @@ export function CompaniesPage() {
             onChange={(event) => setEditNit(event.target.value)}
           />
           <Input
-            label="DirecciÃ³n (opcional)"
-            placeholder="Calle 10 #5-25, BogotÃ¡"
+            label="Dirección (opcional)"
+            placeholder="Calle 10 #5-25, Bogotá"
             value={editDireccion}
             onChange={(event) => setEditDireccion(event.target.value)}
           />
           <Input
-            label="TelÃ©fono de la empresa (opcional)"
+            label="Teléfono de la empresa (opcional)"
             placeholder="6010000000"
             value={editTelefono}
             onChange={(event) => setEditTelefono(event.target.value)}
           />
           <Input
-            label="RÃ©gimen (opcional)"
+            label="Régimen (opcional)"
             placeholder="Responsable de IVA"
             value={editRegimen}
             onChange={(event) => setEditRegimen(event.target.value)}
           />
           <Input
-            label="ResoluciÃ³n de facturaciÃ³n (opcional)"
-            placeholder="ResoluciÃ³n DIAN 18764000123456 del 2026-01-01"
+            label="Resolución de facturación (opcional)"
+            placeholder="Resolución DIAN 18764000123456 del 2026-01-01"
             value={editResolucion}
             onChange={(event) => setEditResolucion(event.target.value)}
           />
@@ -803,8 +803,8 @@ export function CompaniesPage() {
             onChange={(event) => setEditIvaTasa(event.target.value)}
           />
           <p className="text-[11px] text-slate-500">
-            La resoluciÃ³n activa el tÃ­tulo Â«Factura electrÃ³nicaÂ» y el CUFE en la
-            factura. Sin resoluciÃ³n se imprime Â«Factura de ventaÂ».
+            La resolución activa el título «Factura electrónica» y el CUFE en la
+            factura. Sin resolución se imprime «Factura de venta».
           </p>
           {errorEditar ? (
             <p className="rounded-kaja border border-red-400/40 bg-red-950/40 px-3 py-2 text-sm text-red-200">
@@ -813,8 +813,8 @@ export function CompaniesPage() {
           ) : null}
           {isDeveloper && editando ? (
             <div className="rounded-kaja border border-slate-700/70 bg-slate-950/50 px-3 py-2 text-[11px] text-slate-400">
-              Plan actual: <b className="text-slate-200">{editando.plan || 'FREE'}</b> Â· LÃ­mite:{' '}
-              <b className="text-slate-200">{editando.limite_usuarios ?? 'â€”'}</b>. CÃ¡mbialos desde
+              Plan actual: <b className="text-slate-200">{editando.plan || 'FREE'}</b> · Límite:{' '}
+              <b className="text-slate-200">{editando.limite_usuarios ?? '—'}</b>. Cámbialos desde
               Desarrollador web.
             </div>
           ) : null}

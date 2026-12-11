@@ -1,4 +1,4 @@
-﻿-- 0034: modulos habilitados por empresa (controlados por el desarrollador)
+-- 0034: modulos habilitados por empresa (controlados por el desarrollador)
 -- NULL = todos los modulos habilitados (compatibilidad con empresas existentes).
 ALTER TABLE empresas
   ADD COLUMN IF NOT EXISTS modulos jsonb;

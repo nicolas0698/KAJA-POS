@@ -31,11 +31,11 @@ const norm = (texto) => String(texto ?? '')
     .trim()
     .toLowerCase();
 
-/* P1.3: mapa de categorÃ­as POR PETICIÃ“N. Antes vivÃ­a en un cache global
-   del proceso: si dos empresas importaban a la vez, la segunda leÃ­a el
-   mapa de la primera y un producto podÃ­a quedar colgado en una categorÃ­a
-   de OTRO inquilino (fuga de datos). Ahora cada importaciÃ³n carga el suyo
-   con la MISMA conexiÃ³n que usa para escribir. */
+/* P1.3: mapa de categorías POR PETICIÓN. Antes vivía en un cache global
+   del proceso: si dos empresas importaban a la vez, la segunda leía el
+   mapa de la primera y un producto podía quedar colgado en una categoría
+   de OTRO inquilino (fuga de datos). Ahora cada importación carga el suyo
+   con la MISMA conexión que usa para escribir. */
 
 /* Carga el mapa nombreNormalizado -> { id, nombre } de una empresa. */
 const categoriasEmpresa = async (db, empresaId) => {
@@ -95,7 +95,7 @@ const numeroCelda = (valor) => {
     } else if (ultimaComa >= 0) {
         normalizado = limpio.replace(',', '.');
     } else if (ultimoPunto >= 0) {
-        /* Varios puntos con 3 digitos detrÃ¡s = separador de miles: "1.200.000" */
+        /* Varios puntos con 3 digitos detrás = separador de miles: "1.200.000" */
         const partes = limpio.split('.');
         const decimales = partes[partes.length - 1].length;
         normalizado = (partes.length > 2 && decimales === 3)
@@ -140,8 +140,8 @@ const siguienteCodigo = async (empresaId, db = conexion) => {
     return `PRD-${String(maximo + 1).padStart(5, '0')}`;
 };
 
-/* Devuelve el id de categorÃ­a desde el mapa de la peticiÃ³n; si no existe,
-   la crea con la MISMA conexiÃ³n/transacciÃ³n y actualiza el mapa. */
+/* Devuelve el id de categoría desde el mapa de la petición; si no existe,
+   la crea con la MISMA conexión/transacción y actualiza el mapa. */
 const categoriaPorNombre = async (empresaId, nombre, mapa, db) => {
     if (!nombre) return null;
     const clave = norm(nombre);
@@ -158,8 +158,8 @@ const categoriaPorNombre = async (empresaId, nombre, mapa, db) => {
 };
 
 /* Columnas de la hoja "Inventario" (mismas que reconoce el importador).
-   Compartidas por la plantilla descargable y la exportaciÃ³n de inventario
-   para que ambos formatos sean idÃ©nticos. */
+   Compartidas por la plantilla descargable y la exportación de inventario
+   para que ambos formatos sean idénticos. */
 const COLUMNAS_INVENTARIO = [
     { header: 'codigo', key: 'codigo', width: 16 },
     { header: 'nombre', key: 'nombre', width: 34 },
@@ -254,9 +254,9 @@ const plantilla = async () => {
 
 /**
  * Importa el inventario de un archivo .xlsx recibido como Buffer.
- * P1.3: corre sobre UNA conexiÃ³n con transacciones POR BLOQUES de 500
+ * P1.3: corre sobre UNA conexión con transacciones POR BLOQUES de 500
  * filas. Si una fila falla, se revierte el bloque completo y sus filas se
- * reprocesan una a una (transacciÃ³n individual) para no perder ninguna.
+ * reprocesan una a una (transacción individual) para no perder ninguna.
  * @param {number} empresaId  empresa propietaria de los productos
  * @param {Buffer} buffer      contenido binario del archivo
  * @returns {Promise<object>}  resumen con creados, actualizados, omitidos y errores
@@ -499,7 +499,7 @@ const importarInventario = async (empresaId, buffer) => {
 module.exports = {
     importarInventario,
     plantilla,
-    /* Compartidos con la exportaciÃ³n de inventario (mismo formato que la plantilla). */
+    /* Compartidos con la exportación de inventario (mismo formato que la plantilla). */
     COLUMNAS_INVENTARIO,
     HOJA_INVENTARIO,
     aplicarEstiloHojaInventario
