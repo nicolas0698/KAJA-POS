@@ -22,7 +22,7 @@ import {
 import { CameraScanner } from '../components/CameraScanner';
 
 /* =========================================================================
-   INVENTARIO Ã¢â‚¬” paridad con la sección `inventario` del panel legacy
+   INVENTARIO ? paridad con la sección `inventario` del panel legacy
    (legacy panel/js/main.js:3350-3684 y 993-1331).
 
    Conserva:
@@ -1190,7 +1190,7 @@ export function InventoryPage() {
         </div>
       </div>
 
-      {/* ZONA DE PELIGRO Ã¢â‚¬” COLAPSADA por defecto: solo una barra compacta
+      {/* ZONA DE PELIGRO ? COLAPSADA por defecto: solo una barra compacta
           (título + contador + botón Mostrar/Ocultar). El contenido
           destructivo se pide con un clic, y el listado gana esas ~250 px. */}
       {!isGuest && puedeDesactivar ? (
@@ -1281,8 +1281,8 @@ export function InventoryPage() {
                 ) : null}
               </div>
               <p className="mt-3 text-[11px] text-slate-500">
-                Ã¢â‚¬Å“DesactivarÃ¢â‚¬ conserva el historial de ventas. Ã¢â‚¬Å“Eliminar definitivamenteÃ¢â‚¬ borra el producto; las facturas
-                anteriores se conservan pero pierden el vínculo. Ã¢â‚¬Å“Eliminar TODOSÃ¢â‚¬ requiere escribir <b>ELIMINAR</b> y solo
+                "Desactivar" conserva el historial de ventas. "Eliminar definitivamente" borra el producto; las facturas
+                anteriores se conservan pero pierden el vínculo. "Eliminar TODOS" requiere escribir <b>ELIMINAR</b> y solo
                 administradores.
               </p>
             </div>
@@ -1413,7 +1413,7 @@ export function InventoryPage() {
                     }))}
                     className="h-9 flex-1 rounded border border-slate-600/70 bg-slate-950/60 px-2 text-xs text-white"
                   >
-                    <option value="">ComponenteÃ¢â‚¬¦</option>
+                    <option value="">Componente?</option>
                     {productos
                       .filter((p) => Number(p.activo ?? 1) === 1
                         && Number(p.id) !== (productoEditando?.id != null ? Number(productoEditando.id) : -1)
@@ -1669,8 +1669,8 @@ export function InventoryPage() {
                     <td className="px-2 py-2 text-xs text-slate-300">{formatDateTime(movimiento.fecha_creacion)}</td>
                     <td className="px-2 py-2"><Badge tone={movimiento.tipo === 'VENTA' ? 'red' : movimiento.tipo === 'ANULACION_VENTA' ? 'gold' : 'green'}>{movimiento.tipo}</Badge></td>
                     <td className="px-2 py-2 text-right tabular-nums text-white">{movimiento.cantidad}</td>
-                    <td className="px-2 py-2 text-xs text-slate-400">{movimiento.referencia || 'Ã¢â‚¬”'}</td>
-                    <td className="px-2 py-2 text-xs text-slate-400">{movimiento.usuario || 'Ã¢â‚¬”'}</td>
+                    <td className="px-2 py-2 text-xs text-slate-400">{movimiento.referencia || '?'}</td>
+                    <td className="px-2 py-2 text-xs text-slate-400">{movimiento.usuario || '?'}</td>
                   </tr>
                 ))}
               </tbody>
