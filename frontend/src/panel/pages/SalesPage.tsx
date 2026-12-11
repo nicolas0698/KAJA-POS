@@ -35,7 +35,7 @@ import { calcularSubtotal, calcularTotales, ivaTasaEmpresa, roundCOP, TOLERANCIA
    - Reporte diario del día (día COMPLETO, sin corte por hora de cierre) y
      cierres de caja. El histórico por rangos vive en la sección propia
      `ReporteFacturasPage` (filtros, orden y paginación EN EL SERVIDOR).
-   - Ver, anular y eliminar con devolución de stock: SOLO administrador
+   - Ver, anular y eliminar con devoluci?n de stock: SOLO administrador
      y desarrollador (el cajero solo vende y consulta).
    - Exportación de ventas y de una factura individual.
    ========================================================================= */
@@ -159,17 +159,117 @@ export function SalesPage({ onNavigate }: { onNavigate?: (section: Section) => v
   );
 
   const [busqueda, setBusqueda] = useState('');
-  const [cart, setCart] = useState<CartItem[]>(leerCarrito);
-  const [metodoPago, setMetodoPago] = useState<string>('EFECTIVO');
-  /* IVA SELECCIONABLE / APAGADO POR DEFECTO: el cajero lo activa con un
-     clic cuando la venta lleva IVA (el envio al backend siempre lleva el
-     valor explicito, asi que `false` no aplica impuesto). */
-  const [aplicarIva, setAplicarIva] = useState<boolean>(false);
-  const [usarPagosMixtos, setUsarPagosMixtos] = useState(false);
-  const [pagosMixtos, setPagosMixtos] = useState<Array<{ metodo_pago: string; monto: string }>>([
-    { metodo_pago: 'EFECTIVO', monto: '' }
-  ]);
-  const [recibido, setRecibido] = useState('');
+
+  type SaleDraft = {
+    id: string;
+    nombre: string;
+    cart: CartItem[];
+    metodoPago: string;
+    aplicarIva: boolean;
+    usarPagosMixtos: boolean;
+    pagosMixtos: Array<{ metodo_pago: string; monto: string }>;
+    recibido: string;
+  };
+
+  const DRAFTS_KEY = 'kaja_sales_drafts_v1';
+  const crearDraft = (n: number, cartInicial: CartItem[] = []): SaleDraft => ({
+    id: `draft-${Date.now()}-${Math.random().toString(36).slice(2, 7)}-${n}`,
+    nombre: `Venta ${n}`,
+    cart: cartInicial,
+    metodoPago: 'EFECTIVO',
+    aplicarIva: false,
+    usarPagosMixtos: false,
+    pagosMixtos: [{ metodo_pago: 'EFECTIVO', monto: '' }],
+    recibido: ''
+  });
+
+  const leerDraftsInicial = (): { drafts: SaleDraft[]; activeDraftId: string } => {
+    try {
+      const raw = JSON.parse(sessionStorage.getItem(DRAFTS_KEY) || 'null');
+      if (raw && Array.isArray(raw.drafts) && raw.drafts.length > 0) {
+        const drafts = raw.drafts as SaleDraft[];
+        const activeDraftId = drafts.some((d) => d.id === raw.activeDraftId) ? raw.activeDraftId : drafts[0].id;
+        return { drafts, activeDraftId };
+      }
+    } catch { /* noop */ }
+    // Compat: carrito antiguo
+    const base = crearDraft(1, leerCarrito());
+    return { drafts: [base], activeDraftId: base.id };
+  };
+
+  const [draftsState] = useState(leerDraftsInicial);
+  const [drafts, setDrafts] = useState<SaleDraft[]>(draftsState.drafts);
+  const [activeDraftId, setActiveDraftId] = useState<string>(draftsState.activeDraftId);
+  const activeDraftIdRef = useRef(activeDraftId);
+  useEffect(() => { activeDraftIdRef.current = activeDraftId; }, [activeDraftId]);
+
+  const activeDraft = drafts.find((d) => d.id === activeDraftId) || drafts[0];
+  const updateActiveDraft = (updater: (d: SaleDraft) => SaleDraft) => {
+    setDrafts((prev) => {
+      const id = activeDraftIdRef.current;
+      const target = prev.some((d) => d.id === id) ? id : prev[0]?.id;
+      return prev.map((d) => (d.id === target ? updater(d) : d));
+    });
+  };
+
+  useEffect(() => {
+    try { sessionStorage.setItem(DRAFTS_KEY, JSON.stringify({ drafts, activeDraftId })); } catch { /* noop */ }
+  }, [drafts, activeDraftId]);
+
+  const nuevaVentaTab = () => {
+    setDrafts((prev) => {
+      const nextN = prev.length + 1;
+      const draft = crearDraft(nextN);
+      setActiveDraftId(draft.id);
+      return [...prev, draft];
+    });
+  };
+
+  const cerrarVentaTab = (id: string) => {
+    setDrafts((prev) => {
+      const target = prev.find((d) => d.id === id);
+      if (target && target.cart.length > 0) {
+        const ok = window.confirm(`Cerrar "${target.nombre}"? Tiene productos en el carrito.`);
+        if (!ok) return prev;
+      }
+      const remaining = prev.filter((d) => d.id !== id);
+      if (remaining.length === 0) {
+        const fresh = crearDraft(1);
+        setActiveDraftId(fresh.id);
+        return [fresh];
+      }
+      if (activeDraftIdRef.current === id) {
+        setActiveDraftId(remaining[remaining.length - 1].id);
+      }
+      return remaining;
+    });
+  };
+
+  const cart = activeDraft?.cart || [];
+  const setCart = (value: CartItem[] | ((prev: CartItem[]) => CartItem[])) => {
+    updateActiveDraft((d) => ({ ...d, cart: typeof value === 'function' ? (value as (prev: CartItem[]) => CartItem[])(d.cart) : value }));
+  };
+  const metodoPago = activeDraft?.metodoPago || 'EFECTIVO';
+  const setMetodoPago = (value: string | ((prev: string) => string)) => {
+    updateActiveDraft((d) => ({ ...d, metodoPago: typeof value === 'function' ? (value as (p: string) => string)(d.metodoPago) : value }));
+  };
+  /* IVA seleccionable / apagado por defecto por venta (draft). */
+  const aplicarIva = !!activeDraft?.aplicarIva;
+  const setAplicarIva = (value: boolean | ((prev: boolean) => boolean)) => {
+    updateActiveDraft((d) => ({ ...d, aplicarIva: typeof value === 'function' ? (value as (p: boolean) => boolean)(d.aplicarIva) : value }));
+  };
+  const usarPagosMixtos = !!activeDraft?.usarPagosMixtos;
+  const setUsarPagosMixtos = (value: boolean | ((prev: boolean) => boolean)) => {
+    updateActiveDraft((d) => ({ ...d, usarPagosMixtos: typeof value === 'function' ? (value as (p: boolean) => boolean)(d.usarPagosMixtos) : value }));
+  };
+  const pagosMixtos = activeDraft?.pagosMixtos || [{ metodo_pago: 'EFECTIVO', monto: '' }];
+  const setPagosMixtos = (value: Array<{ metodo_pago: string; monto: string }> | ((prev: Array<{ metodo_pago: string; monto: string }>) => Array<{ metodo_pago: string; monto: string }>)) => {
+    updateActiveDraft((d) => ({ ...d, pagosMixtos: typeof value === 'function' ? (value as (p: Array<{ metodo_pago: string; monto: string }>) => Array<{ metodo_pago: string; monto: string }>)(d.pagosMixtos) : value }));
+  };
+  const recibido = activeDraft?.recibido || '';
+  const setRecibido = (value: string | ((prev: string) => string)) => {
+    updateActiveDraft((d) => ({ ...d, recibido: typeof value === 'function' ? (value as (p: string) => string)(d.recibido) : value }));
+  };
   const [ultimaFactura, setUltimaFactura] = useState<Partial<Venta> | null>(leerFactura);
   const [facturaModal, setFacturaModal] = useState(false);
   const [devolucionItems, setDevolucionItems] = useState<Record<number, string>>({});
@@ -244,38 +344,25 @@ export function SalesPage({ onNavigate }: { onNavigate?: (section: Section) => v
     else sessionStorage.removeItem(INVOICE_KEY);
   }, []);
 
-  /* CERRAR CAJA: vaciar lo que hay en pantalla + invalidar + listo para el
-     nuevo día. NO borra ventas ni cierres en BD; el cierre queda guardado
-     (pestaña Cierres de caja). */
+  /* CERRAR CAJA: vaciar lo que hay en pantalla + invalidar + listo para el nuevo dia.
+     NO borra ventas ni cierres en BD. */
   const reiniciarParaNuevoDia = useCallback(() => {
-    // carrito
-    setCart([]);
+    const fresh = crearDraft(1);
+    setDrafts([fresh]);
+    setActiveDraftId(fresh.id);
     try { sessionStorage.removeItem(CART_KEY); } catch { /* noop */ }
-    // pago
-    setMetodoPago('EFECTIVO');
-    setUsarPagosMixtos(false);
-    setPagosMixtos([{ metodo_pago: 'EFECTIVO', monto: '' }]);
-    setRecibido('');
-    /* IVA apagado por defecto tambien en el nuevo dia. */
-    setAplicarIva(false);
-    // búsqueda / factura / devolución
+    try { sessionStorage.removeItem(DRAFTS_KEY); } catch { /* noop */ }
     setBusqueda('');
     guardarFactura(null);
     setFacturaModal(false);
     setDevolucionItems({});
     setDevolucionMotivo('');
     setDevolucionNota('');
-    // offline
     setColaHoy({ pendientes: 0, conflictos: 0, total: 0, ventas: [] });
-    // nuevo día + JORNADA: el badge "Último cierre" se refresca con la
-    // invalidación de ['caja'] (viene del servidor, no de sessionStorage).
     setArqueoOpen(false);
     refrescarHoy();
-    // Refrescar datos SIN vaciar la cache: `removeQueries` sobre la lista de
-    // facturas dejaba el reporte vacio hasta volver a entrar a la pantalla.
     queryClient.cancelQueries({ queryKey: ['sales'] });
     queryClient.invalidateQueries({ queryKey: ['sales'] });
-    // refrescar el resto de datos que cuelgan de 'sales' y del dia
     queryClient.invalidateQueries({ queryKey: ['caja'] });
     queryClient.invalidateQueries({ queryKey: ['dashboard'] });
     queryClient.invalidateQueries({ queryKey: ['resumen-dia'] });
@@ -529,7 +616,7 @@ export function SalesPage({ onNavigate }: { onNavigate?: (section: Section) => v
       guardarFactura(factura);
       setFacturaModal(true);
       refrescarVentas();
-      toast.ok(`Venta ${factura.numero_factura} registrada con éxito`);
+      toast.ok(`Venta ${factura.numero_factura} registrada con ?xito`);
     } catch (error) {
       /* Sin conexion (red caida, internet caido) O error transitorio del
          servidor (5xx): la venta NO se registro, asi que se encola en vez
@@ -595,10 +682,10 @@ export function SalesPage({ onNavigate }: { onNavigate?: (section: Section) => v
           guardarFactura(facturaOffline);
           setFacturaModal(true);
           toast.warn(
-            'La venta quedó guardada en este equipo y se enviará sola al recuperar la conexión'
+            'La venta qued? guardada en este equipo y se enviar? sola al recuperar la conexi?n'
           );
         } catch {
-          toast.error('No hay conexión y el navegador no permitió guardar la venta. Reintenta.');
+          toast.error('No hay conexi?n y el navegador no permiti? guardar la venta. Reintenta.');
         }
       } else {
         toast.error(error instanceof Error ? error.message : 'No se pudo registrar la venta');
@@ -625,7 +712,7 @@ export function SalesPage({ onNavigate }: { onNavigate?: (section: Section) => v
     }
     if (
       !window.confirm(
-        '¿Anular esta factura? Quedará registrada como ANULADA y el stock vuelve al inventario.'
+        '?Anular esta factura? Quedar? registrada como ANULADA y el stock vuelve al inventario.'
       )
     ) {
       return;
@@ -829,21 +916,62 @@ export function SalesPage({ onNavigate }: { onNavigate?: (section: Section) => v
         </div>
       ) : null}
 
-      {/* ÁREA PRINCIPAL DEL POS */}
+      {/* VENTAS EN PARALELO (TABS) */}
+      <div className="kaja-panel p-3">
+        <div className="flex items-center gap-2 overflow-x-auto pb-1">
+          {drafts.map((draft) => {
+            const active = draft.id === activeDraft.id;
+            const qty = draft.cart.reduce((sum, item) => sum + item.cantidad, 0);
+            const totalDraft = draft.cart.reduce((sum, item) => sum + item.precio * item.cantidad, 0);
+            return (
+              <button
+                key={draft.id}
+                type="button"
+                onClick={() => setActiveDraftId(draft.id)}
+                className={`group flex shrink-0 items-center gap-2 rounded-xl border px-3 py-2 text-left transition ${active ? 'border-kaja-yellow/70 bg-kaja-yellow/10 text-white' : 'border-slate-700/70 bg-slate-950/40 text-slate-300 hover:border-slate-500'}`}
+                title={draft.nombre}
+              >
+                <span className="min-w-0">
+                  <span className="block text-xs font-bold uppercase tracking-wide">{draft.nombre}</span>
+                  <span className="block text-[10px] text-slate-400">{qty} item(s) - {formatMoney(totalDraft)}</span>
+                </span>
+                {drafts.length > 1 ? (
+                  <span
+                    role="button"
+                    tabIndex={0}
+                    onClick={(e) => { e.stopPropagation(); cerrarVentaTab(draft.id); }}
+                    onKeyDown={(e) => { if (e.key === 'Enter') { e.stopPropagation(); cerrarVentaTab(draft.id); } }}
+                    className="rounded-md px-1.5 py-0.5 text-slate-400 hover:bg-slate-800 hover:text-white"
+                    aria-label={`Cerrar ${draft.nombre}`}
+                  >
+                    x
+                  </span>
+                ) : null}
+              </button>
+            );
+          })}
+          <Button variant="secondary" size="sm" onClick={nuevaVentaTab} className="shrink-0">
+            + Nueva venta
+          </Button>
+        </div>
+        <p className="mt-2 text-[11px] text-slate-500">Puedes abrir varias ventas a la vez y cambiar entre pesta?as sin perder el carrito.</p>
+      </div>
+
+      {/* AREA PRINCIPAL DEL POS */}
       <div
         ref={posRef}
         className={
           fullscreen
-            ? 'grid min-h-screen gap-4 overflow-auto bg-kaja-bg p-4 lg:grid-cols-[1.15fr_0.85fr]'
-            : 'grid gap-4 lg:grid-cols-[1.15fr_0.85fr]'
+            ? 'grid min-h-screen gap-4 overflow-auto bg-kaja-bg p-4 xl:grid-cols-[1.15fr_0.85fr]'
+            : 'grid grid-cols-1 gap-4 xl:grid-cols-[1.15fr_0.85fr]'
         }
       >
         {/* BUSCADOR Y GRID DE PRODUCTOS */}
-        <section className="kaja-panel flex min-h-[420px] flex-col p-4">
+        <section className="kaja-panel flex min-h-0 flex-col p-3 sm:p-4 xl:min-h-[420px]">
           <div className="mb-3 flex items-center justify-between gap-2">
             <h2 className="text-base font-bold text-white">Buscar producto</h2>
             <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-              Escáner / clic
+              Esc?ner / clic
             </span>
           </div>
 
@@ -859,8 +987,8 @@ export function SalesPage({ onNavigate }: { onNavigate?: (section: Section) => v
                   agregarPorBusqueda();
                 }
               }}
-              placeholder="Código o nombre del producto"
-              aria-label="Código o nombre del producto"
+              placeholder="C?digo o nombre del producto"
+              aria-label="C?digo o nombre del producto"
               autoComplete="off"
               spellCheck={false}
               disabled={!puedeCrear}
@@ -885,7 +1013,7 @@ export function SalesPage({ onNavigate }: { onNavigate?: (section: Section) => v
             ) : productosVisibles.length === 0 ? (
               <div className="rounded-kaja border border-dashed border-slate-700/80 px-4 py-8 text-center text-sm text-slate-400">
                 {busqueda.trim()
-                  ? 'No hay productos que coincidan con la búsqueda.'
+                  ? 'No hay productos que coincidan con la b?squeda.'
                   : 'No hay productos activos en el inventario. Recarga o agrega productos.'}
               </div>
             ) : (
@@ -906,7 +1034,7 @@ export function SalesPage({ onNavigate }: { onNavigate?: (section: Section) => v
                       </span>
                       <span className="mt-1 flex flex-wrap items-center justify-between gap-1 text-[11px] text-slate-400">
                         <span>
-                          {producto.codigo || 'Sin código'} - Stock {formatNumber(stock)}
+                          {producto.codigo || 'Sin c?digo'} - Stock {formatNumber(stock)}
                         </span>
                         <span className="font-mono text-sm sm:text-base font-black text-kaja-yellow">
                           {formatMoney(producto.precio)}
@@ -926,7 +1054,7 @@ export function SalesPage({ onNavigate }: { onNavigate?: (section: Section) => v
         </section>
 
         {/* CAJA */}
-        <section className="kaja-panel flex min-h-[420px] flex-col p-4">
+        <section className="kaja-panel flex min-h-0 flex-col p-3 sm:p-4 xl:min-h-[420px]">
           <div className="mb-3 flex items-center justify-between gap-2">
             <h2 className="text-base font-bold text-white">Caja</h2>
             <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
@@ -947,7 +1075,7 @@ export function SalesPage({ onNavigate }: { onNavigate?: (section: Section) => v
               </span>
             </div>
 
-            {/* NÚMERO GIGANTE VISIBLE PARA EL CLIENTE Y EL CAJERO */}
+            {/* N?MERO GIGANTE VISIBLE PARA EL CLIENTE Y EL CAJERO */}
             <div className="my-2 font-mono text-5xl sm:text-6xl font-black tracking-tight text-white drop-shadow-[0_4px_22px_rgba(250,204,21,0.4)]">
               {formatMoney(total)}
             </div>
@@ -955,7 +1083,7 @@ export function SalesPage({ onNavigate }: { onNavigate?: (section: Section) => v
             <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-1.5 border-t border-slate-800/80 pt-2.5 text-xs sm:text-sm text-slate-300">
               <span className="inline-flex items-center gap-1.5 font-bold text-white">
                 <i className="fa-solid fa-cart-shopping text-kaja-blue text-xs" aria-hidden="true" />
-                <span>{itemsCount} {itemsCount === 1 ? 'artículo' : 'artículos'}</span>
+                <span>{itemsCount} {itemsCount === 1 ? 'artículo' : 'art?culos'}</span>
               </span>
               <span>
                 Subtotal: <strong className="text-white font-mono font-bold">{formatMoney(subtotal)}</strong>
@@ -1466,7 +1594,7 @@ export function SalesPage({ onNavigate }: { onNavigate?: (section: Section) => v
             {(can('VENTA_DEVOLUCION') || can('VENTA_ANULAR')) && ultimaFactura.id ? (
               <div className="rounded-kaja border border-kaja-yellow/30 bg-kaja-yellow/5 p-3 text-xs text-slate-300">
                 <div className="flex items-center gap-2 font-semibold text-kaja-yellow">
-                  <i className="fa-solid fa-rotate-left" aria-hidden="true" /> Devolución parcial / nota crédito
+                  <i className="fa-solid fa-rotate-left" aria-hidden="true" /> Devoluci?n parcial / nota crédito
                 </div>
                 <div className="mt-2 space-y-1.5">
                   {(ultimaFactura.detalles || []).map((detalle) => (
@@ -1479,10 +1607,7 @@ export function SalesPage({ onNavigate }: { onNavigate?: (section: Section) => v
                         max={detalle.cantidad}
                         value={devolucionItems[detalle.producto_id || 0] || ''}
                         onChange={(event) =>
-                          setDevolucionItems((prev) => ({
-                            ...prev,
-                            [detalle.producto_id || 0]: event.target.value
-                          }))
+                          setDevolucionItems((prev) => ({ ...prev, [Number(detalle.producto_id || 0)]: event.target.value }))
                         }
                         placeholder="0"
                         className="h-8 w-16 rounded-kaja border border-slate-600/70 bg-slate-950/60 px-2 text-right text-white"
@@ -1511,19 +1636,19 @@ export function SalesPage({ onNavigate }: { onNavigate?: (section: Section) => v
                         setDevolucionBusy(true);
                         try {
                           const respuesta = await api.ventas.devolucion(ultimaFactura.id!, items, devolucionMotivo);
-                          setDevolucionNota(respuesta.data.numero_nota);
+                          setDevolucionNota((respuesta as any)?.data?.numero_nota || 'OK');
                           setDevolucionItems({});
                           setDevolucionMotivo('');
-                          toast.ok(`Nota crédito ${respuesta.data.numero_nota} generada`);
+                          toast.ok(`Nota cr?dito ${(respuesta as any)?.data?.numero_nota || ''} generada`);
                           refrescarVentas();
                         } catch (error) {
-                          toast.error(error instanceof ApiError ? error.message : 'No se pudo registrar la devolución');
+                          toast.error(error instanceof ApiError ? error.message : 'No se pudo registrar la devoluci?n');
                         } finally {
                           setDevolucionBusy(false);
                         }
                       }}
                     >
-                      Registrar devolución
+                      Registrar devoluci?n
                     </Button>
                     {devolucionNota ? <span className="text-emerald-300">Nota: {devolucionNota}</span> : null}
                   </div>
