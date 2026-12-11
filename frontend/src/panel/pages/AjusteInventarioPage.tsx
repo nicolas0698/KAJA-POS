@@ -150,7 +150,7 @@ export function AjusteInventarioPage() {
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
-                <thead><tr className="text-left text-slate-400"><th className="py-1">Fecha</th><th>Tipo</th><th>Cant.</th><th>Ref.</th></tr></thead>
+                <thead><tr className="text-left text-xs uppercase tracking-[0.08em] text-slate-400"><th className="py-1">Fecha</th><th>Tipo</th><th>Cant.</th><th>Ref.</th></tr></thead>
                 <tbody>
                   {movimientos.slice(0, 50).map((m) => (
                     <tr key={m.id} className="border-t border-slate-800">

@@ -26,7 +26,7 @@ const requireModule = (modulo) => {
       return res.status(403).json({
         codigo: 'MODULO_NO_HABILITADO',
         modulo: claves[0],
-        mensaje: 'Este modulo no esta habilitado para tu empresa. Contacta al desarrollador.'
+        mensaje: 'Este m?dulo no est? habilitado para tu empresa. Contacta al desarrollador.'
       });
     } catch (error) {
       const msg = String(error.message || '');
@@ -35,7 +35,7 @@ const requireModule = (modulo) => {
         return next();
       }
       console.error('[modulos] no se pudo verificar modulo:', error.message || error);
-      return res.status(500).json({ codigo: 'MODULO_NO_VERIFICADO', mensaje: 'No se pudo verificar el acceso al modulo' });
+      return res.status(500).json({ codigo: 'MODULO_NO_VERIFICADO', mensaje: 'No se pudo verificar el acceso al m?dulo' });
     }
   };
 };

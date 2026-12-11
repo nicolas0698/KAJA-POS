@@ -118,7 +118,7 @@ export function DashboardPage({ onNavigate }: { onNavigate: (section: Section) =
   });
   const ventas: Venta[] = ventasQuery.data?.data || [];
 
-  /* PERIODO ABIERTO (desde el ultimo cierre), calculado en el servidor y
+  /* PERIODO ABIERTO (desde el ?ltimo cierre), calculado en el servidor y
      solo con facturas EMITIDA. */
   const resumenDiaQuery = useQuery({
     queryKey: ['sales', 'dashboard-resumen-periodo'],
@@ -219,7 +219,7 @@ export function DashboardPage({ onNavigate }: { onNavigate: (section: Section) =
       {isGuest ? (
         <div className="rounded-kaja border border-kaja-yellow/40 bg-kaja-yellow/10 px-4 py-3 text-sm text-amber-100">
           <i className="fa-solid fa-eye mr-2" aria-hidden="true" />
-          Estas en modo invitado. Inicia sesion para ver ventas, reportes e inventario en tiempo real.
+          Est?s en modo invitado. Inicia sesi?n para ver ventas, reportes e inventario en tiempo real.
         </div>
       ) : null}
 
@@ -237,7 +237,7 @@ export function DashboardPage({ onNavigate }: { onNavigate: (section: Section) =
         </div>
       ) : null}
 
-      {/* PERIODO ABIERTO — resumen calculado EN EL SERVIDOR desde el ultimo
+      {/* PERIODO ABIERTO — resumen calculado EN EL SERVIDOR desde el ?ltimo
           cierre, con delta contra el periodo anterior de igual duracion. */}
       <div>
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
@@ -299,7 +299,7 @@ export function DashboardPage({ onNavigate }: { onNavigate: (section: Section) =
       </div>
 
       {/* SALUD DEL NEGOCIO — costo, margen y catalogo del periodo. Asi no se
-          repiten Ventas/Facturas/Ticket/Utilidad del bloque "Desde el ultimo
+          repiten Ventas/Facturas/Ticket/Utilidad del bloque "Desde el ?ltimo
           cierre" (esas cifras viven SOLO alli). */}
       <div>
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
@@ -537,7 +537,7 @@ export function DashboardPage({ onNavigate }: { onNavigate: (section: Section) =
 
       {/* ACTIVIDAD RECIENTE */}
       <Card>
-        <PanelHeader titulo="Actividad reciente" tag="Ultimos movimientos registrados" />
+        <PanelHeader titulo="Actividad reciente" tag="?ltimos movimientos registrados" />
         {ventas.length ? (
           <div className="divide-y divide-slate-800/70">
             {ventas.map((venta) => (

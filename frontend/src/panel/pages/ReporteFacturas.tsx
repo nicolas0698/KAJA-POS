@@ -194,7 +194,7 @@ export function ReporteFacturas({
               <th className="border-b border-kaja-yellow/25 px-3 py-3 text-left font-semibold">Caja</th>
               <th className="border-b border-kaja-yellow/25 px-3 py-3 text-left font-semibold">Pago</th>
               <th className="border-b border-kaja-yellow/25 px-3 py-3 text-left font-semibold">Estado</th>
-              <th className="border border-kaja-yellow/20 px-3 py-2 text-right font-bold">
+              <th className="border-b border-kaja-yellow/25 px-3 py-3 text-right font-bold">
                 <button type="button" onClick={() => cambiarOrden('total')} className="inline-flex items-center gap-1 hover:text-kaja-blue">
                   Total {iconoOrden('total')}
                 </button>

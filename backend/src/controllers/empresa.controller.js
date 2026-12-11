@@ -57,7 +57,7 @@ const crear = async (req, res) => {
         if (empresa.modulos !== undefined) {
             modulos = normalizarModulos(empresa.modulos);
             if (modulos && modulos.__invalid) {
-                return res.status(400).json({ mensaje: 'Modulos invalidos', modulos_disponibles: MODULOS_DISPONIBLES });
+                return res.status(400).json({ mensaje: 'M?dulos inv?lidos', modulos_disponibles: MODULOS_DISPONIBLES });
             }
         }
 
@@ -135,11 +135,11 @@ const actualizar = async (req, res) => {
         let modulosNormalizados;
         if (modulos !== undefined) {
             if (!esDev) {
-                return res.status(403).json({ mensaje: 'Solo el desarrollador puede cambiar los modulos de una empresa' });
+                return res.status(403).json({ mensaje: 'Solo el desarrollador puede cambiar los m?dulos de una empresa' });
             }
             modulosNormalizados = normalizarModulos(modulos);
             if (modulosNormalizados && modulosNormalizados.__invalid) {
-                return res.status(400).json({ mensaje: 'Modulos invalidos', modulos_disponibles: MODULOS_DISPONIBLES });
+                return res.status(400).json({ mensaje: 'M?dulos inv?lidos', modulos_disponibles: MODULOS_DISPONIBLES });
             }
         }
 

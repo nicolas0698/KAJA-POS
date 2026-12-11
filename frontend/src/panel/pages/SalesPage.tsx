@@ -1205,7 +1205,7 @@ export function SalesPage({ onNavigate }: { onNavigate?: (section: Section) => v
             <div className="flex flex-wrap items-center gap-2">
               {/* Informativo: el corte de cierre ya NO recorta el reporte
                   (se muestra el dia completo); el snapshot sigue en Cierres.
-                  Fecha+HORA del servidor (ultimo CIERRE real): es el INICIO
+                  Fecha y hora del servidor (?ltimo CIERRE real): es el INICIO
                   del periodo abierto, asi que con solo la hora se prestaba a
                   confundir si el cierre fue ayer. */}
               {fechaUltimoCierre(ultimoCierre) ? (
@@ -1255,7 +1255,7 @@ export function SalesPage({ onNavigate }: { onNavigate?: (section: Section) => v
                     }
                     setCerrandoCaja(true);
                     try {
-                      /* Preview del periodo ABIERTO (desde el ultimo cierre):
+                      /* Preview del periodo ABIERTO (desde el ?ltimo cierre):
                          confirma con numeros reales y evita cerrar vacio. */
                       const preview = (await api.caja.arqueo()).data as unknown as {
                         ventas?: number;

@@ -53,7 +53,7 @@ function DetalleFacturaCompra({
         <h4 className="mb-2 font-semibold text-white">QuÃ© se comprÃ³</h4>
         <div className="overflow-x-auto rounded border border-slate-800">
           <table className="w-full text-left text-xs">
-            <thead className="bg-slate-900 text-slate-400">
+            <thead className="bg-slate-900/95 text-slate-300">
               <tr>
                 <th className="px-2 py-2">Producto</th>
                 <th className="px-2 py-2">CÃ³digo</th>
@@ -91,7 +91,7 @@ function DetalleFacturaCompra({
           <h4 className="mb-2 font-semibold text-white">Impacto en inventario</h4>
           <div className="overflow-x-auto rounded border border-emerald-500/30 bg-emerald-500/5">
             <table className="w-full text-left text-xs">
-              <thead className="bg-slate-900 text-slate-400">
+              <thead className="bg-slate-900/95 text-slate-300">
                 <tr>
                   <th className="px-2 py-2">Producto</th>
                   <th className="px-2 py-2 text-right">Cantidad</th>

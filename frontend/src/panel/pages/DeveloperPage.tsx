@@ -172,7 +172,7 @@ export function DeveloperPage({ onNavigate }: { onNavigate: (section: Section) =
       registrarEvento(
         `Plan de ${seleccionada.nombre} → ${plan}${
           planVence ? ` · vence ${planVence}` : ''
-        } · límite ${limiteNumero} · modulos actualizados`
+        } · límite ${limiteNumero} · m?dulos actualizados`
       );
       toast.ok(`Configuración de empresa actualizada (${plan})`);
     } catch (error) {
@@ -360,7 +360,7 @@ export function DeveloperPage({ onNavigate }: { onNavigate: (section: Section) =
             <div className="rounded-kaja border border-slate-700/60 bg-slate-950/40 p-3">
               <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <p className="text-xs font-bold uppercase tracking-wide text-slate-300">Modulos habilitados (por empresa)</p>
+                  <p className="text-xs font-bold uppercase tracking-wide text-slate-300">M?dulos habilitados (por empresa)</p>
                   <p className="text-[11px] text-slate-500">Elige a que modulos tendra acceso esta empresa. El admin/cajeros solo veran estos modulos.</p>
                 </div>
                 <div className="flex gap-2">
@@ -385,7 +385,7 @@ export function DeveloperPage({ onNavigate }: { onNavigate: (section: Section) =
 
             <div className="flex flex-wrap items-center gap-2">
               <Button loading={guardandoPlan} onClick={() => void guardarPlan()}>
-                Guardar configuracion
+                Guardar configuraci?n
               </Button>
               <Button
                 variant="gold"

@@ -130,7 +130,7 @@ function ItemsVenta({ cierreId, ventaCierreId, colSpan }: { cierreId: number; ve
         ) : (
           <div className="overflow-x-auto rounded border border-slate-800">
             <table className="w-full min-w-[420px] text-[11px]">
-              <thead className="bg-slate-900 text-slate-400">
+              <thead className="bg-slate-900/95 text-slate-300">
                 <tr>
                   <th className="px-2 py-1.5 text-left">Producto</th>
                   <th className="px-2 py-1.5 text-left">Código</th>
@@ -228,7 +228,7 @@ function VentasDiscriminadas({ cierre }: { cierre: CierreCaja }) {
 
       <div className="max-h-[460px] overflow-auto">
         <table className="w-full min-w-[860px] border-collapse text-xs">
-          <thead className="sticky top-0 bg-slate-900/95 backdrop-blur">
+          <thead className="sticky top-0 z-10 bg-slate-900/95 backdrop-blur">
             <tr className="text-[10px] uppercase tracking-wide text-slate-400">
               <th className="px-3 py-2 text-left">Factura</th>
               <th className="px-3 py-2 text-left">Hora</th>
