@@ -38,7 +38,7 @@ const crear = async ({ empresaId, usuarioId, proveedor = null, numeroFactura = n
         );
         const byId = new Map(products.map((p) => [Number(p.id), p]));
         /* Estado previo por producto: permite devolver el IMPACTO real
-           (stock y costo antes -> despu?s) para el modal de confirmaci?n. */
+           (stock y costo antes -> después) para el modal de confirmación. */
         const stockActual = new Map(products.map((p) => [Number(p.id), Number(p.stock) || 0]));
         const costoActual = new Map(products.map((p) => [Number(p.id), Number(p.precio_compra) || 0]));
 

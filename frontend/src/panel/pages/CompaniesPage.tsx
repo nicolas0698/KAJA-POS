@@ -392,7 +392,7 @@ export function CompaniesPage() {
         <div className="mt-3 overflow-x-auto rounded-xl border border-slate-700/70 bg-slate-950/30 shadow-sm">
           <table className="w-full min-w-[960px] border-collapse text-sm">
             <thead className="bg-slate-900/95">
-              <tr className="text-[11px] uppercase tracking-[0.12em] text-slate-300">
+              <tr className="text-[11px] uppercase tracking-[0.12em] text-kaja-yellow/90">
                 <th className="border-b border-kaja-yellow/25 px-3 py-3 text-left font-semibold">Empresa</th>
                 <th className="border-b border-kaja-yellow/25 px-3 py-3 text-left font-semibold">NIT</th>
                 <th className="border-b border-kaja-yellow/25 px-3 py-3 text-left font-semibold">Plan</th>
@@ -513,7 +513,7 @@ export function CompaniesPage() {
                             ) : null}
                           </>
                         ) : (
-                          <span className="inline-flex rounded-full border border-slate-500/40 bg-slate-500/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+                          <span className="inline-flex rounded-full border border-slate-500/40 bg-slate-500/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-kaja-yellow/80">
                             Solo lectura
                           </span>
                         )}

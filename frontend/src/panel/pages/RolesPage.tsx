@@ -217,7 +217,7 @@ export function RolesPage() {
                       <i className="fa-solid fa-pen" aria-hidden="true" /> Editar
                     </Button>
                   ) : (
-                    <span className="rounded-full border border-slate-500/40 bg-slate-500/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+                    <span className="rounded-full border border-slate-500/40 bg-slate-500/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-kaja-yellow/80">
                       Solo lectura
                     </span>
                   )}
@@ -278,7 +278,7 @@ export function RolesPage() {
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-xs font-bold uppercase tracking-wide text-slate-400">
+            <span className="text-xs font-bold uppercase tracking-[0.12em] text-kaja-yellow/80">
               Permisos del rol
             </span>
             <div className="flex flex-wrap gap-2">

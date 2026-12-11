@@ -36,7 +36,7 @@ router.post('/ajuste', requirePermission('INVENTARIO_AJUSTAR'), async (req, res)
             delta = tipo.startsWith('DESC') || tipo.startsWith('REST') || tipo.startsWith('SALIDA') ? -cantidad : cantidad;
         }
         delta = Math.trunc(Number(delta));
-        if (!Number.isInteger(productoId) || productoId <= 0) return res.status(400).json({ mensaje: 'producto_id inv?lido' });
+        if (!Number.isInteger(productoId) || productoId <= 0) return res.status(400).json({ mensaje: 'producto_id inválido' });
         if (!Number.isInteger(delta) || delta === 0) return res.status(400).json({ mensaje: 'La cantidad de ajuste debe ser un entero distinto de 0' });
 
         const data = await ajustarInventario({
@@ -52,7 +52,7 @@ router.post('/ajuste', requirePermission('INVENTARIO_AJUSTAR'), async (req, res)
 });
 
 
-/* AJUSTE MASIVO: varios productos en una sola transacci?n. */
+/* AJUSTE MASIVO: varios productos en una sola transacción. */
 router.post('/ajuste-masivo', requirePermission('INVENTARIO_AJUSTAR'), async (req, res) => {
     try {
         const empresaId = empresaObjetivo(req, req.body || {});
@@ -68,7 +68,7 @@ router.post('/ajuste-masivo', requirePermission('INVENTARIO_AJUSTAR'), async (re
                 delta = tipo.startsWith('DESC') || tipo.startsWith('REST') || tipo.startsWith('SALIDA') ? -cantidad : cantidad;
             }
             delta = Math.trunc(Number(delta));
-            if (!Number.isInteger(productoId) || productoId <= 0) throw new Error('Hay un producto inv?lido en la lista');
+            if (!Number.isInteger(productoId) || productoId <= 0) throw new Error('Hay un producto inválido en la lista');
             if (!Number.isInteger(delta) || delta === 0) throw new Error('Cada ajuste debe tener una cantidad distinta de 0');
             return { producto_id: productoId, delta, motivo: item?.motivo ?? req.body?.motivo ?? null };
         });

@@ -113,7 +113,7 @@ export function Input({ label, hint, error, className, id, ...props }: InputProp
   const inputId = id || autoId;
   return (
     <label className="block space-y-1.5" htmlFor={inputId}>
-      {label ? <span className="block text-xs font-bold uppercase tracking-wide text-slate-400">{label}</span> : null}
+      {label ? <span className="block text-xs font-bold uppercase tracking-[0.12em] text-kaja-yellow/80">{label}</span> : null}
       <input
         id={inputId}
         className={cn(
@@ -143,7 +143,7 @@ export function PasswordInput({ label, hint, className, id, ...props }: Password
   const [show, setShow] = useState(false);
   return (
     <label className="block space-y-1.5" htmlFor={inputId}>
-      {label ? <span className="block text-xs font-bold uppercase tracking-wide text-slate-400">{label}</span> : null}
+      {label ? <span className="block text-xs font-bold uppercase tracking-[0.12em] text-kaja-yellow/80">{label}</span> : null}
       <div className="relative">
         <input
           id={inputId}
@@ -181,7 +181,7 @@ export function Select({ label, hint, className, id, children, ...props }: Selec
   const selectId = id || autoId;
   return (
     <label className="block space-y-1.5" htmlFor={selectId}>
-      {label ? <span className="block text-xs font-bold uppercase tracking-wide text-slate-400">{label}</span> : null}
+      {label ? <span className="block text-xs font-bold uppercase tracking-[0.12em] text-kaja-yellow/80">{label}</span> : null}
       <select
         id={selectId}
         className={cn(
@@ -210,7 +210,7 @@ export function Textarea({ label, hint, className, id, ...props }: TextareaProps
   const textareaId = id || autoId;
   return (
     <label className="block space-y-1.5" htmlFor={textareaId}>
-      {label ? <span className="block text-xs font-bold uppercase tracking-wide text-slate-400">{label}</span> : null}
+      {label ? <span className="block text-xs font-bold uppercase tracking-[0.12em] text-kaja-yellow/80">{label}</span> : null}
       <textarea
         id={textareaId}
         className={cn(

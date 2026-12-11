@@ -229,7 +229,7 @@ function VentasDiscriminadas({ cierre }: { cierre: CierreCaja }) {
       <div className="max-h-[460px] overflow-auto">
         <table className="w-full min-w-[860px] border-collapse text-xs">
           <thead className="sticky top-0 z-10 bg-slate-900/95 backdrop-blur">
-            <tr className="text-[10px] uppercase tracking-wide text-slate-400">
+            <tr className="text-[10px] uppercase tracking-[0.12em] text-kaja-yellow/80">
               <th className="px-3 py-2 text-left">Factura</th>
               <th className="px-3 py-2 text-left">Hora</th>
               <th className="px-3 py-2 text-left">Cajero</th>

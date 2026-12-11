@@ -248,7 +248,7 @@ export function CompraPage() {
         </p>
         {isDeveloper ? (
           <label className="mt-2 block">
-            <span className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-slate-400">Empresa</span>
+            <span className="mb-1 block text-[11px] font-semibold uppercase tracking-[0.12em] text-kaja-yellow/80">Empresa</span>
             <select
               value={eid ?? ''}
               onChange={(e) => setEmpresaSel(e.target.value ? Number(e.target.value) : null)}
@@ -267,13 +267,13 @@ export function CompraPage() {
         <>
           <Card>
             <div className="grid gap-3 sm:grid-cols-2">
-              <label className="block space-y-1.5"><span className="block text-xs font-bold uppercase tracking-wide text-slate-400">Proveedor</span>
+              <label className="block space-y-1.5"><span className="block text-xs font-bold uppercase tracking-[0.12em] text-kaja-yellow/80">Proveedor</span>
                 <input value={proveedor} onChange={(e) => setProveedor(e.target.value)} className="h-11 w-full rounded-kaja border border-slate-600/70 bg-slate-950/60 px-3 text-white" /></label>
-              <label className="block space-y-1.5"><span className="block text-xs font-bold uppercase tracking-wide text-slate-400">N° factura proveedor</span>
+              <label className="block space-y-1.5"><span className="block text-xs font-bold uppercase tracking-[0.12em] text-kaja-yellow/80">N° factura proveedor</span>
                 <input value={numero} onChange={(e) => setNumero(e.target.value)} className="h-11 w-full rounded-kaja border border-slate-600/70 bg-slate-950/60 px-3 text-white" /></label>
-              <label className="block space-y-1.5"><span className="block text-xs font-bold uppercase tracking-wide text-slate-400">Fecha</span>
+              <label className="block space-y-1.5"><span className="block text-xs font-bold uppercase tracking-[0.12em] text-kaja-yellow/80">Fecha</span>
                 <input type="date" value={fecha} onChange={(e) => setFecha(e.target.value)} className="h-11 w-full rounded-kaja border border-slate-600/70 bg-slate-950/60 px-3 text-white" /></label>
-              <label className="block space-y-1.5"><span className="block text-xs font-bold uppercase tracking-wide text-slate-400">Notas</span>
+              <label className="block space-y-1.5"><span className="block text-xs font-bold uppercase tracking-[0.12em] text-kaja-yellow/80">Notas</span>
                 <input value={notas} onChange={(e) => setNotas(e.target.value)} className="h-11 w-full rounded-kaja border border-slate-600/70 bg-slate-950/60 px-3 text-white" /></label>
             </div>
           </Card>

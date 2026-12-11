@@ -219,7 +219,7 @@ export function DashboardPage({ onNavigate }: { onNavigate: (section: Section) =
       {isGuest ? (
         <div className="rounded-kaja border border-kaja-yellow/40 bg-kaja-yellow/10 px-4 py-3 text-sm text-amber-100">
           <i className="fa-solid fa-eye mr-2" aria-hidden="true" />
-          Est?s en modo invitado. Inicia sesi?n para ver ventas, reportes e inventario en tiempo real.
+          Estás en modo invitado. Inicia sesión para ver ventas, reportes e inventario en tiempo real.
         </div>
       ) : null}
 
@@ -359,7 +359,7 @@ export function DashboardPage({ onNavigate }: { onNavigate: (section: Section) =
             <i className="fa-solid fa-boxes-stacked" aria-hidden="true" />
           </span>
           <span className="min-w-0">
-            <span className="block text-[11px] font-bold uppercase tracking-wide text-slate-400">Productos</span>
+            <span className="block text-[11px] font-bold uppercase tracking-[0.12em] text-kaja-yellow/80">Productos</span>
             <strong className="block truncate text-lg font-bold text-white">{formatNumber(inventario.total)}</strong>
             <span className="block text-[10px] text-slate-500">{inventario.activos} activos</span>
           </span>
@@ -373,7 +373,7 @@ export function DashboardPage({ onNavigate }: { onNavigate: (section: Section) =
             <i className="fa-solid fa-cubes" aria-hidden="true" />
           </span>
           <span className="min-w-0">
-            <span className="block text-[11px] font-bold uppercase tracking-wide text-slate-400">Stock total</span>
+            <span className="block text-[11px] font-bold uppercase tracking-[0.12em] text-kaja-yellow/80">Stock total</span>
             <strong className="block truncate text-lg font-bold text-white">{formatNumber(inventario.stock)}</strong>
             <span className="block text-[10px] text-slate-500">unidades</span>
           </span>
@@ -387,7 +387,7 @@ export function DashboardPage({ onNavigate }: { onNavigate: (section: Section) =
             <i className="fa-solid fa-sack-dollar" aria-hidden="true" />
           </span>
           <span className="min-w-0">
-            <span className="block text-[11px] font-bold uppercase tracking-wide text-slate-400">Valor inventario</span>
+            <span className="block text-[11px] font-bold uppercase tracking-[0.12em] text-kaja-yellow/80">Valor inventario</span>
             <strong className="block truncate text-lg font-bold text-white">{formatMoney(inventario.valor)}</strong>
             <span className="block text-[10px] text-slate-500">a precio de venta · costo {formatMoney(inventario.valorCosto)}</span>
           </span>
@@ -401,7 +401,7 @@ export function DashboardPage({ onNavigate }: { onNavigate: (section: Section) =
             <i className="fa-solid fa-triangle-exclamation" aria-hidden="true" />
           </span>
           <span className="min-w-0">
-            <span className="block text-[11px] font-bold uppercase tracking-wide text-slate-400">Stock critico</span>
+            <span className="block text-[11px] font-bold uppercase tracking-[0.12em] text-kaja-yellow/80">Stock critico</span>
             <strong className="block truncate text-lg font-bold text-white">{formatNumber(toNumber(data?.stock_critico_total ?? data?.alertas?.length ?? 0))}</strong>
             <span className="block text-[10px] text-slate-500">productos a revisar</span>
           </span>
@@ -503,7 +503,7 @@ export function DashboardPage({ onNavigate }: { onNavigate: (section: Section) =
           ))}
         </div>
           <label className="block">
-          <span className="mb-1 block text-[11px] font-bold uppercase tracking-wide text-slate-400">Desde</span>
+          <span className="mb-1 block text-[11px] font-bold uppercase tracking-[0.12em] text-kaja-yellow/80">Desde</span>
           <input
             type="date"
             value={desde}
@@ -512,7 +512,7 @@ export function DashboardPage({ onNavigate }: { onNavigate: (section: Section) =
           />
         </label>
         <label className="block">
-          <span className="mb-1 block text-[11px] font-bold uppercase tracking-wide text-slate-400">Hasta</span>
+          <span className="mb-1 block text-[11px] font-bold uppercase tracking-[0.12em] text-kaja-yellow/80">Hasta</span>
           <input
             type="date"
             value={hasta}

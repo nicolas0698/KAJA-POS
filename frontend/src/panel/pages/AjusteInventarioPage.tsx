@@ -38,7 +38,7 @@ export function AjusteInventarioPage() {
   const productosQuery = useProducts(!isGuest, eid);
   const productos = useMemo(() => productosQuery.data || [], [productosQuery.data]);
 
-  /* Cambiar de empresa resetea selecci?n/lista. */
+  /* Cambiar de empresa resetea selección/lista. */
   useEffect(() => { setProductoId(''); setItems([]); }, [eid]);
 
   const [productoId, setProductoId] = useState<number | ''>('');
@@ -71,7 +71,7 @@ export function AjusteInventarioPage() {
     if (!productoId || !producto) { toast.warn('Selecciona un producto'); return; }
     if (cantidadNum < 1) { toast.warn('La cantidad debe ser al menos 1'); return; }
     if (tipo === 'DESCONTAR' && stockResultante < 0) { toast.warn(`Stock insuficiente: hay ${stockActual}`); return; }
-    if (items.some((i) => i.producto_id === Number(productoId))) { toast.warn('Ese producto ya est? en la lista. Qu?talo para cambiarlo.'); return; }
+    if (items.some((i) => i.producto_id === Number(productoId))) { toast.warn('Ese producto ya está en la lista. Quítalo para cambiarlo.'); return; }
 
     setItems((prev) => [...prev, {
       producto_id: Number(productoId),
@@ -93,7 +93,7 @@ export function AjusteInventarioPage() {
     if (!puede) { toast.warn('Sin permiso INVENTARIO_AJUSTAR'); return; }
     if (items.length === 0) { toast.warn('Agrega al menos un producto a la lista'); return; }
 
-    // Validaci?n final contra stock actual cargado
+    // Validación final contra stock actual cargado
     for (const item of items) {
       if (item.tipo === 'DESCONTAR') {
         const actual = toNumber(productos.find((p) => Number(p.id) === item.producto_id)?.stock ?? item.stockActual);
@@ -134,7 +134,7 @@ export function AjusteInventarioPage() {
         <p className="text-sm text-slate-400">Aumenta o descuenta unidades de uno o varios productos en un solo ajuste. Cada cambio queda registrado como movimiento <b>AJUSTE</b>.</p>
         {isDeveloper ? (
           <label className="mt-2 block">
-            <span className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-slate-400">Empresa</span>
+            <span className="mb-1 block text-[11px] font-semibold uppercase tracking-[0.12em] text-kaja-yellow/80">Empresa</span>
             <select
               value={eid ?? ''}
               onChange={(e) => setEmpresaSel(e.target.value ? Number(e.target.value) : null)}
@@ -152,7 +152,7 @@ export function AjusteInventarioPage() {
       <Card>
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="block space-y-1.5 sm:col-span-2">
-            <span className="block text-xs font-bold uppercase tracking-wide text-slate-400">Producto</span>
+            <span className="block text-xs font-bold uppercase tracking-[0.12em] text-kaja-yellow/80">Producto</span>
             <Select value={productoId === '' ? '' : String(productoId)} onChange={(e) => setProductoId(e.target.value === '' ? '' : Number(e.target.value))}>
               <option value="">? selecciona ?</option>
               {productos.map((p) => <option key={p.id} value={p.id}>{p.nombre} ({p.codigo}) ? stock {toNumber(p.stock)}</option>)}
@@ -160,7 +160,7 @@ export function AjusteInventarioPage() {
           </label>
 
           <label className="block space-y-1.5">
-            <span className="block text-xs font-bold uppercase tracking-wide text-slate-400">Tipo</span>
+            <span className="block text-xs font-bold uppercase tracking-[0.12em] text-kaja-yellow/80">Tipo</span>
             <Select value={tipo} onChange={(e) => setTipo(e.target.value as 'AUMENTAR' | 'DESCONTAR')}>
               <option value="AUMENTAR">Aumentar stock</option>
               <option value="DESCONTAR">Descontar stock</option>
@@ -168,14 +168,14 @@ export function AjusteInventarioPage() {
           </label>
 
           <label className="block space-y-1.5">
-            <span className="block text-xs font-bold uppercase tracking-wide text-slate-400">Cantidad</span>
+            <span className="block text-xs font-bold uppercase tracking-[0.12em] text-kaja-yellow/80">Cantidad</span>
             <input type="number" min={1} step={1} value={cantidad} onChange={(e) => setCantidad(e.target.value)}
               className="h-11 w-full rounded-kaja border border-slate-600/70 bg-slate-950/60 px-3 text-white" />
           </label>
 
           <label className="block space-y-1.5 sm:col-span-2">
-            <span className="block text-xs font-bold uppercase tracking-wide text-slate-400">Motivo (opcional, aplica a todos)</span>
-            <input value={motivo} onChange={(e) => setMotivo(e.target.value)} placeholder="Ej. merma, conteo f?sico, correcci?n..."
+            <span className="block text-xs font-bold uppercase tracking-[0.12em] text-kaja-yellow/80">Motivo (opcional, aplica a todos)</span>
+            <input value={motivo} onChange={(e) => setMotivo(e.target.value)} placeholder="Ej. merma, conteo físico, corrección..."
               className="h-11 w-full rounded-kaja border border-slate-600/70 bg-slate-950/60 px-3 text-white" />
           </label>
         </div>
@@ -204,13 +204,13 @@ export function AjusteInventarioPage() {
           <div className="overflow-x-auto rounded-xl border border-slate-700/70 bg-slate-950/30">
             <table className="w-full text-sm">
               <thead className="bg-slate-900/95">
-                <tr className="text-[11px] uppercase tracking-[0.12em] text-slate-300">
+                <tr className="text-[11px] uppercase tracking-[0.12em] text-kaja-yellow/90">
                   <th className="border-b border-kaja-yellow/25 px-3 py-3 text-left font-semibold">Producto</th>
                   <th className="border-b border-kaja-yellow/25 px-3 py-3 text-left font-semibold">Tipo</th>
                   <th className="border-b border-kaja-yellow/25 px-3 py-3 text-right font-semibold">Cantidad</th>
                   <th className="border-b border-kaja-yellow/25 px-3 py-3 text-right font-semibold">Stock actual</th>
                   <th className="border-b border-kaja-yellow/25 px-3 py-3 text-right font-semibold">Resultante</th>
-                  <th className="border-b border-kaja-yellow/25 px-3 py-3 text-right font-semibold">Acci?n</th>
+                  <th className="border-b border-kaja-yellow/25 px-3 py-3 text-right font-semibold">Acción</th>
                 </tr>
               </thead>
               <tbody>
@@ -238,7 +238,7 @@ export function AjusteInventarioPage() {
           <Button variant="gold" loading={enviando} disabled={items.length === 0} onClick={() => void aplicar()}>
             Aplicar ajuste ({items.length})
           </Button>
-          {items.length > 0 ? <span className="text-xs text-slate-400">Se aplicar? en una sola transacci?n.</span> : null}
+          {items.length > 0 ? <span className="text-xs text-slate-400">Se aplicará en una sola transacción.</span> : null}
         </div>
       </Card>
 
@@ -251,7 +251,7 @@ export function AjusteInventarioPage() {
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead className="bg-slate-900/95">
-                  <tr className="text-[11px] uppercase tracking-[0.12em] text-slate-300">
+                  <tr className="text-[11px] uppercase tracking-[0.12em] text-kaja-yellow/90">
                     <th className="border-b border-kaja-yellow/25 px-3 py-3 text-left font-semibold">Fecha</th>
                     <th className="border-b border-kaja-yellow/25 px-3 py-3 text-left font-semibold">Tipo</th>
                     <th className="border-b border-kaja-yellow/25 px-3 py-3 text-left font-semibold">Cant.</th>

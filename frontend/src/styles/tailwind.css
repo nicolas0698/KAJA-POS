@@ -289,7 +289,7 @@
     @apply w-full border-collapse text-sm;
   }
   .kaja-table thead th {
-    @apply border-b border-kaja-yellow/25 bg-slate-900/95 px-3 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-300;
+    @apply border-b border-kaja-yellow/25 bg-slate-900/95 px-3 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.12em] text-kaja-yellow/90;
   }
   .kaja-table tbody tr {
     @apply border-t border-slate-800/70 transition-colors;

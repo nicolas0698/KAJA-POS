@@ -767,7 +767,7 @@ export function PreventaPage() {
         }
       >
         <div className="space-y-2 text-sm">
-          <label className="block text-xs font-semibold uppercase tracking-wide text-slate-400" htmlFor="mesa-nombre">
+          <label className="block text-xs font-semibold uppercase tracking-[0.12em] text-kaja-yellow/80" htmlFor="mesa-nombre">
             Nombre de la mesa
           </label>
           <input
@@ -801,7 +801,7 @@ export function PreventaPage() {
           <p className="text-slate-300">
             La cuenta y sus productos pasarán a otra mesa. <b>No se cobra ni se mueve stock</b>.
           </p>
-          <label className="block text-xs font-semibold uppercase tracking-wide text-slate-400" htmlFor="mesa-destino">
+          <label className="block text-xs font-semibold uppercase tracking-[0.12em] text-kaja-yellow/80" htmlFor="mesa-destino">
             Mesa destino
           </label>
           <select

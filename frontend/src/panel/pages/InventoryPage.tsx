@@ -682,18 +682,18 @@ export function InventoryPage() {
 
   return (
     <div className="space-y-5">
-      {/* CABECERA UNIFICADA */}
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <div className="text-[11px] font-bold uppercase tracking-[0.16em] text-slate-400">
-            {rolLabel} · {usuarioLabel}
+      {/* CABECERA COMPACTA */}
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
+            <h1 className="text-xl font-semibold text-white">Inventario</h1>
+            <span className="text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-500">{rolLabel} ? {usuarioLabel}</span>
           </div>
-          <h1 className="mt-1 text-2xl font-semibold text-white">Inventario</h1>
-          <p className="text-sm text-slate-400">Productos registrados en la empresa</p>
+          <p className="text-xs text-slate-400">Productos registrados en la empresa</p>
           {/* DESARROLLADOR TOTAL: elegir otra empresa para ver/gestionar su inventario */}
           {isDeveloper ? (
             <label className="mt-2 block">
-              <span className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-slate-400">Empresa</span>
+              <span className="mb-1 block text-[11px] font-semibold uppercase tracking-[0.12em] text-kaja-yellow/80">Empresa</span>
               <select
                 value={eid ?? ''}
                 onChange={(e) => setEmpresaSel(e.target.value ? Number(e.target.value) : null)}
@@ -826,7 +826,7 @@ export function InventoryPage() {
         </div>
       ) : null}
 
-      <div className="kaja-panel p-4 lg:p-5">
+      <div className="kaja-panel p-3 lg:p-4">
         {/* FILTROS POR CATEGORÍA + BÚSQUEDA */}
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap gap-2">
@@ -1324,7 +1324,7 @@ export function InventoryPage() {
 
           <div className="sm:col-span-1">
             <div className="mb-1.5 flex items-center justify-between">
-              <span className="text-xs font-semibold uppercase tracking-wide text-slate-400">
+              <span className="text-xs font-semibold uppercase tracking-[0.12em] text-kaja-yellow/80">
                 Categoría
               </span>
               <button
@@ -1391,7 +1391,7 @@ export function InventoryPage() {
           {form.es_combo ? (
             <div className="sm:col-span-2 rounded-kaja border border-slate-700/60 bg-slate-950/40 p-3 space-y-2">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold uppercase tracking-wide text-slate-400">Componentes del combo</span>
+                <span className="text-xs font-semibold uppercase tracking-[0.12em] text-kaja-yellow/80">Componentes del combo</span>
                 <button
                   type="button"
                   onClick={() => setForm((prev) => ({ ...prev, combo_items: [...prev.combo_items, { producto_id: 0, cantidad: 1 }] }))}
@@ -1475,7 +1475,7 @@ export function InventoryPage() {
           />
 
           <div>
-            <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-400">
+            <span className="mb-1.5 block text-xs font-semibold uppercase tracking-[0.12em] text-kaja-yellow/80">
               Utilidad / Margen
             </span>
             <div
@@ -1488,7 +1488,7 @@ export function InventoryPage() {
           </div>
 
           <div className="sm:col-span-2">
-            <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-400">
+            <span className="mb-1.5 block text-xs font-semibold uppercase tracking-[0.12em] text-kaja-yellow/80">
               Empresa
             </span>
             <div className="rounded-kaja border border-slate-700/70 bg-slate-950/40 px-3 py-2.5 text-sm text-slate-300">
@@ -1655,7 +1655,7 @@ export function InventoryPage() {
           <div className="max-h-[60vh] overflow-auto">
             <table className="w-full border-collapse text-sm">
               <thead className="sticky top-0 z-10 bg-slate-900/95 backdrop-blur">
-                <tr className="text-left text-[11px] uppercase tracking-wide text-slate-400">
+                <tr className="text-left text-[11px] uppercase tracking-[0.12em] text-kaja-yellow/80">
                   <th className="px-2 py-2">Fecha</th>
                   <th className="px-2 py-2">Tipo</th>
                   <th className="px-2 py-2 text-right">Cantidad</th>

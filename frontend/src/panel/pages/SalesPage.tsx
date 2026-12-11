@@ -1002,7 +1002,7 @@ export function SalesPage({ onNavigate }: { onNavigate?: (section: Section) => v
             </Select>
 
             <label className="block">
-              <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-400">
+              <span className="mb-1.5 block text-xs font-semibold uppercase tracking-[0.12em] text-kaja-yellow/80">
                 Valor recibido
               </span>
               <input
@@ -1210,7 +1210,7 @@ export function SalesPage({ onNavigate }: { onNavigate?: (section: Section) => v
                   confundir si el cierre fue ayer. */}
               {fechaUltimoCierre(ultimoCierre) ? (
                 <span
-                  className="rounded border border-slate-600/70 bg-slate-950/60 px-2 py-1 text-[10px] font-bold uppercase tracking-wide text-slate-400"
+                  className="rounded border border-slate-600/70 bg-slate-950/60 px-2 py-1 text-[10px] font-bold uppercase tracking-[0.12em] text-kaja-yellow/80"
                   title="Inicio del periodo abierto: desde este último cierre hasta ahora es lo que cubre el próximo cierre. El reporte de abajo muestra el día completo, sin cortes por hora."
                 >
                   Último cierre:{' '}

@@ -95,7 +95,7 @@ interface MenuLink {
 
 const GRUPOS: Array<{ titulo: string; items: MenuLink[] }> = [
   {
-    titulo: 'Operaci?n',
+    titulo: 'Operación',
     items: [
       { section: 'dashboard', icono: 'fa-chart-pie', texto: 'Dashboard', permiso: 'REPORTE_VER', modulo: 'dashboard' },
       { section: 'ventas', icono: 'fa-cash-register', texto: 'Ventas', permiso: 'VENTA_CREAR', modulo: 'ventas' },
@@ -419,7 +419,7 @@ export function Shell({
             className="flex w-full items-center gap-3 rounded-kaja px-3 py-2.5 text-sm font-semibold text-slate-400 transition hover:bg-red-500/10 hover:text-red-300"
           >
             <i className="fa-solid fa-right-from-bracket w-4 text-center" aria-hidden="true" />
-            <span>Cerrar sesi?n</span>
+            <span>Cerrar sesión</span>
           </button>
         </li>
       </ul>

@@ -184,7 +184,7 @@ export function ReporteFacturas({
       <div className="mt-3 overflow-x-auto rounded-xl border border-slate-700/70 bg-slate-950/30 shadow-sm">
         <table className="w-full min-w-[860px] border-collapse text-sm">
           <thead className="bg-slate-900/95">
-            <tr className="text-[11px] uppercase tracking-[0.12em] text-slate-300">
+            <tr className="text-[11px] uppercase tracking-[0.12em] text-kaja-yellow/90">
               <th className="border-b border-kaja-yellow/25 px-3 py-3 text-left font-semibold">N°</th>
               <th className="border-b border-kaja-yellow/25 px-3 py-3 text-left font-semibold">
                 <button type="button" onClick={() => cambiarOrden('fecha')} className="inline-flex items-center gap-1 hover:text-kaja-blue">

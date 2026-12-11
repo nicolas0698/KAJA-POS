@@ -9,7 +9,7 @@
    - reintento periodico con backoff mientras haya pendientes
 
    Reglas de reintento:
-   - Sin red / API_NO_DISPONIBLE  -> se queda PENDIENTE, reintenta despu?s.
+   - Sin red / API_NO_DISPONIBLE  -> se queda PENDIENTE, reintenta después.
    - 401 (JWT vencido)           -> se queda PENDIENTE; NO se pierde nada.
                                     El cajero vuelve a entrar y el sync
                                     reintenta con su token nuevo.

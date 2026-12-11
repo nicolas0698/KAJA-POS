@@ -253,7 +253,7 @@ export function ArqueoModal({
             </button>
           </div>
           {modoDia ? (
-            <label className="text-xs font-semibold uppercase tracking-wide text-slate-400">
+            <label className="text-xs font-semibold uppercase tracking-[0.12em] text-kaja-yellow/80">
               Día
               <input
                 type="date"
@@ -284,7 +284,7 @@ export function ArqueoModal({
 
         {/* PASO ÚNICO: efectivo contado */}
         <div className="rounded-kaja border border-slate-700/60 bg-slate-950/40 p-3 space-y-3">
-          <label className="block text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+          <label className="block text-[11px] font-semibold uppercase tracking-[0.12em] text-kaja-yellow/80">
             Efectivo contado en caja
             <input
               type="number"
@@ -312,7 +312,7 @@ export function ArqueoModal({
         </div>
 
         {/* Notas (opcional) */}
-        <label className="block text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+        <label className="block text-[11px] font-semibold uppercase tracking-[0.12em] text-kaja-yellow/80">
           Notas (opcional)
           <textarea
             value={notas}
@@ -325,7 +325,7 @@ export function ArqueoModal({
 
         {/* ===================== OPCIONES AVANZADAS (colapsadas) ===================== */}
         <details className="rounded-kaja border border-slate-700/60 bg-slate-950/30 p-3">
-          <summary className="cursor-pointer text-[11px] font-bold uppercase tracking-wide text-slate-400">
+          <summary className="cursor-pointer text-[11px] font-bold uppercase tracking-[0.12em] text-kaja-yellow/80">
             Opciones avanzadas
           </summary>
 
@@ -339,7 +339,7 @@ export function ArqueoModal({
 
             {/* Ventas por método */}
             <div className="rounded-kaja border border-slate-700/60 bg-slate-950/40 p-3">
-              <div className="mb-2 text-[11px] font-bold uppercase tracking-wide text-slate-400">
+              <div className="mb-2 text-[11px] font-bold uppercase tracking-[0.12em] text-kaja-yellow/80">
                 Ventas por método ({modoDia ? 'día' : 'periodo'})
               </div>
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
@@ -355,7 +355,7 @@ export function ArqueoModal({
             {/* Conteo por denominaciones (opcional) */}
             <div className="rounded-kaja border border-slate-700/60 bg-slate-950/40 p-3">
               <div className="mb-2 flex items-center justify-between">
-                <span className="text-[11px] font-bold uppercase tracking-wide text-slate-400">Conteo de efectivo por denominación</span>
+                <span className="text-[11px] font-bold uppercase tracking-[0.12em] text-kaja-yellow/80">Conteo de efectivo por denominación</span>
                 <span className="text-xs tabular-nums text-kaja-yellow">Total: {formatMoney(contadoDenom.suma)}</span>
               </div>
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
@@ -396,7 +396,7 @@ function Resumen({ titulo, valor, sub, accent, tono = 'slate' }: { titulo: strin
 
 function Campo({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
   return (
-    <label className="block text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+    <label className="block text-[11px] font-semibold uppercase tracking-[0.12em] text-kaja-yellow/80">
       {label}
       <input
         type="number"

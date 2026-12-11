@@ -30,7 +30,7 @@ export function PrintFormatSelect({ className = '' }: { className?: string }) {
       title="Formato de impresión de facturas y prefacturas"
     >
       <i className="fa-solid fa-receipt text-kaja-yellow" aria-hidden="true" />
-      <span className="hidden font-bold uppercase tracking-wide text-slate-400 sm:inline">
+      <span className="hidden font-bold uppercase tracking-[0.12em] text-kaja-yellow/80 sm:inline">
         Formato
       </span>
       <select

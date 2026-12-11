@@ -559,7 +559,7 @@ export function TurnosPage() {
         <div className="overflow-x-auto">
           <table className="w-full min-w-[980px] border-collapse text-sm">
             <thead className="bg-slate-900/95">
-              <tr className="text-[11px] uppercase tracking-[0.12em] text-slate-300">
+              <tr className="text-[11px] uppercase tracking-[0.12em] text-kaja-yellow/90">
                 <th className="sticky left-0 z-20 min-w-[200px] border-b border-kaja-yellow/25 bg-slate-900 px-3 py-3 text-left font-semibold">
                   Empleado
                 </th>
@@ -827,15 +827,15 @@ export function TurnosPage() {
             </div>
             <div className='space-y-4'>
               <label className='block'>
-                <span className='mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-400'>Hora inicio</span>
+                <span className='mb-1.5 block text-xs font-semibold uppercase tracking-[0.12em] text-kaja-yellow/80'>Hora inicio</span>
                 <input type='time' value={editHoraInicio} onChange={(e) => setEditHoraInicio(e.target.value)} className='w-full rounded-kaja border border-slate-600/70 bg-slate-950/60 px-3 py-2.5 text-sm text-white focus:border-kaja-blue focus:outline-none focus:ring-2 focus:ring-kaja-blue/25' />
               </label>
               <label className='block'>
-                <span className='mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-400'>Hora fin</span>
+                <span className='mb-1.5 block text-xs font-semibold uppercase tracking-[0.12em] text-kaja-yellow/80'>Hora fin</span>
                 <input type='time' value={editHoraFin} onChange={(e) => setEditHoraFin(e.target.value)} className='w-full rounded-kaja border border-slate-600/70 bg-slate-950/60 px-3 py-2.5 text-sm text-white focus:border-kaja-blue focus:outline-none focus:ring-2 focus:ring-kaja-blue/25' />
               </label>
               <label className='block'>
-                <span className='mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-400'>Notas</span>
+                <span className='mb-1.5 block text-xs font-semibold uppercase tracking-[0.12em] text-kaja-yellow/80'>Notas</span>
                 <textarea value={editNotas} onChange={(e) => setEditNotas(e.target.value)} rows={3} className='w-full rounded-kaja border border-slate-600/70 bg-slate-950/60 px-3 py-2.5 text-sm text-white placeholder:text-slate-500 focus:border-kaja-blue focus:outline-none focus:ring-2 focus:ring-kaja-blue/25' />
               </label>
             </div>
