@@ -17,7 +17,7 @@ const errorNegocio = (mensaje, status = 409) => {
 };
 
 /* ---------------------------------------------------------------------------
-   PERIODO ABIERTO — desde el ULTIMO cierre hasta AHORA.
+   PERIODO ABIERTO  -  desde el ULTIMO cierre hasta AHORA.
    ---------------------------------------------------------------------------
    Un cierre cubre TODO lo vendido desde el cierre anterior (no un dia
    calendario): si se cierra a las 02:00, las ventas de la noche anterior
@@ -172,7 +172,7 @@ const calcularArqueo = async ({
 };
 
 /* Preview del arqueo.
-   - SIN `fecha`: periodo ABIERTO (desde el ultimo cierre) — es lo que
+   - SIN `fecha`: periodo ABIERTO (desde el ultimo cierre)  -  es lo que
      mostraran el cierre, el arqueo del POS y la confirmacion previa.
    - CON `fecha` (YYYY-MM-DD): ese dia calendario (opcion "otro dia"). */
 const obtenerArqueo = async (empresaId, fecha, opts = {}) => {
@@ -188,7 +188,7 @@ const obtenerArqueo = async (empresaId, fecha, opts = {}) => {
 };
 
 /* ---------------------------------------------------------------------------
-   CREAR CIERRE — transaccional y por periodo. */
+   CREAR CIERRE  -  transaccional y por periodo. */
 const crear = async ({ empresaId, usuarioId, notas }) => {
     const conn = await conexion.getConnection();
     try {

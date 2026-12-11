@@ -13,7 +13,7 @@ import { useAuth } from '../store/auth';
 import { Badge, Button, Spinner, useToast } from '../components/ui';
 
 /* =========================================================================
-   TURNOS — paridad con la rejilla semanal del panel legacy
+   TURNOS  -  paridad con la rejilla semanal del panel legacy
    (legacy panel/js/main.js:1334-1844).
 
    Conserva:
@@ -223,11 +223,11 @@ export function TurnosPage() {
 
   const resumenTexto =
     resumen ||
-    `${empleados.length} empleado(s) · ${turnosSemana.length} turno(s) esta semana`;
+    `${empleados.length} empleado(s) - ${turnosSemana.length} turno(s) esta semana`;
 
   const resumenEstados = Object.entries(porEstado)
     .map(([estado, total]) => `${total} ${estado.toLowerCase()}`)
-    .join(' · ');
+    .join(' - ');
 
   const moverSemana = (delta: number) => {
     setSemanaBase(sumarDias(desde, delta * 7));
@@ -262,7 +262,7 @@ export function TurnosPage() {
       }
       const guardado = await api.turnos.asignar({ desde, hasta, celdas });
       setResumen(
-        `${guardado.creados} nuevo(s) · ${guardado.actualizados} actualizado(s) · ${guardado.eliminados} eliminado(s) (copiados)`
+        `${guardado.creados} nuevo(s) - ${guardado.actualizados} actualizado(s) - ${guardado.eliminados} eliminado(s) (copiados)`
       );
       toast.ok(`${celdas.length} turno(s) copiados de la semana anterior`);
       await queryClient.invalidateQueries({ queryKey: ['turnos'] });
@@ -292,7 +292,7 @@ export function TurnosPage() {
       });
 
       setResumen(
-        `${respuesta.creados} nuevo(s) · ${respuesta.actualizados} actualizado(s) · ${respuesta.eliminados} eliminado(s)`
+        `${respuesta.creados} nuevo(s) - ${respuesta.actualizados} actualizado(s) - ${respuesta.eliminados} eliminado(s)`
       );
       toast.ok(turno ? `Turno ${turno} asignado` : 'Turno quitado');
 
@@ -416,7 +416,7 @@ export function TurnosPage() {
     <div className="flex flex-wrap items-end justify-between gap-3">
       <div>
         <div className="text-[11px] font-bold uppercase tracking-[0.16em] text-slate-400">
-          {rolLabel} · {usuarioLabel}
+          {rolLabel} - {usuarioLabel}
         </div>
         <h1 className="mt-1 text-2xl font-semibold text-white">Turnos</h1>
         <p className="text-sm text-slate-400">
@@ -471,7 +471,7 @@ export function TurnosPage() {
               : 'Programa a tu equipo por semanas, con horarios y estados, desde cualquier dispositivo.'}
           </p>
           <p className="mt-1 text-xs text-slate-500">
-            Empresa: <b className="text-slate-300">{empresa?.nombre || 'Empresa activa'}</b> · Plan
+            Empresa: <b className="text-slate-300">{empresa?.nombre || 'Empresa activa'}</b> - Plan
             actual: <b className="text-slate-300">{empresa?.plan || 'FREE'}</b>
           </p>
           <a
@@ -715,7 +715,7 @@ export function TurnosPage() {
             Turnos programados
           </h2>
           <Badge tone="slate">
-            {turnosSemana.length} turno(s){resumenEstados ? ` · ${resumenEstados}` : ''}
+            {turnosSemana.length} turno(s){resumenEstados ? ` - ${resumenEstados}` : ''}
           </Badge>
         </div>
 

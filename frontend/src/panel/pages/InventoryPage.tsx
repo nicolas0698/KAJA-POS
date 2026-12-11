@@ -682,14 +682,9 @@ export function InventoryPage() {
 
   return (
     <div className="space-y-5">
-      {/* CABECERA COMPACTA */}
+      {/* ACCIONES / CONTEXTO (el t?tulo lo muestra el Shell) */}
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
-          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
-            <h1 className="text-xl font-semibold text-white">Inventario</h1>
-            <span className="text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-500">{rolLabel} ? {usuarioLabel}</span>
-          </div>
-          <p className="text-xs text-slate-400">Productos registrados en la empresa</p>
           {/* DESARROLLADOR TOTAL: elegir otra empresa para ver/gestionar su inventario */}
           {isDeveloper ? (
             <label className="mt-2 block">
@@ -704,7 +699,7 @@ export function InventoryPage() {
                   .filter((emp) => Number(emp.id) !== empresaPropia)
                   .map((emp) => (
                     <option key={emp.id} value={Number(emp.id)}>
-                      {emp.nombre || `Empresa ${emp.id}`}{emp.nit ? ` · ${emp.nit}` : ''}
+                      {emp.nombre || `Empresa ${emp.id}`}{emp.nit ? ` - ${emp.nit}` : ''}
                     </option>
                   ))}
               </select>
@@ -716,7 +711,7 @@ export function InventoryPage() {
         <div className="flex flex-wrap items-center gap-2">
           <span className="hidden items-center gap-2 rounded-full border border-slate-700/70 bg-slate-900/60 px-3 py-1.5 text-xs text-slate-300 sm:inline-flex">
             <i className="fa-solid fa-circle-user text-kaja-blue" aria-hidden="true" />
-            {usuarioLabel} · <b className="text-white">{rolLabel}</b>
+            {usuarioLabel} - <b className="text-white">{rolLabel}</b>
           </span>
           {puedeEditar ? (
             <Button variant="secondary" size="sm" onClick={() => setCategoriasModalOpen(true)}>
@@ -1163,7 +1158,7 @@ export function InventoryPage() {
         {/* PAGINACIÓN */}
         <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
           <span className="text-xs text-slate-400">
-            {formatNumber(filtrados.length)} de {formatNumber(productos.length)} productos ·{' '}
+            {formatNumber(filtrados.length)} de {formatNumber(productos.length)} productos -{' '}
             {pageCount} página(s)
           </span>
           <div className="flex items-center gap-2">
@@ -1418,7 +1413,7 @@ export function InventoryPage() {
                       .filter((p) => Number(p.activo ?? 1) === 1
                         && Number(p.id) !== (productoEditando?.id != null ? Number(productoEditando.id) : -1)
                         && Number(p.es_combo ?? 0) !== 1)
-                      .map((p) => <option key={p.id} value={Number(p.id)}>{p.nombre}{p.codigo ? ` · ${p.codigo}` : ''}</option>)}
+                      .map((p) => <option key={p.id} value={Number(p.id)}>{p.nombre}{p.codigo ? ` - ${p.codigo}` : ''}</option>)}
                   </select>
                   <input
                     type="number" min={1} step={1} value={comp.cantidad}
@@ -1644,7 +1639,7 @@ export function InventoryPage() {
       <Modal
         open={Boolean(kardexProducto)}
         onClose={() => setKardexProducto(null)}
-        title={`Kardex · ${kardexProducto?.nombre || ''}`}
+        title={`Kardex - ${kardexProducto?.nombre || ''}`}
         size="lg"
       >
         {kardexLoading ? (
@@ -1692,9 +1687,9 @@ export function InventoryPage() {
       {/* Total del inventario para referencia rápida */}
       {productos.length > 0 ? (
         <p className="text-center text-[11px] text-slate-600">
-          {formatNumber(productos.length)} productos ·{' '}
+          {formatNumber(productos.length)} productos -{' '}
           {formatNumber(productos.reduce((suma, producto) => suma + toNumber(producto.stock), 0))}{' '}
-          unidades en stock ·{' '}
+          unidades en stock -{' '}
           {formatMoney(
             productos.reduce(
               (suma, producto) => suma + toNumber(producto.precio) * toNumber(producto.stock),

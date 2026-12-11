@@ -131,17 +131,17 @@ export function ReporteFacturasPage() {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <div className="text-[11px] font-bold uppercase tracking-[0.16em] text-slate-400">
-            {rolLabel} · {usuarioLabel}
+            {rolLabel} - {usuarioLabel}
           </div>
           <h1 className="mt-1 text-2xl font-semibold text-white">Reporte de facturas</h1>
           <p className="text-sm text-slate-400">
-            Consulta historica por rango · filtros, orden y paginacion resueltos en el servidor
+            Consulta historica por rango - filtros, orden y paginacion resueltos en el servidor
           </p>
         </div>
         <span className="text-xs text-slate-500">
           {cargando ? (
             <>
-              <Spinner className="mr-2 h-3.5 w-3.5 align-middle text-kaja-blue" /> Cargando factura…
+              <Spinner className="mr-2 h-3.5 w-3.5 align-middle text-kaja-blue" /> Cargando factura...
             </>
           ) : null}
         </span>
@@ -226,7 +226,7 @@ export function ReporteFacturasPage() {
           </div>
         ) : (
           <div className="py-8 text-center text-sm text-slate-400">
-            <Spinner className="mr-2 h-4 w-4 align-middle text-kaja-blue" /> Cargando factura…
+            <Spinner className="mr-2 h-4 w-4 align-middle text-kaja-blue" /> Cargando factura...
           </div>
         )}
       </Modal>

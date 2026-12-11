@@ -1,5 +1,5 @@
 /* =========================================================================
-   NUCLEO DE TOTALES — identico al backend (venta.model.js / preventa.model.js)
+   NUCLEO DE TOTALES  -  identico al backend (venta.model.js / preventa.model.js)
    SIN DECIMALES (COP entero). total mostrado == total enviado == total
    persistido == suma de pagos, con IVA y sin IVA.
 

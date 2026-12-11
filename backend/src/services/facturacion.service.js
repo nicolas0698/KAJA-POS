@@ -1,5 +1,5 @@
 /* =========================================================================
-   FACTURACIÓN ELECTRÓNICA — adaptador HTTP configurable
+   FACTURACIÓN ELECTRÓNICA  -  adaptador HTTP configurable
    -------------------------------------------------------------------------
    KAJA no incluye un proveedor autorizado por defecto. Si DIAN_API_URL está
    configurada se envía la factura (payload genérico {empresa, factura,

@@ -23,7 +23,7 @@ export function toNumber(value: number | string | null | undefined): number {
   return Number.isFinite(n) ? n : 0;
 }
 
-/** `2026-11-11T14:03:22.000Z` → `11/11/2026, 09:03` */
+/** `2026-11-11T14:03:22.000Z` -> `11/11/2026, 09:03` */
 export function formatDateTime(value: string | null | undefined): string {
   if (!value) return '--';
   const d = new Date(value);

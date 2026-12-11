@@ -16,7 +16,7 @@ import {
 } from '../components/ui';
 
 /* =========================================================================
-   DESARROLLADOR WEB — paridad con la sección `developer` del panel legacy
+   DESARROLLADOR WEB  -  paridad con la sección `developer` del panel legacy
    (legacy panel/js/main.js:3686-3808).
 
    Solo DESARROLLADOR/DEVELOPER:
@@ -170,9 +170,9 @@ export function DeveloperPage({ onNavigate }: { onNavigate: (section: Section) =
       await queryClient.invalidateQueries({ queryKey: ['admin', 'empresas'] });
       await queryClient.invalidateQueries({ queryKey: ['admin', 'usuarios-activos'] });
       registrarEvento(
-        `Plan de ${seleccionada.nombre} → ${plan}${
-          planVence ? ` · vence ${planVence}` : ''
-        } · límite ${limiteNumero} · módulos actualizados`
+        `Plan de ${seleccionada.nombre} -> ${plan}${
+          planVence ? ` - vence ${planVence}` : ''
+        } - límite ${limiteNumero} - módulos actualizados`
       );
       toast.ok(`Configuración de empresa actualizada (${plan})`);
     } catch (error) {
@@ -255,7 +255,7 @@ export function DeveloperPage({ onNavigate }: { onNavigate: (section: Section) =
   });
 
   const estadoApp = useMemo(() => {
-    if (appQuery.isLoading) return 'VERIFICANDO…';
+    if (appQuery.isLoading) return 'VERIFICANDO...';
     if (appQuery.isError) return 'SIN CONEXIÓN';
     const estado = (appQuery.data as { estado?: unknown } | undefined)?.estado;
     return String(estado || 'LISTO').toUpperCase();
@@ -275,7 +275,7 @@ export function DeveloperPage({ onNavigate }: { onNavigate: (section: Section) =
     <div className="flex flex-wrap items-end justify-between gap-3">
       <div>
         <div className="text-[11px] font-bold uppercase tracking-[0.16em] text-slate-400">
-          {rolLabel} · {usuarioLabel}
+          {rolLabel} - {usuarioLabel}
         </div>
         <h1 className="mt-1 text-2xl font-semibold text-white">Desarrollador web</h1>
         <p className="text-sm text-slate-400">
@@ -327,7 +327,7 @@ export function DeveloperPage({ onNavigate }: { onNavigate: (section: Section) =
               <option value="">Selecciona una empresa</option>
               {empresas.map((empresa) => (
                 <option key={empresa.id} value={empresa.id}>
-                  {empresa.nombre} · {empresa.nit}
+                  {empresa.nombre} - {empresa.nit}
                 </option>
               ))}
             </Select>
@@ -424,11 +424,11 @@ export function DeveloperPage({ onNavigate }: { onNavigate: (section: Section) =
 
             {seleccionada ? (
               <p className="text-[11px] text-slate-500">
-                Plan actual: <b className="text-slate-300">{seleccionada.plan || 'FREE'}</b> · Vence:{' '}
+                Plan actual: <b className="text-slate-300">{seleccionada.plan || 'FREE'}</b> - Vence:{' '}
                 <b className="text-slate-300">
                   {seleccionada.plan_vence ? formatDate(seleccionada.plan_vence) : 'sin límite'}
                 </b>{' '}
-                · En FREE el límite real del entorno es 3 usuarios.
+                - En FREE el límite real del entorno es 3 usuarios.
               </p>
             ) : null}
 
@@ -526,7 +526,7 @@ export function DeveloperPage({ onNavigate }: { onNavigate: (section: Section) =
               <option value="">Selecciona una empresa</option>
               {empresas.map((empresa) => (
                 <option key={empresa.id} value={empresa.id}>
-                  {empresa.nombre} · {empresa.nit}
+                  {empresa.nombre} - {empresa.nit}
                 </option>
               ))}
             </Select>

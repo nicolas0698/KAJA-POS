@@ -1,5 +1,5 @@
 /* ==========================================================
-   requirePlan('PRO') — CONTROL DE ACCESO POR PLAN (fase 3)
+   requirePlan('PRO')  -  CONTROL DE ACCESO POR PLAN (fase 3)
    ----------------------------------------------------------
    Se aplica ADEMÁS de authMiddleware + requirePermission:
    el permiso dice si el rol puede usar la función, el plan dice

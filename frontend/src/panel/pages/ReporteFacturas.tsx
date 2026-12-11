@@ -6,7 +6,7 @@ import { formatDateTime, formatMoney, formatNumber, todayISO } from '../../lib/f
 import { Badge, Button, Spinner, useToast } from '../components/ui';
 
 /* =========================================================================
-   REPORTE DE FACTURAS — paginación y filtros EN EL SERVIDOR.
+   REPORTE DE FACTURAS  -  paginación y filtros EN EL SERVIDOR.
    Antes el navegador bajaba hasta 20.000 filas (40 páginas de 500) y filtraba
    en cliente; ahora una sola página (50) con `q`, `estado`, `orden` y
    `direccion` resueltos por el backend, y los contadores de badges llegan
@@ -281,9 +281,9 @@ export function ReporteFacturas({
       {/* PAGINACIÓN EN EL SERVIDOR: solo se descarga la página visible. */}
       <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
         <span className="text-xs text-slate-400">
-          {formatNumber(total)} factura(s) · {pageCount} página(s)
+          {formatNumber(total)} factura(s) - {pageCount} página(s)
           {query.isFetching && !query.isLoading ? (
-            <span className="ml-2 text-slate-500">actualizando…</span>
+            <span className="ml-2 text-slate-500">actualizando...</span>
           ) : null}
         </span>
         <div className="flex items-center gap-2">

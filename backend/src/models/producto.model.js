@@ -156,7 +156,7 @@ const Producto = {
     async actualizar(id, producto, empresa_id) {
         /* MERGE con el producto existente: el panel puede enviar una edicion
            parcial (solo nombre, o solo precio). Sin este merge, un PUT sin
-           `codigo` o sin `precio_compra` los sobrescribia con null/0 — error
+           `codigo` o sin `precio_compra` los sobrescribia con null/0  -  error
            "not-null constraint" en PostgreSQL real. */
         const [actuales] = await conexion.query(
             `SELECT codigo, nombre, descripcion, categoria_id, precio_compra, precio, stock, activo, es_combo
@@ -217,7 +217,7 @@ const Producto = {
         return resultado;
     },
 
-    /* BORRADO DE PRODUCTO (2.2) — DOS MODOS DISTINTOS:
+    /* BORRADO DE PRODUCTO (2.2)  -  DOS MODOS DISTINTOS:
        - forzar=false (POR DEFECTO): DESACTIVACION (soft delete). El producto
          queda con activo=0: desaparece del catalogo pero se conservan sus
          ventas, movimientos e historial. Es lo que hace el boton "Desactivar".

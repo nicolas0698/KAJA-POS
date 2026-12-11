@@ -1,4 +1,4 @@
-/* PREFACTURA (proforma) DE MESA — antes de cerrar, sin stock ni factura.
+/* PREFACTURA (proforma) DE MESA  -  antes de cerrar, sin stock ni factura.
    Reutiliza printInvoice/InvoiceTicket. `estado='PREFACTURA'`. */
 import type { Empresa, Preventa, PreventaDetalle, Venta, VentaDetalle } from './types';
 import { printInvoice, type InvoicePrintFormat } from './invoice';

@@ -10,13 +10,13 @@ export function DashboardScreen() {
   const [selectedDay, setSelectedDay] = useState(4); // Viernes por defecto
 
   const dias = [
-    { dia: 'Lun', ventas: 1.85, monto: '$1’850.000', facturas: 32 },
-    { dia: 'Mar', ventas: 2.40, monto: '$2’400.000', facturas: 41 },
-    { dia: 'Mie', ventas: 2.10, monto: '$2’100.000', facturas: 36 },
-    { dia: 'Jue', ventas: 2.95, monto: '$2’950.000', facturas: 48 },
-    { dia: 'Vie', ventas: 3.84, monto: '$3’840.500', facturas: 64 },
-    { dia: 'Sab', ventas: 4.20, monto: '$4’200.000', facturas: 72 },
-    { dia: 'Dom', ventas: 1.60, monto: '$1’600.000', facturas: 26 },
+    { dia: 'Lun', ventas: 1.85, monto: '$1.850.000', facturas: 32 },
+    { dia: 'Mar', ventas: 2.40, monto: '$2.400.000', facturas: 41 },
+    { dia: 'Mie', ventas: 2.10, monto: '$2.100.000', facturas: 36 },
+    { dia: 'Jue', ventas: 2.95, monto: '$2.950.000', facturas: 48 },
+    { dia: 'Vie', ventas: 3.84, monto: '$3.840.500', facturas: 64 },
+    { dia: 'Sab', ventas: 4.20, monto: '$4.200.000', facturas: 72 },
+    { dia: 'Dom', ventas: 1.60, monto: '$1.600.000', facturas: 26 },
   ];
 
   return (
@@ -34,7 +34,7 @@ export function DashboardScreen() {
                 ● En vivo
               </span>
             </div>
-            <p className="text-[10px] text-slate-400 hidden sm:block">Distribuidora La 14 S.A.S. · NIT 901.442.890-1</p>
+            <p className="text-[10px] text-slate-400 hidden sm:block">Distribuidora La 14 S.A.S. - NIT 901.442.890-1</p>
           </div>
         </div>
 
@@ -52,7 +52,7 @@ export function DashboardScreen() {
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 my-2.5">
         <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-2.5 border-t-2 border-t-kaja-blue">
           <span className="text-[9px] font-bold uppercase tracking-wider text-slate-400">Ventas hoy</span>
-          <div className="text-base sm:text-lg font-black text-white mt-0.5">$3’840.500</div>
+          <div className="text-base sm:text-lg font-black text-white mt-0.5">$3.840.500</div>
           <span className="inline-flex items-center gap-1 text-[9px] font-bold text-emerald-400 mt-0.5">
             <i className="fa-solid fa-arrow-trend-up" /> +18.4% vs ayer
           </span>
@@ -68,7 +68,7 @@ export function DashboardScreen() {
 
         <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-2.5 border-t-2 border-t-emerald-400">
           <span className="text-[9px] font-bold uppercase tracking-wider text-slate-400">Utilidad estimada</span>
-          <div className="text-base sm:text-lg font-black text-white mt-0.5">$1’280.000</div>
+          <div className="text-base sm:text-lg font-black text-white mt-0.5">$1.280.000</div>
           <span className="inline-flex items-center gap-1 text-[9px] font-bold text-slate-400 mt-0.5">
             Margen 33.3%
           </span>
@@ -149,7 +149,7 @@ export function DashboardScreen() {
                 </div>
                 <div className="text-right">
                   <span className="font-bold text-emerald-400 block">{v.valor}</span>
-                  <span className="text-slate-500 text-[9px]">{v.metodo} · {v.hora}</span>
+                  <span className="text-slate-500 text-[9px]">{v.metodo} - {v.hora}</span>
                 </div>
               </div>
             ))}
@@ -191,7 +191,7 @@ export function PosScreen() {
           </span>
           <div>
             <span className="text-xs font-bold text-white tracking-tight">Punto de Venta (POS)</span>
-            <p className="text-[10px] text-slate-400">Cajero: Juan V. · Turno Abierto (Caja #1)</p>
+            <p className="text-[10px] text-slate-400">Cajero: Juan V. - Turno Abierto (Caja #1)</p>
           </div>
         </div>
         <div className="flex items-center gap-1.5">
@@ -340,7 +340,7 @@ export function InventoryScreen() {
           </span>
           <div>
             <span className="text-xs font-bold text-white tracking-tight">Catálogo de Inventario</span>
-            <p className="text-[10px] text-slate-400">Total: 4 productos mostrados · Stock global: 301 unidades</p>
+            <p className="text-[10px] text-slate-400">Total: 4 productos mostrados - Stock global: 301 unidades</p>
           </div>
         </div>
 
@@ -444,8 +444,8 @@ export function InvoiceScreen() {
         {/* Encabezado */}
         <div className="text-center border-b border-slate-800 pb-2.5">
           <h4 className="text-xs font-black tracking-wider text-white">DISTRIBUIDORA KAJA S.A.S.</h4>
-          <p className="text-[9px] text-slate-400">NIT: 901.332.110-8 · Régimen Común</p>
-          <p className="text-[9px] text-slate-400">Cra 7 # 45-20, Bogotá · Tel: 321 377 5435</p>
+          <p className="text-[9px] text-slate-400">NIT: 901.332.110-8 - Régimen Común</p>
+          <p className="text-[9px] text-slate-400">Cra 7 # 45-20, Bogotá - Tel: 321 377 5435</p>
           <p className="text-[8px] text-slate-500 mt-1">Resolución DIAN No. 18760000001 del 2024-01-15 (Prefijo FE)</p>
         </div>
 

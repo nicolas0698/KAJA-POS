@@ -116,7 +116,7 @@ export function NotificationsBell() {
           </div>
           <div className="max-h-80 overflow-y-auto">
             {listado.isLoading ? (
-              <p className="px-4 py-4 text-xs text-slate-400">Cargando…</p>
+              <p className="px-4 py-4 text-xs text-slate-400">Cargando...</p>
             ) : items.length === 0 ? (
               <p className="px-4 py-4 text-xs text-slate-400">No hay notificaciones.</p>
             ) : (

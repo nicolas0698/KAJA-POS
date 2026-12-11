@@ -306,7 +306,7 @@ export function LandingPage() {
               </div>
               <div className="flex items-center gap-1.5 rounded-md border border-slate-800 bg-slate-950/70 px-3 py-0.5 text-[11px] font-medium text-slate-400">
                 <i className="fa-solid fa-lock text-[10px] text-emerald-400" aria-hidden="true" />
-                <span>app.kaja.com/panel · {SCREENS[heroSlide].label}</span>
+                <span>app.kaja.com/panel - {SCREENS[heroSlide].label}</span>
               </div>
               <div className="flex items-center gap-2">
                 <button

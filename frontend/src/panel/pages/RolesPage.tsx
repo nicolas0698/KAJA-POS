@@ -11,7 +11,7 @@ import { useAuth } from '../store/auth';
 import { Badge, Button, Input, Modal, Spinner, useToast } from '../components/ui';
 
 /* =========================================================================
-   ROLES — paridad con la sección `roles` del panel legacy
+   ROLES  -  paridad con la sección `roles` del panel legacy
    (legacy panel/js/main.js:1961-1975 y 2059-2109 + backend rol.*).
 
    Reglas conservadas:
@@ -138,11 +138,11 @@ export function RolesPage() {
     <div className="flex flex-wrap items-end justify-between gap-3">
       <div>
         <div className="text-[11px] font-bold uppercase tracking-[0.16em] text-slate-400">
-          {rolLabel} · {usuarioLabel}
+          {rolLabel} - {usuarioLabel}
         </div>
         <h1 className="mt-1 text-2xl font-semibold text-white">Roles</h1>
         <p className="text-sm text-slate-400">
-          Permisos por perfil{isDeveloper ? '' : ' · solo consulta'}
+          Permisos por perfil{isDeveloper ? '' : ' - solo consulta'}
         </p>
       </div>
       <Badge tone="slate">{roles.length} rol(es)</Badge>

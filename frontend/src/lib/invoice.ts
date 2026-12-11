@@ -206,14 +206,14 @@ function buildInvoicePrintHtml(
   <body>
     <div class="ticket-box">
       ${estado === 'ANULADA' && !esPrefactura ? '<div class="anulada">ANULADA</div>' : ''}
-      ${esPrefactura ? '<div class="prefactura-note">Prefactura · No es factura de venta · Sin validez fiscal</div>' : ''}
+      ${esPrefactura ? '<div class="prefactura-note">Prefactura - No es factura de venta - Sin validez fiscal</div>' : ''}
       <div class="invoice-head">
         <div class="invoice-brand">
           <img src="${logo}" alt="Logo KAJA" />
           <div>
             <h4>${esc(fiscal.nombre)}</h4>
-            <small>${fiscal.nit ? `NIT: ${esc(fiscal.nit)}${fiscal.regimen ? ` · ${esc(fiscal.regimen)}` : ''}` : ''}</small>
-            <small>${esc(fiscal.direccion)}${fiscal.telefono ? `${fiscal.direccion ? ' · ' : ''}Tel ${esc(fiscal.telefono)}` : ''}</small>
+            <small>${fiscal.nit ? `NIT: ${esc(fiscal.nit)}${fiscal.regimen ? ` - ${esc(fiscal.regimen)}` : ''}` : ''}</small>
+            <small>${esc(fiscal.direccion)}${fiscal.telefono ? `${fiscal.direccion ? ' - ' : ''}Tel ${esc(fiscal.telefono)}` : ''}</small>
           </div>
         </div>
         <div class="invoice-number-wrap">
@@ -258,7 +258,7 @@ function buildInvoicePrintHtml(
       <div class="ticket-legal">
         ${conResolucion ? `
         <span style="display:block;">${esc(fiscal.resolucion)}</span>
-        <span style="display:block;">Autorización DIAN · Prefijo ${esc(fiscal.prefijo)} · Régimen: ${esc(fiscal.regimen)}</span>
+        <span style="display:block;">Autorización DIAN - Prefijo ${esc(fiscal.prefijo)} - Régimen: ${esc(fiscal.regimen)}</span>
         <span style="display:block; word-break:break-all;">CUFE: ${esc(cufe)}</span>
         ` : ''}
         <span style="display:block; color:#b45309; margin-top:4px;">
@@ -354,14 +354,14 @@ function buildPosTicketHtml(
     <img class="logo" src="${logo}" alt="Logo KAJA" />
     <div class="center">
       <div class="company">${esc(fiscal.nombre)}</div>
-      ${fiscal.nit ? `<div class="meta">NIT ${esc(fiscal.nit)}${fiscal.regimen ? ` · ${esc(fiscal.regimen)}` : ''}</div>` : ''}
+      ${fiscal.nit ? `<div class="meta">NIT ${esc(fiscal.nit)}${fiscal.regimen ? ` - ${esc(fiscal.regimen)}` : ''}</div>` : ''}
       ${fiscal.direccion ? `<div class="meta">${esc(fiscal.direccion)}</div>` : ''}
       ${fiscal.telefono ? `<div class="meta">Tel ${esc(fiscal.telefono)}</div>` : ''}
     </div>
     <div class="sep"></div>
     <div class="center">
       <h1>${titulo}</h1>
-      ${esPrefactura ? '<div class="prefactura">NO ES FACTURA DE VENTA · SIN VALIDEZ FISCAL</div>' : ''}
+      ${esPrefactura ? '<div class="prefactura">NO ES FACTURA DE VENTA - SIN VALIDEZ FISCAL</div>' : ''}
       <div class="badge">${esc(esPrefactura ? 'PREFACTURA' : estado)}</div>
       <div class="meta" style="margin-top:1mm;">${esc(numero)}</div>
     </div>
@@ -383,7 +383,7 @@ function buildPosTicketHtml(
     ${pagos.length > 1 ? `<div class="sep"></div>${pagos.map((pago) => `<div class="row"><span>${esc(pago.metodo_pago)}</span><span>${formatMoney(Number(pago.monto))}</span></div>`).join('')}` : ''}
     ${conResolucion ? `<div class="sep"></div><div class="legal">
       <div>${esc(fiscal.resolucion)}</div>
-      <div>Prefijo ${esc(fiscal.prefijo)} · Régimen ${esc(fiscal.regimen)}</div>
+      <div>Prefijo ${esc(fiscal.prefijo)} - Régimen ${esc(fiscal.regimen)}</div>
       <div>CUFE: ${esc(cufe)}</div>
     </div>` : ''}
     <div class="sep"></div>
@@ -555,7 +555,7 @@ export function printArqueo(arqueo: ArqueoImpresion, empresaNombre = 'KAJA'): bo
       .center { text-align:center; }
     </style></head><body>
     <h4>${esc(empresaNombre || arqueo.empresa_nombre || 'KAJA')}</h4>
-    <small>ARQUEO DE CAJA · ${esc(arqueo.fecha)}</small>
+    <small>ARQUEO DE CAJA - ${esc(arqueo.fecha)}</small>
     <small>${arqueo.usuario_nombre ? `Cajero: ${esc(arqueo.usuario_nombre)}` : ''}</small>
     <div class="sep"></div>
     <table>

@@ -1,5 +1,5 @@
 /* ==========================================================
-   PLAN COMERCIAL DE LA EMPRESA (fase 3 — plan PRO)
+   PLAN COMERCIAL DE LA EMPRESA (fase 3  -  plan PRO)
    ----------------------------------------------------------
    Lee empresas.plan / plan_vence / limite_usuarios.
    El plan NO se guarda en el JWT (el token vive 8 h y no se

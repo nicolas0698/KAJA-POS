@@ -458,7 +458,7 @@ export function PreventaPage() {
         ? await api.preventas.cerrarCuenta(preventa.id, cuentaActiva, body)
         : await api.preventas.cerrar(preventa.id, body);
 
-      toast.ok(`Venta realizada${r.venta?.numero_factura ? ` · ${r.venta.numero_factura}` : ''}`);
+      toast.ok(`Venta realizada${r.venta?.numero_factura ? ` - ${r.venta.numero_factura}` : ''}`);
       /* Mostrar factura en pantalla + imprimible al cerrar. */
       setUltimaVenta({ ...(r.venta as Venta) });
       setFacturaOpen(true);
@@ -511,7 +511,7 @@ export function PreventaPage() {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-2xl font-semibold text-white">Facturas de preventa por mesa</h1>
-          <p className="text-sm text-slate-400">Hasta {maxMesas} mesas · sub-cuentas por mesa · el stock se descuenta solo al cobrar.</p>
+          <p className="text-sm text-slate-400">Hasta {maxMesas} mesas - sub-cuentas por mesa - el stock se descuenta solo al cobrar.</p>
         </div>
         {preventa ? <Badge tone="gold">{preventa.numero_preventa}</Badge> : null}
       </div>
@@ -541,7 +541,7 @@ export function PreventaPage() {
                   <span className="text-[11px] text-slate-400">Mesa {m.numero}</span>
                   {abierta ? (
                     <Badge tone="gold">
-                      Abierta · {cuentasAbiertas} {cuentasAbiertas === 1 ? 'cuenta' : 'cuentas'} · {formatMoney(abierta.total)}
+                      Abierta - {cuentasAbiertas} {cuentasAbiertas === 1 ? 'cuenta' : 'cuentas'} - {formatMoney(abierta.total)}
                     </Badge>
                   ) : (
                     <span className="text-[11px] text-slate-500">Libre</span>
@@ -578,7 +578,7 @@ export function PreventaPage() {
                   </button>
                 ) : null}
               </h2>
-              <Button variant="secondary" size="sm" onClick={() => { setPreventa(null); setItems([]); }}>← Mesas</Button>
+              <Button variant="secondary" size="sm" onClick={() => { setPreventa(null); setItems([]); }}>{"<-"} Mesas</Button>
             </div>
 
             {/* SUB-CUENTAS */}
@@ -604,8 +604,8 @@ export function PreventaPage() {
                     }`}
                   >
                     Cuenta {c.numero}
-                    {cerrada ? ' · Pagada' : subtotalTab ? ` · ${formatMoney(subtotalTab)}` : ''}
-                    {c.origen_mesa_numero ? ` · desde Mesa ${c.origen_mesa_numero}` : ''}
+                    {cerrada ? ' - Pagada' : subtotalTab ? ` - ${formatMoney(subtotalTab)}` : ''}
+                    {c.origen_mesa_numero ? ` - desde Mesa ${c.origen_mesa_numero}` : ''}
                   </button>
                 );
               })}
@@ -634,7 +634,7 @@ export function PreventaPage() {
             <input
               value={busqueda}
               onChange={(e) => setBusqueda(e.target.value)}
-              placeholder="Buscar producto…"
+              placeholder="Buscar producto..."
               className="mb-3 h-10 w-full rounded-kaja border border-slate-600/70 bg-slate-950/60 px-3 text-sm text-white"
             />
             <div className="max-h-[45vh] space-y-1 overflow-y-auto">
@@ -642,7 +642,7 @@ export function PreventaPage() {
                 <button key={p.id} type="button" onClick={() => agregarProducto(p)} disabled={!puedeCrear}
                   className="flex w-full items-center justify-between gap-2 rounded border border-slate-700/60 px-3 py-2 text-left text-sm hover:border-kaja-blue/60 disabled:opacity-60">
                   <span className="truncate">{p.nombre}</span>
-                  <span className="text-xs text-slate-400">Stock {toNumber(p.stock)} · {formatMoney(p.precio)}</span>
+                  <span className="text-xs text-slate-400">Stock {toNumber(p.stock)} - {formatMoney(p.precio)}</span>
                 </button>
               ))}
             </div>
@@ -651,7 +651,7 @@ export function PreventaPage() {
           {/* EDITOR EDITABLE */}
           <section className="kaja-panel p-4">
             <h2 className="mb-3 text-base font-bold text-white">
-              Detalle · Cuenta {cuentaActiva}
+              Detalle - Cuenta {cuentaActiva}
               {cuentaActivaObj?.estado === 'CERRADA' ? <span className="ml-2 text-xs text-emerald-300">Pagada</span> : null}
             </h2>
             {itemsCuenta.length === 0 ? (
@@ -696,7 +696,7 @@ export function PreventaPage() {
               </ul>
             )}
 
-            <textarea value={notas} onChange={(e) => setNotas(e.target.value)} placeholder="Notas…" rows={2}
+            <textarea value={notas} onChange={(e) => setNotas(e.target.value)} placeholder="Notas..." rows={2}
               className="mt-3 w-full rounded border border-slate-600 bg-slate-950 px-2 py-1 text-sm text-white" />
 
             <div className="mt-3 space-y-1 text-sm">
@@ -778,7 +778,7 @@ export function PreventaPage() {
             className="h-10 w-full rounded-kaja border border-slate-600/70 bg-slate-950/60 px-3 text-sm text-white"
             placeholder={`Mesa ${mesaEditando?.numero ?? ''}`}
           />
-          <p className="text-xs text-slate-400">Si lo dejas vacío se usará “Mesa {mesaEditando?.numero ?? ''}”.</p>
+          <p className="text-xs text-slate-400">Si lo dejas vacío se usará "Mesa {mesaEditando?.numero ?? ''}".</p>
         </div>
       </Modal>
 
@@ -810,12 +810,12 @@ export function PreventaPage() {
             onChange={(e) => setMesaDestino(e.target.value === '' ? '' : Number(e.target.value))}
             className="h-10 w-full rounded-kaja border border-slate-600/70 bg-slate-950/60 px-3 text-sm text-white"
           >
-            <option value="">Selecciona una mesa…</option>
+            <option value="">Selecciona una mesa...</option>
             {mesas
               .filter((m) => m.numero !== Number(preventa?.mesa_numero))
               .map((m) => (
                 <option key={m.id} value={m.numero}>
-                  {m.nombre || `Mesa ${m.numero}`} — {m.preventa_abierta ? `Abierta (${Math.max(1, Number(m.preventa_abierta.cuentas_abiertas ?? 1))} cuentas)` : 'Libre'}
+                  {m.nombre || `Mesa ${m.numero}`}  -  {m.preventa_abierta ? `Abierta (${Math.max(1, Number(m.preventa_abierta.cuentas_abiertas ?? 1))} cuentas)` : 'Libre'}
                 </option>
               ))}
           </select>
@@ -954,7 +954,7 @@ export function PreventaPage() {
 
           <div className="rounded border border-slate-700 px-3 py-2">
             <div className="flex justify-between">
-              <span>{alcanceCierre === 'cuenta' ? `Cuenta ${cuentaActiva}` : 'Toda la mesa'} · {aplicarIva ? `con IVA (${ivaTasaMostrada}%)` : 'sin IVA'}</span>
+              <span>{alcanceCierre === 'cuenta' ? `Cuenta ${cuentaActiva}` : 'Toda la mesa'} - {aplicarIva ? `con IVA (${ivaTasaMostrada}%)` : 'sin IVA'}</span>
               <b className="text-white">{formatMoney(totalCobro)}</b>
             </div>
             {usarPagosMixtos ? (

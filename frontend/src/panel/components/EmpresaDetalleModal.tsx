@@ -5,7 +5,7 @@ import { formatDate, formatMoney, toNumber } from '../../lib/format';
 import { Badge, Modal, Spinner } from './ui';
 
 /* =========================================================================
-   OJITO DE EMPRESA — SOLO DESARROLLADOR.
+   OJITO DE EMPRESA  -  SOLO DESARROLLADOR.
    Vista de solo lectura de una empresa: datos + USUARIOS + LO QUE TIENE
    (inventario/categorias). Reutiliza `empresa_id` (backend `empresaObjetivo`
    solo lo honra para DESARROLLADOR/DEVELOPER). No modifica nada.
@@ -62,14 +62,14 @@ export function EmpresaDetalleModal({
   const topProductos = productos.slice(0, 8);
 
   return (
-    <Modal open={open} onClose={onClose} size="lg" title={`Empresa · ${empresa?.nombre || ''}`}>
+    <Modal open={open} onClose={onClose} size="lg" title={`Empresa - ${empresa?.nombre || ''}`}>
       <div className="space-y-4 text-sm">
         {/* DATOS DE LA EMPRESA */}
         <div className="flex flex-wrap items-center gap-2">
           <Badge tone={plan === 'PRO' ? 'gold' : 'slate'}>{plan}</Badge>
           <Badge tone={activa ? 'green' : 'red'}>{activa ? 'Activa' : 'Inactiva'}</Badge>
-          <span className="font-mono text-xs text-slate-400">NIT {empresa?.nit || '—'}</span>
-          <span className="text-xs text-slate-400">Límite usuarios: {empresa?.limite_usuarios ?? '—'}</span>
+          <span className="font-mono text-xs text-slate-400">NIT {empresa?.nit || ' - '}</span>
+          <span className="text-xs text-slate-400">Límite usuarios: {empresa?.limite_usuarios ?? ' - '}</span>
           <span className="text-xs text-slate-400">Vence: {empresa?.plan_vence ? formatDate(empresa.plan_vence) : 'Sin vencimiento'}</span>
         </div>
 
@@ -80,7 +80,7 @@ export function EmpresaDetalleModal({
             <Badge tone="slate">{totalUsuarios}</Badge>
           </h3>
           {usuariosQuery.isLoading ? (
-            <div className="flex items-center gap-2 py-3 text-slate-400"><Spinner className="h-4 w-4" /> Cargando usuarios…</div>
+            <div className="flex items-center gap-2 py-3 text-slate-400"><Spinner className="h-4 w-4" /> Cargando usuarios...</div>
           ) : usuariosQuery.isError ? (
             <p className="py-2 text-red-300">No se pudieron cargar los usuarios.</p>
           ) : usuarios.length === 0 ? (
@@ -91,7 +91,7 @@ export function EmpresaDetalleModal({
                 <li key={u.id} className="flex items-center justify-between gap-2 rounded border border-slate-800 px-2 py-1.5">
                   <span className="min-w-0">
                     <strong className="block truncate text-slate-100">{u.nombre || u.usuario}</strong>
-                    <small className="block truncate text-xs text-slate-400">{u.usuario}{u.email ? ` · ${u.email}` : ''}</small>
+                    <small className="block truncate text-xs text-slate-400">{u.usuario}{u.email ? ` - ${u.email}` : ''}</small>
                   </span>
                   <span className="flex shrink-0 items-center gap-1.5">
                     <Badge tone="slate">{String(u.rol || '').toUpperCase()}</Badge>
@@ -109,7 +109,7 @@ export function EmpresaDetalleModal({
             <i className="fa-solid fa-boxes-stacked text-kaja-blue" aria-hidden="true" /> Inventario
           </h3>
           {productosQuery.isLoading ? (
-            <div className="flex items-center gap-2 py-3 text-slate-400"><Spinner className="h-4 w-4" /> Cargando inventario…</div>
+            <div className="flex items-center gap-2 py-3 text-slate-400"><Spinner className="h-4 w-4" /> Cargando inventario...</div>
           ) : productosQuery.isError ? (
             <p className="py-2 text-red-300">No se pudo cargar el inventario.</p>
           ) : (
@@ -120,7 +120,7 @@ export function EmpresaDetalleModal({
                 <div className="rounded border border-slate-800 px-2 py-1.5"><span className="block text-[10px] uppercase text-slate-500">Stock total</span><b className="text-slate-100">{stockTotal}</b>{stockBajo ? <small className="block text-amber-300">{stockBajo} con stock bajo</small> : null}</div>
                 <div className="rounded border border-slate-800 px-2 py-1.5"><span className="block text-[10px] uppercase text-slate-500">Valor inventario</span><b className="text-slate-100">{formatMoney(valorInventario)}</b></div>
               </div>
-              <p className="mb-1 text-xs text-slate-400">Categorías: {categorias.length}{categorias.length ? ` (${categorias.slice(0, 6).map((c) => c.nombre).join(', ')}${categorias.length > 6 ? '…' : ''})` : ''}</p>
+              <p className="mb-1 text-xs text-slate-400">Categorías: {categorias.length}{categorias.length ? ` (${categorias.slice(0, 6).map((c) => c.nombre).join(', ')}${categorias.length > 6 ? '...' : ''})` : ''}</p>
               {topProductos.length === 0 ? (
                 <p className="py-2 text-slate-500">Sin productos.</p>
               ) : (
@@ -129,7 +129,7 @@ export function EmpresaDetalleModal({
                     <li key={p.id} className="flex items-center justify-between gap-2 rounded border border-slate-800 px-2 py-1.5">
                       <span className="min-w-0">
                         <strong className="block truncate text-slate-100">{p.nombre}</strong>
-                        <small className="block truncate text-xs text-slate-400">{p.codigo || 'sin código'}{p.categoria ? ` · ${p.categoria}` : ''}</small>
+                        <small className="block truncate text-xs text-slate-400">{p.codigo || 'sin código'}{p.categoria ? ` - ${p.categoria}` : ''}</small>
                       </span>
                       <span className="flex shrink-0 items-center gap-1.5 text-xs">
                         <span className="text-slate-300">Stock {toNumber(p.stock)}</span>

@@ -44,7 +44,7 @@ export function CameraScanner({ onCodigo }: { onCodigo: (codigo: string) => void
         return;
       }
       const detector = new Detector({ formats: ['code_128', 'ean_13', 'ean_8', 'upc_a', 'qr_code'] });
-      setMensaje('Apunta la cámara al código de barras…');
+      setMensaje('Apunta la cámara al código de barras...');
       timerRef.current = window.setInterval(async () => {
         if (!videoRef.current) return;
         try {

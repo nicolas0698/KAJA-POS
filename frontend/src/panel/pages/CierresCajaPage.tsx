@@ -7,7 +7,7 @@ import { Badge, Button, Card, EmptyState, Skeleton, Spinner, useToast } from '..
 import { useAuth } from '../store/auth';
 
 /* =========================================================================
-   CIERRES DE CAJA — historial (panel izquierdo, sección `cierres-caja`).
+   CIERRES DE CAJA  -  historial (panel izquierdo, sección `cierres-caja`).
    Cajero ve. SOLO ADMIN elimina cierre/arqueo (`DELETE /api/caja/:id`,
    `soloAdmin`, CAJERO 403; auditoría `CIERRE_ELIMINADO`). Cada cierre con
    `fecha` + `fecha_creacion` tiene snapshot `cierre_ventas` (con items).
@@ -16,7 +16,7 @@ import { useAuth } from '../store/auth';
 
 const TIPO_LABEL: Record<string, string> = { CIERRE: 'Cierre de caja', ARQUEO: 'Arqueo' };
 
-/* "01/12 14:32 → 02/12 08:15" (o solo una de las dos si falta). */
+/* "01/12 14:32 -> 02/12 08:15" (o solo una de las dos si falta). */
 function rangoPeriodo(c: CierreCaja): string | null {
   const corto = (iso: string) => {
     const d = new Date(iso);
@@ -25,7 +25,7 @@ function rangoPeriodo(c: CierreCaja): string | null {
   };
   const desde = c.periodo_desde ? corto(c.periodo_desde) : null;
   const hasta = c.periodo_hasta ? corto(c.periodo_hasta) : null;
-  if (desde && hasta) return `${desde} → ${hasta}`;
+  if (desde && hasta) return `${desde} -> ${hasta}`;
   return desde || hasta;
 }
 
@@ -94,7 +94,7 @@ function GrupoResumen({ titulo, filas }: { titulo: string; filas: FilaGrupo[] })
           {filas.map((f) => (
             <div key={f.nombre} className="flex items-center justify-between gap-2">
               <span className="min-w-0 truncate text-slate-300">
-                {f.nombre} <span className="text-slate-600">· {f.count}</span>
+                {f.nombre} <span className="text-slate-600">- {f.count}</span>
               </span>
               <b className="shrink-0 tabular-nums text-white">{money(f.total)}</b>
             </div>
@@ -121,7 +121,7 @@ function ItemsVenta({ cierreId, ventaCierreId, colSpan }: { cierreId: number; ve
       <td colSpan={colSpan} className="px-4 py-3">
         {q.isLoading ? (
           <div className="flex items-center gap-2 text-xs text-slate-400">
-            <Spinner className="h-3.5 w-3.5" /> Cargando productos…
+            <Spinner className="h-3.5 w-3.5" /> Cargando productos...
           </div>
         ) : q.isError ? (
           <p className="text-xs text-red-300">No se pudo cargar el detalle de productos.</p>
@@ -143,7 +143,7 @@ function ItemsVenta({ cierreId, ventaCierreId, colSpan }: { cierreId: number; ve
                 {items.map((it, idx) => (
                   <tr key={`${it.codigo || it.nombre_producto}-${idx}`} className="border-t border-slate-800">
                     <td className="px-2 py-1.5 text-white">{it.nombre_producto}</td>
-                    <td className="px-2 py-1.5 text-slate-400">{it.codigo || '—'}</td>
+                    <td className="px-2 py-1.5 text-slate-400">{it.codigo || ' - '}</td>
                     <td className="px-2 py-1.5 text-right tabular-nums">{it.cantidad}</td>
                     <td className="px-2 py-1.5 text-right tabular-nums">{money(it.precio_unitario)}</td>
                     <td className="px-2 py-1.5 text-right tabular-nums text-white">{money(it.subtotal)}</td>
@@ -199,7 +199,7 @@ function VentasDiscriminadas({ cierre }: { cierre: CierreCaja }) {
   if (q.isLoading) {
     return (
       <div className="flex items-center gap-2 px-4 py-4 text-sm text-slate-400">
-        <Spinner className="h-4 w-4" /> Cargando ventas…
+        <Spinner className="h-4 w-4" /> Cargando ventas...
       </div>
     );
   }
@@ -215,9 +215,9 @@ function VentasDiscriminadas({ cierre }: { cierre: CierreCaja }) {
       {/* Resumen del periodo */}
       <div className="grid grid-cols-2 gap-2 px-4 py-3 sm:grid-cols-4">
         <Resumen titulo="Ticket promedio" valor={money(resumen.ticketPromedio)} />
-        <Resumen titulo="Facturas emitidas" valor={`${resumen.emitidasCount} · ${money(resumen.emitidasTotal)}`} tono="green" />
-        <Resumen titulo="Anuladas" valor={`${resumen.anuladasCount} · ${money(resumen.anuladasTotal)}`} tono={resumen.anuladasCount ? 'red' : 'white'} />
-        <Resumen titulo="Duración del periodo" valor={duracion || '—'} />
+        <Resumen titulo="Facturas emitidas" valor={`${resumen.emitidasCount} - ${money(resumen.emitidasTotal)}`} tono="green" />
+        <Resumen titulo="Anuladas" valor={`${resumen.anuladasCount} - ${money(resumen.anuladasTotal)}`} tono={resumen.anuladasCount ? 'red' : 'white'} />
+        <Resumen titulo="Duración del periodo" valor={duracion || ' - '} />
       </div>
 
       {/* Totales por cajero / por caja */}
@@ -257,12 +257,12 @@ function VentasDiscriminadas({ cierre }: { cierre: CierreCaja }) {
                       {v.numero_factura}
                       {v.venta_id == null ? <span className="ml-1 text-[10px] text-slate-500">(legacy)</span> : null}
                     </td>
-                    <td className="px-3 py-1.5 text-slate-400">{v.fecha_creacion ? formatDateTime(v.fecha_creacion) : '—'}</td>
-                    <td className="px-3 py-1.5 text-slate-300">{v.usuario_nombre || '—'}</td>
-                    <td className="px-3 py-1.5 text-slate-400">{v.caja || '—'}</td>
+                    <td className="px-3 py-1.5 text-slate-400">{v.fecha_creacion ? formatDateTime(v.fecha_creacion) : ' - '}</td>
+                    <td className="px-3 py-1.5 text-slate-300">{v.usuario_nombre || ' - '}</td>
+                    <td className="px-3 py-1.5 text-slate-400">{v.caja || ' - '}</td>
                     <td className="px-3 py-1.5">
-                      {v.metodo_pago || '—'}
-                      {v.pagos_detalle ? <span className="ml-1 text-[10px] text-slate-500" title={pagosTitle(v.pagos_detalle)}>·mixto</span> : null}
+                      {v.metodo_pago || ' - '}
+                      {v.pagos_detalle ? <span className="ml-1 text-[10px] text-slate-500" title={pagosTitle(v.pagos_detalle)}>-mixto</span> : null}
                     </td>
                     <td className="px-3 py-1.5">
                       <Badge tone={anulada ? 'red' : 'green'}>{anulada ? 'Anulada' : 'Emitida'}</Badge>
@@ -285,7 +285,7 @@ function VentasDiscriminadas({ cierre }: { cierre: CierreCaja }) {
 function pagosTitle(raw: string): string {
   try {
     const pagos = JSON.parse(raw) as Array<{ metodo_pago: string; monto: number }>;
-    return pagos.map((p) => `${p.metodo_pago}: ${money(p.monto)}`).join(' · ');
+    return pagos.map((p) => `${p.metodo_pago}: ${money(p.monto)}`).join(' - ');
   } catch {
     return raw;
   }
@@ -385,9 +385,9 @@ export function CierresCajaPage() {
                     </div>
                     <div className="mt-1 text-xs text-slate-400">
                       {Number(c.ventas) || 0} venta(s) emitida(s)
-                      {Number(c.anuladas_count) ? ` · ${Number(c.anuladas_count)} anulada(s)` : ''}
-                      {c.usuario_nombre ? ` · ${c.usuario_nombre}` : ''}
-                      {c.notas ? ` · ${c.notas}` : ''}
+                      {Number(c.anuladas_count) ? ` - ${Number(c.anuladas_count)} anulada(s)` : ''}
+                      {c.usuario_nombre ? ` - ${c.usuario_nombre}` : ''}
+                      {c.notas ? ` - ${c.notas}` : ''}
                     </div>
                     {/* Periodo cubierto (desde el cierre anterior hasta cerrar):
                          es EL dato clave (no es "un dia calendario), por eso
@@ -437,7 +437,7 @@ export function CierresCajaPage() {
                   {c.tipo === 'ARQUEO' ? (
                     <Resumen
                       titulo="Diferencia"
-                      valor={diferencia === null ? '—' : money(diferencia)}
+                      valor={diferencia === null ? ' - ' : money(diferencia)}
                       tono={diferencia === null ? 'white' : diferencia < 0 ? 'red' : diferencia > 0 ? 'green' : 'white'}
                     />
                   ) : (

@@ -18,7 +18,7 @@ import {
 import { EmpresaDetalleModal } from '../components/EmpresaDetalleModal';
 
 /* =========================================================================
-   EMPRESAS — paridad con la sección `empresas` del panel legacy
+   EMPRESAS  -  paridad con la sección `empresas` del panel legacy
    (legacy panel/js/main.js:1855-1879 + backend empresa.*).
 
    Reglas conservadas:
@@ -328,7 +328,7 @@ export function CompaniesPage() {
     <div className="flex flex-wrap items-end justify-between gap-3">
       <div>
         <div className="text-[11px] font-bold uppercase tracking-[0.16em] text-slate-400">
-          {rolLabel} · {usuarioLabel}
+          {rolLabel} - {usuarioLabel}
         </div>
         <h1 className="mt-1 text-2xl font-semibold text-white">Empresas</h1>
         <p className="text-sm text-slate-400">
@@ -461,7 +461,7 @@ export function CompaniesPage() {
                         {empresa.plan_vence ? formatDate(empresa.plan_vence) : 'Sin vencimiento'}
                       </td>
                       <td className="px-3 py-2 text-slate-300">
-                        {empresa.limite_usuarios ?? '—'}
+                        {empresa.limite_usuarios ?? ' - '}
                       </td>
                       <td className="px-3 py-2">
                         <Badge tone={activa ? 'green' : 'red'}>
@@ -536,7 +536,7 @@ export function CompaniesPage() {
         ) : null}
       </section>
 
-      {/* OJITO — solo desarrollador: ver empresa + usuarios + lo que tiene */}
+      {/* OJITO  -  solo desarrollador: ver empresa + usuarios + lo que tiene */}
       <EmpresaDetalleModal
         empresa={empresaVer}
         open={!!empresaVer}
@@ -813,8 +813,8 @@ export function CompaniesPage() {
           ) : null}
           {isDeveloper && editando ? (
             <div className="rounded-kaja border border-slate-700/70 bg-slate-950/50 px-3 py-2 text-[11px] text-slate-400">
-              Plan actual: <b className="text-slate-200">{editando.plan || 'FREE'}</b> · Límite:{' '}
-              <b className="text-slate-200">{editando.limite_usuarios ?? '—'}</b>. Cámbialos desde
+              Plan actual: <b className="text-slate-200">{editando.plan || 'FREE'}</b> - Límite:{' '}
+              <b className="text-slate-200">{editando.limite_usuarios ?? ' - '}</b>. Cámbialos desde
               Desarrollador web.
             </div>
           ) : null}

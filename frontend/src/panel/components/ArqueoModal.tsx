@@ -5,7 +5,7 @@ import { formatDateTime, formatMoney, toNumber, todayISO } from '../../lib/forma
 import { Button, Modal, Spinner, useToast } from '../components/ui';
 
 /* =========================================================================
-   ARQUEO / CIERRE DE CAJA DEL DÍA — versión sencilla.
+   ARQUEO / CIERRE DE CAJA DEL DÍA  -  versión sencilla.
    Por defecto solo pide UN campo: efectivo contado. Muestra esperado vs
    contado vs diferencia. Lo avanzado (base inicial, ingresos/egresos,
    conteo por denominación, otro día) va colapsado en "Opciones avanzadas".
@@ -213,7 +213,7 @@ export function ArqueoModal({
                 (el POST /caja/arqueo es solo administrador -> 403). */}
             <span className="mr-auto text-[11px] text-slate-500">
               <i className="fa-solid fa-eye mr-1" aria-hidden="true" />
-              Vista previa del periodo · solo administradores guardan el arqueo
+              Vista previa del periodo - solo administradores guardan el arqueo
             </span>
             <Button variant="secondary" onClick={onClose}>Cerrar</Button>
           </>
@@ -263,7 +263,7 @@ export function ArqueoModal({
               />
             </label>
           ) : null}
-          {cargando ? <span className="flex items-center gap-2 text-xs text-slate-400"><Spinner className="h-4 w-4" /> Calculando…</span> : null}
+          {cargando ? <span className="flex items-center gap-2 text-xs text-slate-400"><Spinner className="h-4 w-4" /> Calculando...</span> : null}
         </div>
 
         {/* Rango REAL cubierto (periodo desde el último cierre o el día). */}
@@ -302,10 +302,10 @@ export function ArqueoModal({
           {/* Diferencia clara */}
           <div className="grid grid-cols-3 gap-2">
             <Resumen titulo="Esperado en caja" valor={formatMoney(r2(esperado))} accent />
-            <Resumen titulo="Contado" valor={efectivoContado === null ? '—' : formatMoney(r2(efectivoContado))} />
+            <Resumen titulo="Contado" valor={efectivoContado === null ? ' - ' : formatMoney(r2(efectivoContado))} />
             <Resumen
               titulo="Diferencia"
-              valor={diferencia === null ? '—' : formatMoney(r2(diferencia))}
+              valor={diferencia === null ? ' - ' : formatMoney(r2(diferencia))}
               tono={diferencia === null ? 'slate' : diferencia < 0 ? 'red' : diferencia > 0 ? 'green' : 'slate'}
             />
           </div>
@@ -318,7 +318,7 @@ export function ArqueoModal({
             value={notas}
             onChange={(e) => setNotas(e.target.value)}
             rows={2}
-            placeholder="Ej.: faltó cambio, propina retirada…"
+            placeholder="Ej.: faltó cambio, propina retirada..."
             className="mt-1 block w-full rounded-kaja border border-slate-600/70 bg-slate-950/60 px-3 py-2 text-sm text-white placeholder:text-slate-500 focus:border-kaja-blue focus:outline-none"
           />
         </label>

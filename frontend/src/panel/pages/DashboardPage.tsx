@@ -237,18 +237,18 @@ export function DashboardPage({ onNavigate }: { onNavigate: (section: Section) =
         </div>
       ) : null}
 
-      {/* PERIODO ABIERTO — resumen calculado EN EL SERVIDOR desde el ?ltimo
+      {/* PERIODO ABIERTO  -  resumen calculado EN EL SERVIDOR desde el ?ltimo
           cierre, con delta contra el periodo anterior de igual duracion. */}
       <div>
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-sm font-bold uppercase tracking-[0.16em] text-slate-400">
             {resumenHoy?.periodo
-              ? `Desde el último cierre · ${formatDate(resumenHoy.periodo.desde_dia || resumenHoy.periodo.desde)} → ${formatDate(resumenHoy.periodo.hasta_dia || resumenHoy.periodo.hasta)}`
+              ? `Desde el último cierre - ${formatDate(resumenHoy.periodo.desde_dia || resumenHoy.periodo.desde)} -> ${formatDate(resumenHoy.periodo.hasta_dia || resumenHoy.periodo.hasta)}`
               : 'Desde el último cierre'}
           </h2>
           <span className="text-[11px] text-slate-500">
             {resumenDiaQuery.isLoading
-              ? 'Calculando…'
+              ? 'Calculando...'
               : resumenHoy?.comparacion === 'periodo_anterior'
                 ? 'Comparado con el periodo anterior'
                 : resumenHoy?.ayer?.fecha
@@ -298,13 +298,13 @@ export function DashboardPage({ onNavigate }: { onNavigate: (section: Section) =
         </div>
       </div>
 
-      {/* SALUD DEL NEGOCIO — costo, margen y catalogo del periodo. Asi no se
+      {/* SALUD DEL NEGOCIO  -  costo, margen y catalogo del periodo. Asi no se
           repiten Ventas/Facturas/Ticket/Utilidad del bloque "Desde el ?ltimo
           cierre" (esas cifras viven SOLO alli). */}
       <div>
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-sm font-bold uppercase tracking-[0.16em] text-slate-400">Salud del negocio</h2>
-          <span className="text-[11px] text-slate-500">Costo, rentabilidad y catalogo · periodo</span>
+          <span className="text-[11px] text-slate-500">Costo, rentabilidad y catalogo - periodo</span>
         </div>
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
           <KpiCard
@@ -389,7 +389,7 @@ export function DashboardPage({ onNavigate }: { onNavigate: (section: Section) =
           <span className="min-w-0">
             <span className="block text-[11px] font-bold uppercase tracking-[0.12em] text-kaja-yellow/80">Valor inventario</span>
             <strong className="block truncate text-lg font-bold text-white">{formatMoney(inventario.valor)}</strong>
-            <span className="block text-[10px] text-slate-500">a precio de venta · costo {formatMoney(inventario.valorCosto)}</span>
+            <span className="block text-[10px] text-slate-500">a precio de venta - costo {formatMoney(inventario.valorCosto)}</span>
           </span>
         </button>
         <button
@@ -549,7 +549,7 @@ export function DashboardPage({ onNavigate }: { onNavigate: (section: Section) =
                   </strong>
                   <small className="text-xs text-slate-500">
                     {formatDateTime(venta.fecha_creacion)}
-                    {venta.estado === 'ANULADA' ? ' · ANULADA' : ''}
+                    {venta.estado === 'ANULADA' ? ' - ANULADA' : ''}
                   </small>
                 </div>
                 <span className="shrink-0 text-sm font-semibold text-kaja-yellow">
@@ -574,7 +574,7 @@ export function DashboardPage({ onNavigate }: { onNavigate: (section: Section) =
                   <div className="min-w-0">
                     <strong className="block truncate text-sm text-white">{p.nombre}</strong>
                     <small className="text-xs text-slate-500">
-                      {formatNumber(p.unidades)} und · {formatMoney(p.total)}
+                      {formatNumber(p.unidades)} und - {formatMoney(p.total)}
                     </small>
                   </div>
                   <span className="shrink-0 text-sm font-semibold text-kaja-blue">
@@ -683,7 +683,7 @@ export function DashboardPage({ onNavigate }: { onNavigate: (section: Section) =
                         aria-hidden="true"
                       />
                       {m.metodo_pago}
-                      <span className="text-slate-600"> · {formatNumber(m.count)}</span>
+                      <span className="text-slate-600"> - {formatNumber(m.count)}</span>
                     </span>
                     <b className="shrink-0 tabular-nums text-white">{formatMoney(m.total)}</b>
                   </div>
@@ -700,11 +700,11 @@ export function DashboardPage({ onNavigate }: { onNavigate: (section: Section) =
             <ResumenItem label="IVA del periodo" valor={formatMoney(resumenHoy?.iva)} />
             <ResumenItem
               label="Anuladas del periodo"
-              valor={`${formatNumber(resumenHoy?.anuladas?.count)} · ${formatMoney(resumenHoy?.anuladas?.total)}`}
+              valor={`${formatNumber(resumenHoy?.anuladas?.count)} - ${formatMoney(resumenHoy?.anuladas?.total)}`}
             />
             <ResumenItem
               label="Devoluciones"
-              valor={`${formatNumber(resumenHoy?.devoluciones?.count)} · ${formatMoney(resumenHoy?.devoluciones?.total)}`}
+              valor={`${formatNumber(resumenHoy?.devoluciones?.count)} - ${formatMoney(resumenHoy?.devoluciones?.total)}`}
             />
           </div>
         </button>
@@ -720,7 +720,7 @@ export function DashboardPage({ onNavigate }: { onNavigate: (section: Section) =
             ? 'Consultando /api/app/status...'
             : appQuery.isError
               ? 'No se pudo conectar con la API movil.'
-              : `Puente backend /api/app/status y /api/app/sync listo${appStatus ? ` · ${String((appStatus as Record<string, unknown>).mensaje ?? (appStatus as Record<string, unknown>).status ?? 'OK')}` : ''}.`}
+              : `Puente backend /api/app/status y /api/app/sync listo${appStatus ? ` - ${String((appStatus as Record<string, unknown>).mensaje ?? (appStatus as Record<string, unknown>).status ?? 'OK')}` : ''}.`}
         </p>
       </div>
 
@@ -860,7 +860,7 @@ function ResumenItem({ label, valor }: { label: string; valor: string }) {
 }
 
 /* =========================================================================
-   GRAFICO MIXTO — barras (total vendido por dia) + linea (facturas
+   GRAFICO MIXTO  -  barras (total vendido por dia) + linea (facturas
    emitidas) sobre los MISMOS dias. Eje izquierdo en dinero, derecho en
    conteo de facturas, para no confundir escalas. Chart.js se destruye en
    cada cambio para sobrevivir a StrictMode.
@@ -984,7 +984,7 @@ function GraficoMixto({ daily }: { daily: VentaDia[] }) {
         <div>
           <h2 className="text-base font-bold text-white">Ventas y facturas por día</h2>
           <p className="text-[11px] text-slate-500">
-            Barras: total vendido · Línea: facturas emitidas (eje derecho)
+            Barras: total vendido - Línea: facturas emitidas (eje derecho)
           </p>
         </div>
         <span className="rounded-md border border-kaja-blue/30 bg-kaja-blue/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-kaja-blue">
@@ -1003,7 +1003,7 @@ function GraficoMixto({ daily }: { daily: VentaDia[] }) {
 }
 
 /* =========================================================================
-   VISOR ESTADISTICO — mismo comportamiento que el legacy:
+   VISOR ESTADISTICO  -  mismo comportamiento que el legacy:
    un grafico visible, selector manual y rotacion automatica cada 6 s.
    Chart.js se destruye en cada cambio para sobrevivir a StrictMode.
    ========================================================================= */
@@ -1274,7 +1274,7 @@ const opciones: any = {
         <div>
           <h2 className="text-lg font-bold text-white">Centro estadístico KAJA</h2>
           <p className="text-xs text-slate-400">
-            Stock {formatNumber(productos.reduce((s, p) => s + toNumber(p.stock), 0))} · Valor {formatMoney(productos.reduce((s, p) => s + toNumber(p.precio) * toNumber(p.stock), 0))} · {productos.length} productos
+            Stock {formatNumber(productos.reduce((s, p) => s + toNumber(p.stock), 0))} - Valor {formatMoney(productos.reduce((s, p) => s + toNumber(p.precio) * toNumber(p.stock), 0))} - {productos.length} productos
           </p>
         </div>
         <div className="inline-flex items-center gap-2 rounded-xl border border-kaja-blue/40 bg-kaja-blue/15 px-3 py-1.5 text-xs font-bold text-kaja-blue">

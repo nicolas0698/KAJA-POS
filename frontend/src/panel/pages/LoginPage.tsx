@@ -258,7 +258,7 @@ export function LoginPage() {
                     loading={companyLoading}
                     className="py-2.5 font-bold mt-2 shadow-[0_4px_18px_rgba(56,189,248,0.25)]"
                   >
-                    Validar Empresa →
+                    Validar Empresa {'->'}
                   </Button>
                 </form>
               ) : (
@@ -388,7 +388,7 @@ export function LoginPage() {
                       loading={staffLoading}
                       className="py-2.5 font-bold shadow-[0_4px_20px_rgba(250,204,21,0.25)]"
                     >
-                      Iniciar Sesión →
+                      Iniciar Sesi?n {'->'}
                     </Button>
                   </form>
                 </div>
@@ -473,7 +473,7 @@ export function LoginPage() {
                   loading={staffLoading}
                   className="py-2.5 font-bold shadow-[0_4px_20px_rgba(250,204,21,0.25)]"
                 >
-                  Ingresar al Panel →
+                  Ingresar al Panel {'->'}
                 </Button>
               </form>
             </div>
@@ -584,7 +584,7 @@ export function LoginPage() {
 
       {/* Footer minimalista */}
       <footer className="w-full max-w-4xl relative z-10 text-center py-2 text-xs text-slate-500">
-        <span>© {new Date().getFullYear()} KAJA · Software de Gestión Empresarial</span>
+        <span>© {new Date().getFullYear()} KAJA - Software de Gestión Empresarial</span>
       </footer>
     </div>
   );

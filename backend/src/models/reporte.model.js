@@ -289,7 +289,7 @@ const inventario = async (empresaId, query = {}) => {
 };
 
 /* -------------------------------------------------------------------------
-   TOTALES DE UN RANGO [desde, aqui) — helper compartido.
+   TOTALES DE UN RANGO [desde, aqui)  -  helper compartido.
    Cuenta SOLO facturas EMITIDA (las ANULADA se piden aparte, informativas).
    `opHasta`: '<' (semiabierto, el dia completo) o '<=' (cuando el limite
    superior llega como `hasta_ts` exacto). Con alias `v` sirve para los
@@ -386,7 +386,7 @@ const resumenDia = async (empresaId, query = {}) => {
     /* Jornada: `desde_ts`/`hasta_ts` (timestamps exactos con offset) acotan a
        ventas POSTERIORES al ultimo cierre; sin ellos, dia completo.
        El corte por dia va con offset explicito y '<' (dia completo hasta el
-       ultimo milisegundo) — ver utils/fecha.js. */
+       ultimo milisegundo)  -  ver utils/fecha.js. */
     const totales = await totalesRango(empresaId, desdeTs, hastaTs, opHasta);
 
     const { where, params } = whereRango(empresaId, desdeTs, hastaTs, opHasta, '');

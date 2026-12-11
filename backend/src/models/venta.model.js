@@ -372,7 +372,7 @@ const listar = async (empresaId, query = {}) => {
     if (query.usuario_id) { filters.push('v.usuario_id = ?'); params.push(query.usuario_id); }
     if (query.metodo_pago) { filters.push('v.metodo_pago = ?'); params.push(String(query.metodo_pago).toUpperCase()); }
     /* Busqueda por N° de factura (ILIKE, parcial).
-       `%` y `_` quedan como comodines naturales de LIKE — se comportan IGUAL
+       `%` y `_` quedan como comodines naturales de LIKE  -  se comportan IGUAL
        en desarrollo (pg-mem) y en producción, y solo se descarta `\` porque
        PostgreSQL lo toma como carácter de escape y pg-mem lo trata literal
        (esa seria la ÚNICA divergencia entre ambos motores). */

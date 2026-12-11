@@ -1,5 +1,5 @@
 /* =========================================================================
-   REQUEST ID — trazabilidad por peticion.
+   REQUEST ID  -  trazabilidad por peticion.
    Se asigna en el middleware y se propaga en el header de respuesta y en
    los logs estructurados.
    ========================================================================= */

@@ -17,7 +17,7 @@ import {
 } from '../components/ui';
 
 /* =========================================================================
-   USUARIOS — paridad con la sección `usuarios` del panel legacy
+   USUARIOS  -  paridad con la sección `usuarios` del panel legacy
    (legacy panel/js/main.js:1881-1959 + backend usuario.*).
 
    Reglas conservadas:
@@ -458,11 +458,11 @@ export function UsersPage() {
     <div className="flex flex-wrap items-end justify-between gap-3">
       <div>
         <div className="text-[11px] font-bold uppercase tracking-[0.16em] text-slate-400">
-          {rolLabel} · {usuarioLabel}
+          {rolLabel} - {usuarioLabel}
         </div>
         <h1 className="mt-1 text-2xl font-semibold text-white">Usuarios</h1>
         <p className="text-sm text-slate-400">
-          Accesos, roles y contraseñas del equipo · {empresaActual?.nombre || 'Empresa activa'}
+          Accesos, roles y contraseñas del equipo - {empresaActual?.nombre || 'Empresa activa'}
         </p>
       </div>
 
@@ -530,7 +530,7 @@ export function UsersPage() {
                   de <b className="text-white">{limite}</b>
                 </>
               ) : (
-                ' · sin límite configurado'
+                ' - sin límite configurado'
               )}
             </span>
             {limiteAlcanzado ? (
@@ -556,7 +556,7 @@ export function UsersPage() {
                 <option value="">Selecciona una empresa</option>
                 {empresas.map((empresa) => (
                   <option key={empresa.id} value={empresa.id}>
-                    {empresa.nombre} · {empresa.nit}
+                    {empresa.nombre} - {empresa.nit}
                   </option>
                 ))}
               </select>
@@ -752,7 +752,7 @@ export function UsersPage() {
                       </td>
                       {isDeveloper ? (
                         <td className="px-3 py-2 text-slate-300">
-                          {usuario.empresa_nombre || '—'}
+                          {usuario.empresa_nombre || ' - '}
                         </td>
                       ) : null}
                       <td className="px-3 py-2">
@@ -766,7 +766,7 @@ export function UsersPage() {
                         </Badge>
                       </td>
                       <td className="px-3 py-2 text-[11px] text-slate-400">
-                        {usuario.fecha_creacion ? formatDateTime(usuario.fecha_creacion) : '—'}
+                        {usuario.fecha_creacion ? formatDateTime(usuario.fecha_creacion) : ' - '}
                       </td>
                       <td className="px-3 py-2">
                         <div className="flex flex-wrap gap-1.5">
@@ -825,7 +825,7 @@ export function UsersPage() {
 
         <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
           <span className="text-xs text-slate-400">
-            {total} usuario(s) · {pageCount} página(s)
+            {total} usuario(s) - {pageCount} página(s)
           </span>
           <div className="flex items-center gap-2">
             <Button
@@ -880,7 +880,7 @@ export function UsersPage() {
               <option value="">Selecciona una empresa</option>
               {empresas.map((empresa) => (
                 <option key={empresa.id} value={empresa.id}>
-                  {empresa.nombre} · {empresa.nit}
+                  {empresa.nombre} - {empresa.nit}
                 </option>
               ))}
             </Select>

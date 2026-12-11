@@ -23,7 +23,7 @@ import { sincronizarCola } from '../../lib/offline/sync';
 import { calcularSubtotal, calcularTotales, ivaTasaEmpresa, roundCOP, TOLERANCIA_PAGO } from '../../lib/money';
 
 /* =========================================================================
-   PUNTO DE VENTA — paridad con la sección `ventas` del panel legacy
+   PUNTO DE VENTA  -  paridad con la sección `ventas` del panel legacy
    (legacy panel/js/main.js:2574-3348).
 
    Conserva:
@@ -738,11 +738,11 @@ export function SalesPage({ onNavigate }: { onNavigate?: (section: Section) => v
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <div className="text-[11px] font-bold uppercase tracking-[0.16em] text-slate-400">
-            {rolLabel} · {usuarioLabel}
+            {rolLabel} - {usuarioLabel}
           </div>
           <h1 className="mt-1 text-2xl font-semibold text-white">Punto de venta</h1>
           <p className="text-sm text-slate-400">
-            Venta rápida con facturación y reportes por caja · {empresaLabel}
+            Venta rápida con facturación y reportes por caja - {empresaLabel}
           </p>
         </div>
 
@@ -809,7 +809,7 @@ export function SalesPage({ onNavigate }: { onNavigate?: (section: Section) => v
             className={`fa-solid ${sincronizando ? 'fa-rotate fa-spin' : 'fa-cloud-arrow-up'} mr-2`}
             aria-hidden="true"
           />
-          {sincronizando ? 'Sincronizando ventas pendientes…' : null}
+          {sincronizando ? 'Sincronizando ventas pendientes...' : null}
           {!sincronizando && colaHoy.pendientes > 0 ? (
             <>
               {colaHoy.pendientes} venta(s) guardadas sin conexion (
@@ -906,7 +906,7 @@ export function SalesPage({ onNavigate }: { onNavigate?: (section: Section) => v
                       </span>
                       <span className="mt-1 flex flex-wrap items-center justify-between gap-1 text-[11px] text-slate-400">
                         <span>
-                          {producto.codigo || 'Sin código'} · Stock {formatNumber(stock)}
+                          {producto.codigo || 'Sin código'} - Stock {formatNumber(stock)}
                         </span>
                         <span className="font-mono text-sm sm:text-base font-black text-kaja-yellow">
                           {formatMoney(producto.precio)}
@@ -920,7 +920,7 @@ export function SalesPage({ onNavigate }: { onNavigate?: (section: Section) => v
           </div>
 
           <p className="mt-2 text-[11px] text-slate-500">
-            {formatNumber(productosDisponibles.length)} productos activos · clic o Enter para
+            {formatNumber(productosDisponibles.length)} productos activos - clic o Enter para
             agregar a la caja.
           </p>
         </section>
@@ -1338,7 +1338,7 @@ export function SalesPage({ onNavigate }: { onNavigate?: (section: Section) => v
                           : `PEND-${venta.client_uuid.slice(0, 8).toUpperCase()}`}
                       </strong>
                       <small className="text-[11px] text-amber-300/80">
-                        {formatDateTime(venta.fecha_local)} · sin sincronizar
+                        {formatDateTime(venta.fecha_local)} - sin sincronizar
                       </small>
                     </div>
                     <span className="text-[10px] font-bold uppercase tracking-wide text-amber-300">

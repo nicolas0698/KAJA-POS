@@ -154,8 +154,8 @@ export function AjusteInventarioPage() {
           <label className="block space-y-1.5 sm:col-span-2">
             <span className="block text-xs font-bold uppercase tracking-[0.12em] text-kaja-yellow/80">Producto</span>
             <Select value={productoId === '' ? '' : String(productoId)} onChange={(e) => setProductoId(e.target.value === '' ? '' : Number(e.target.value))}>
-              <option value="">? selecciona ?</option>
-              {productos.map((p) => <option key={p.id} value={p.id}>{p.nombre} ({p.codigo}) ? stock {toNumber(p.stock)}</option>)}
+              <option value="">-- Selecciona un producto --</option>
+              {productos.map((p) => <option key={p.id} value={p.id}>{p.nombre} ({p.codigo}) - stock {toNumber(p.stock)}</option>)}
             </Select>
           </label>
 
@@ -182,7 +182,7 @@ export function AjusteInventarioPage() {
 
         {producto ? (
           <div className="mt-3 rounded border border-slate-700 px-3 py-2 text-sm">
-            Stock actual: <b className="text-white">{formatNumber(stockActual)}</b> ? resultante:{' '}
+            Stock actual: <b className="text-white">{formatNumber(stockActual)}</b>{' -> '}resultante:{' '}
             <b className={stockResultante < 0 ? 'text-red-300' : 'text-emerald-300'}>{formatNumber(stockResultante)}</b>
           </div>
         ) : null}
@@ -244,7 +244,7 @@ export function AjusteInventarioPage() {
 
       {producto ? (
         <Card>
-          <h3 className="mb-3 text-base font-semibold text-white">Kardex ? {producto.nombre}</h3>
+          <h3 className="mb-3 text-base font-semibold text-white">Kardex - {producto.nombre}</h3>
           {kardexQuery.isLoading ? <Spinner /> : movimientos.length === 0 ? (
             <p className="text-sm text-slate-500">Sin movimientos.</p>
           ) : (

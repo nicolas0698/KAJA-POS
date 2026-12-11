@@ -1,5 +1,5 @@
 /* =========================================================================
-   LOGGER ESTRUCTURADO — JSON por linea, ideal para agregadores (Loki, ELK,
+   LOGGER ESTRUCTURADO  -  JSON por linea, ideal para agregadores (Loki, ELK,
    Vercel logs). En desarrollo se imprime legible.
    ========================================================================= */
 const isProd = process.env.NODE_ENV === 'production';

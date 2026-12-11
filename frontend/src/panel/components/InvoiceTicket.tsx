@@ -63,13 +63,13 @@ export function InvoiceTicket({
             {fiscal.nit ? (
               <small className="block text-[11px] text-slate-400">
                 NIT: {fiscal.nit}
-                {fiscal.regimen ? ` · ${fiscal.regimen}` : ''}
+                {fiscal.regimen ? ` - ${fiscal.regimen}` : ''}
               </small>
             ) : null}
             {fiscal.direccion || fiscal.telefono ? (
               <small className="block text-[11px] text-slate-400">
                 {fiscal.direccion}
-                {fiscal.telefono ? `${fiscal.direccion ? ' · ' : ''}Tel ${fiscal.telefono}` : ''}
+                {fiscal.telefono ? `${fiscal.direccion ? ' - ' : ''}Tel ${fiscal.telefono}` : ''}
               </small>
             ) : null}
           </div>
@@ -102,7 +102,7 @@ export function InvoiceTicket({
           </span>
           {factura.pagos && factura.pagos.length > 1 ? (
             <span className="w-full text-[9px] text-slate-500">
-              {factura.pagos.map((pago) => `${pago.metodo_pago}: ${formatMoney(Number(pago.monto))}`).join(' · ')}
+              {factura.pagos.map((pago) => `${pago.metodo_pago}: ${formatMoney(Number(pago.monto))}`).join(' - ')}
             </span>
           ) : null}
         </div>
@@ -184,7 +184,7 @@ export function InvoiceTicket({
           <>
             <p>{fiscal.resolucion}</p>
             <p>
-              Autorización DIAN · Prefijo {fiscal.prefijo} · Régimen: {fiscal.regimen}
+              Autorización DIAN - Prefijo {fiscal.prefijo} - Régimen: {fiscal.regimen}
             </p>
             <p className="break-all">CUFE: {cufe}</p>
             {factura.dian_estado ? <p>Estado DIAN: {factura.dian_estado}</p> : null}
