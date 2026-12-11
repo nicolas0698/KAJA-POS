@@ -87,29 +87,33 @@ interface MenuLink {
      (el backend ya rechaza la accion; aqui se oculta tambien el acceso).
      Puede ser una lista; basta con tener uno. */
   permiso?: string | string[];
+  /** Modulo de empresa que debe estar habilitado (controlado por el desarrollador). */
+  modulo?: string;
+  /** Si es true, solo el desarrollador lo ve. */
+  soloDev?: boolean;
 }
 
 const GRUPOS: Array<{ titulo: string; items: MenuLink[] }> = [
   {
     titulo: 'Operacion',
     items: [
-      { section: 'dashboard', icono: 'fa-chart-pie', texto: 'Dashboard', permiso: 'REPORTE_VER' },
-      { section: 'ventas', icono: 'fa-cash-register', texto: 'Ventas', permiso: 'VENTA_CREAR' },
-      { section: 'reporte-facturas', icono: 'fa-file-invoice', texto: 'Reporte de facturas', permiso: 'VENTA_VER' },
-      { section: 'mesas', icono: 'fa-utensils', texto: 'Mesas / Preventa', permiso: 'PREVENTA_VER' },
-      { section: 'inventario', icono: 'fa-boxes-stacked', texto: 'Inventario', permiso: 'PRODUCTO_VER' },
-      { section: 'ajuste-inventario', icono: 'fa-sliders', texto: 'Ajuste de inventario', permiso: 'INVENTARIO_AJUSTAR' },
-      { section: 'compras', icono: 'fa-file-invoice-dollar', texto: 'Factura de compra', permiso: 'COMPRA_VER' },
-      { section: 'turnos', icono: 'fa-calendar-days', texto: 'Turnos', permiso: 'TURNO_GESTIONAR' },
-      { section: 'cierres-caja', icono: 'fa-lock', texto: 'Cierres de caja', permiso: 'VENTA_VER' }
+      { section: 'dashboard', icono: 'fa-chart-pie', texto: 'Dashboard', permiso: 'REPORTE_VER', modulo: 'dashboard' },
+      { section: 'ventas', icono: 'fa-cash-register', texto: 'Ventas', permiso: 'VENTA_CREAR', modulo: 'ventas' },
+      { section: 'reporte-facturas', icono: 'fa-file-invoice', texto: 'Reporte de facturas', permiso: 'VENTA_VER', modulo: 'reporte_facturas' },
+      { section: 'mesas', icono: 'fa-utensils', texto: 'Mesas / Preventa', permiso: 'PREVENTA_VER', modulo: 'mesas' },
+      { section: 'inventario', icono: 'fa-boxes-stacked', texto: 'Inventario', permiso: 'PRODUCTO_VER', modulo: 'inventario' },
+      { section: 'ajuste-inventario', icono: 'fa-sliders', texto: 'Ajuste de inventario', permiso: 'INVENTARIO_AJUSTAR', modulo: 'ajuste_inventario' },
+      { section: 'compras', icono: 'fa-file-invoice-dollar', texto: 'Factura de compra', permiso: 'COMPRA_VER', modulo: 'compras' },
+      { section: 'turnos', icono: 'fa-calendar-days', texto: 'Turnos', permiso: 'TURNO_GESTIONAR', modulo: 'turnos' },
+      { section: 'cierres-caja', icono: 'fa-lock', texto: 'Cierres de caja', permiso: 'VENTA_VER', modulo: 'cierres_caja' }
     ]
   },
   {
     titulo: 'Administracion',
     items: [
-      { section: 'empresas', icono: 'fa-building', texto: 'Empresas', permiso: 'EMPRESA_VER' },
-      { section: 'usuarios', icono: 'fa-users', texto: 'Usuarios', permiso: 'USUARIO_VER' },
-      { section: 'roles', icono: 'fa-user-shield', texto: 'Roles', permiso: 'USUARIO_VER' }
+      { section: 'empresas', icono: 'fa-building', texto: 'Empresas', permiso: 'EMPRESA_VER', soloDev: true },
+      { section: 'usuarios', icono: 'fa-users', texto: 'Usuarios', permiso: 'USUARIO_VER', modulo: 'usuarios' },
+      { section: 'roles', icono: 'fa-user-shield', texto: 'Roles', permiso: 'USUARIO_VER', modulo: 'roles' }
     ]
   },
   {
@@ -221,19 +225,34 @@ export function Shell({
      entradas (Empresas, Usuarios, Desarrollador) que el backend le iba a
      rechazar igualmente. El grupo queda oculto si todos sus items
      quedan fuera. */
+  const moduloEmpresaHabilitado = (clave?: string) => {
+    if (!clave) return true;
+    if (isDeveloper) return true;
+    const modulos = (empresa as any)?.modulos;
+    if (modulos == null) return true; // compat: null = todo habilitado
+    if (Array.isArray(modulos)) return modulos.includes(clave);
+    if (typeof modulos === 'object') {
+      if (!Object.prototype.hasOwnProperty.call(modulos, clave)) return true;
+      return Boolean((modulos as any)[clave]);
+    }
+    return true;
+  };
+
   const grupos = useMemo(() => {
     if (isGuest) return [{ titulo: 'Consulta', items: GUEST_LINKS }];
     return GRUPOS.map((grupo) => ({
       titulo: grupo.titulo,
       items: grupo.items.filter((item) => {
         if (item.section === 'developer') return isDeveloper;
+        if (item.soloDev) return isDeveloper;
+        if (item.modulo && !moduloEmpresaHabilitado(item.modulo)) return false;
         if (!item.permiso) return true;
         return Array.isArray(item.permiso)
           ? item.permiso.some((permiso) => can(permiso))
           : can(item.permiso);
       })
     })).filter((grupo) => grupo.items.length > 0);
-  }, [isGuest, isDeveloper, can]);
+  }, [isGuest, isDeveloper, can, empresa]);
 
   /* Navegacion con flechas dentro del menu, igual que el legacy. */
   useEffect(() => {

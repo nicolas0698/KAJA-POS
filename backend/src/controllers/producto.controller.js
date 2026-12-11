@@ -75,6 +75,11 @@ const crearProducto = async (req, res) => {
         return res.status(201).json({ mensaje: 'Producto registrado correctamente', id: resultado.insertId, codigo: codigo || resultado.codigo || 'generado' });
     } catch (error) {
         const status = Number(error.status) || 500;
+        const msg = String(error.message || '');
+        const esDuplicado = error.code === '23505' || /duplicate|unique|ya existe|uk_productos_empresa_codigo/i.test(msg);
+        if (esDuplicado) {
+            return res.status(409).json({ mensaje: 'Ya existe un producto con ese codigo en esta empresa. Usa un codigo diferente.' });
+        }
         if (status < 500) {
             return res.status(status).json({
                 mensaje: error.message,
@@ -95,6 +100,11 @@ const actualizarProducto = async (req, res) => {
         return res.status(200).json({ mensaje: 'Producto actualizado correctamente' });
     } catch (error) {
         const status = Number(error.status) || 500;
+        const msg = String(error.message || '');
+        const esDuplicado = error.code === '23505' || /duplicate|unique|ya existe|uk_productos_empresa_codigo/i.test(msg);
+        if (esDuplicado) {
+            return res.status(409).json({ mensaje: 'Ya existe un producto con ese codigo en esta empresa. Usa un codigo diferente.' });
+        }
         if (status < 500) return res.status(status).json({ mensaje: error.message });
         console.error('Error al actualizar el producto:', error.message || error);
         return res.status(500).json({ mensaje: 'Error al actualizar el producto' });

@@ -45,13 +45,20 @@ const companyLogin = async (req, res) => {
    El plan no viaja en el JWT (vive 8 h y no se podria revocar): se lee aqui. */
 const me = async (req, res) => {
     try {
-        const plan = req.usuario?.empresa_id
-            ? await PlanService.obtenerPlan(req.usuario.empresa_id)
-            : null;
-        return res.status(200).json({ usuario: req.usuario, plan });
+        const empresaId = req.usuario?.empresa_id;
+        const plan = empresaId ? await PlanService.obtenerPlan(empresaId) : null;
+        let modulos = null;
+        if (empresaId) {
+            try {
+                const conexion = require('../config/conexion');
+                const [rows] = await conexion.query('SELECT modulos FROM empresas WHERE id = ? LIMIT 1', [empresaId]);
+                modulos = rows[0]?.modulos ?? null;
+            } catch (_e) { /* compat */ }
+        }
+        return res.status(200).json({ usuario: req.usuario, plan, modulos });
     } catch (error) {
         console.error('[auth/me] no se pudo leer el plan:', error.message || error);
-        return res.status(200).json({ usuario: req.usuario, plan: null });
+        return res.status(200).json({ usuario: req.usuario, plan: null, modulos: null });
     }
 };
 

@@ -103,6 +103,21 @@ const actualizar = async (req, res) => {
 const cambiarEstado = async (req, res) => {
     try {
         const empresaId = empresaObjetivo(req, req.body || {});
+        if (!empresaId) return res.status(400).json({ mensaje: 'Debes indicar la empresa del usuario' });
+
+        const target = await UsuarioService.obtenerPorId(req.params.id, empresaId);
+        if (!target) return res.status(404).json({ mensaje: 'Usuario no encontrado' });
+
+        if (!esDesarrollador(req)) {
+            if (Number(req.usuario?.id) === Number(req.params.id)) {
+                return res.status(403).json({ mensaje: 'No puedes desactivarte a ti mismo' });
+            }
+            const rolTarget = String(target.rol || '').toUpperCase();
+            if (rolTarget !== 'CAJERO') {
+                return res.status(403).json({ mensaje: 'Solo puedes activar o desactivar cajeros de tu empresa' });
+            }
+        }
+
         await UsuarioService.cambiarEstado(req.params.id, empresaId, toBool(req.body?.activo));
         return res.json({ mensaje: 'Estado de usuario actualizado correctamente' });
     } catch (error) { return res.status(500).json({ mensaje: 'No se pudo actualizar el estado del usuario' }); }

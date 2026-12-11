@@ -4,6 +4,7 @@ const authMiddleware = require('../middlewares/authMiddleware');
 const requireEmpresa = require('../middlewares/empresaMiddleware');
 const requirePermission = require('../middlewares/permisoMiddleware');
 const requirePlan = require('../middlewares/planMiddleware');
+const requireModule = require('../middlewares/moduleMiddleware');
 
 /* Rutas de turnos.
    GET    /api/turnos                 Lista por rango de fechas
@@ -17,7 +18,7 @@ const requirePlan = require('../middlewares/planMiddleware');
    ADEMÁS, TODO el módulo exige plan PRO de la empresa (fase 3): el permiso
    decide si el rol puede, el plan decide si la empresa lo tiene contratado. */
 const router = express.Router();
-router.use(authMiddleware, requireEmpresa, requirePlan('PRO'));
+router.use(authMiddleware, requireEmpresa, requirePlan('PRO'), requireModule('turnos'));
 router.get('/', requirePermission('TURNO_GESTIONAR'), controller.listar);
 router.post('/', requirePermission('TURNO_GESTIONAR'), controller.crear);
 router.put('/:id', requirePermission('TURNO_GESTIONAR'), controller.actualizar);

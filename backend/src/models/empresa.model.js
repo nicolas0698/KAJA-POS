@@ -10,7 +10,7 @@ const Empresa = {
         const where = empresaId ? 'WHERE id = ?' : 'WHERE es_casa = 0';
         const [rows] = await conexion.query(
             `SELECT id, nombre, nit, activo, plan, plan_vence, limite_usuarios,
-                    direccion, telefono, regimen, resolucion, prefijo, fecha_creacion
+                    direccion, telefono, regimen, resolucion, prefijo, modulos, fecha_creacion
              FROM empresas
              ${where}
              ORDER BY nombre`,
@@ -22,7 +22,7 @@ const Empresa = {
     async obtenerPorId(id) {
         const [rows] = await conexion.query(
             `SELECT id, nombre, nit, activo, plan, plan_vence, limite_usuarios,
-                    direccion, telefono, regimen, resolucion, prefijo, fecha_creacion
+                    direccion, telefono, regimen, resolucion, prefijo, modulos, fecha_creacion
              FROM empresas WHERE id = ? LIMIT 1`,
             [id]
         );
@@ -45,6 +45,10 @@ const Empresa = {
                 }
             }
         }
+        if (data.modulos !== undefined) {
+            sets.push('modulos = ?::jsonb');
+            params.push(data.modulos === null ? null : JSON.stringify(data.modulos));
+        }
         if (!sets.length) return false;
         params.push(id);
         const [result] = await conexion.query(
@@ -52,6 +56,15 @@ const Empresa = {
             params
         );
         return result.affectedRows > 0;
+    },
+
+    async obtenerModulos(id) {
+        const [rows] = await conexion.query(
+            'SELECT modulos FROM empresas WHERE id = ? LIMIT 1',
+            [id]
+        );
+        if (!rows.length) return null;
+        return rows[0].modulos ?? null;
     },
 
     /* La casa matriz (es_casa = 1) no se puede desactivar: es la empresa

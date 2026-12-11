@@ -19,6 +19,8 @@ interface EmpresaUsuario {
   rol: Rol;
 }
 
+export type ModulosEmpresa = Record<string, boolean> | null;
+
 export interface Empresa {
   id: number;
   nombre: string;
@@ -33,6 +35,7 @@ export interface Empresa {
   resolucion?: string | null;
   prefijo?: string | null;
   iva_tasa?: number | string;
+  modulos?: ModulosEmpresa;
   usuarios?: EmpresaUsuario[];
 }
 
@@ -82,6 +85,7 @@ export interface CompanyLoginResponse {
 export interface MeResponse {
   usuario: SessionUser;
   plan?: { plan: 'FREE' | 'PRO'; plan_vence: string | null; limite_usuarios: number } | null;
+  modulos?: Record<string, boolean> | null;
 }
 
 export interface Categoria {

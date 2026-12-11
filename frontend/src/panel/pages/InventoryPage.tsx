@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+﻿import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, ApiError } from '../../lib/api';
 import type { Categoria, MovimientoInventario, Producto } from '../../lib/types';
@@ -22,19 +22,19 @@ import {
 import { CameraScanner } from '../components/CameraScanner';
 
 /* =========================================================================
-   INVENTARIO — paridad con la sección `inventario` del panel legacy
+   INVENTARIO â€” paridad con la secciÃ³n `inventario` del panel legacy
    (legacy panel/js/main.js:3350-3684 y 993-1331).
 
    Conserva:
-   - Filtro por categoría y atajo "Bajo stock" (stock <= 5).
-   - Búsqueda por nombre, código, descripción o categoría.
+   - Filtro por categorÃ­a y atajo "Bajo stock" (stock <= 5).
+   - BÃºsqueda por nombre, cÃ³digo, descripciÃ³n o categorÃ­a.
    - Filtros por columna estilo Excel.
-   - Orden por producto, código, stock o precio.
-   - Paginación en cliente de 20 por página.
-   - Lector de código de barras con autoenvío a los 400 ms.
-   - CRUD de productos con código automático PRD-00001.
-   - Gestión de categorías (crear, editar, desactivar).
-   - Importación Excel en base64, plantilla y exportación.
+   - Orden por producto, cÃ³digo, stock o precio.
+   - PaginaciÃ³n en cliente de 20 por pÃ¡gina.
+   - Lector de cÃ³digo de barras con autoenvÃ­o a los 400 ms.
+   - CRUD de productos con cÃ³digo automÃ¡tico PRD-00001.
+   - GestiÃ³n de categorÃ­as (crear, editar, desactivar).
+   - ImportaciÃ³n Excel en base64, plantilla y exportaciÃ³n.
    ========================================================================= */
 
 type SortCampo = 'id' | 'codigo' | 'nombre' | 'stock' | 'precio';
@@ -169,7 +169,7 @@ export function InventoryPage() {
   const productos = useMemo(() => productosQuery.data || [], [productosQuery.data]);
   const categorias = useMemo(() => categoriasQuery.data || [], [categoriasQuery.data]);
 
-  /* Caché compatible con el panel legacy durante la convivencia. */
+  /* CachÃ© compatible con el panel legacy durante la convivencia. */
   useEffect(() => {
     if (!isGuest && productosQuery.data) {
       safeSet('kajaProductos', JSON.stringify(productosQuery.data));
@@ -184,10 +184,10 @@ export function InventoryPage() {
   const [sortDireccion, setSortDireccion] = useState<SortDireccion>(ordenInicial.direccion);
   const [page, setPage] = useState(1);
 
-  /* Selección múltiple + zona de peligro */
+  /* SelecciÃ³n mÃºltiple + zona de peligro */
   const [seleccionados, setSeleccionados] = useState<Set<number>>(new Set());
   const [procesandoMasa, setProcesandoMasa] = useState(false);
-  /* ZONA DE PELIGRO COLAPSADA por defecto: es una acción destructiva poco
+  /* ZONA DE PELIGRO COLAPSADA por defecto: es una acciÃ³n destructiva poco
      frecuente y ocupaba ~250 px debajo de la tabla, empujando el listado
      fuera de la pantalla. Se expande con un clic. */
   const [peligroAbierto, setPeligroAbierto] = useState(false);
@@ -216,14 +216,14 @@ export function InventoryPage() {
   const barcodeTimer = useRef<number | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [importando, setImportando] = useState(false);
-  /* EXPORTAR: mientras se genera el Excel completo, spinner + botón deshabilitado. */
+  /* EXPORTAR: mientras se genera el Excel completo, spinner + botÃ³n deshabilitado. */
   const [exportando, setExportando] = useState(false);
 
   const refrescar = useCallback(() => {
     queryClient.invalidateQueries({ queryKey: ['products'] });
     queryClient.invalidateQueries({ queryKey: ['categories'] });
     /* El dashboard y los reportes dependen del inventario: se recalculan
-       después de cada alta, edición, importación o escaneo. */
+       despuÃ©s de cada alta, ediciÃ³n, importaciÃ³n o escaneo. */
     queryClient.invalidateQueries({ queryKey: ['dashboard'] });
     queryClient.invalidateQueries({ queryKey: ['sales'] });
   }, [queryClient]);
@@ -302,15 +302,15 @@ export function InventoryPage() {
   }, [page, pageCount]);
 
   /* -----------------------------------------------------------------------
-     LECTOR DE CÓDIGO DE BARRAS
-     Los lectores USB actúan como teclado: se espera 400 ms sin teclas para
-     considerar terminado el envío, igual que el legacy.
+     LECTOR DE CÃ“DIGO DE BARRAS
+     Los lectores USB actÃºan como teclado: se espera 400 ms sin teclas para
+     considerar terminado el envÃ­o, igual que el legacy.
      ----------------------------------------------------------------------- */
   const procesarCodigo = useCallback(
     async (codigo: string) => {
       const limpio = codigo.trim();
       if (limpio.length < 8 || limpio.length > 13) {
-        setBarcodeStatus({ texto: 'Código inválido', tono: 'warn' });
+        setBarcodeStatus({ texto: 'CÃ³digo invÃ¡lido', tono: 'warn' });
         window.setTimeout(() => setBarcodeStatus({ texto: 'Listo', tono: 'ok' }), 2000);
         return;
       }
@@ -322,16 +322,16 @@ export function InventoryPage() {
         if (ok) {
           const nombre = String((resultado as { nombre?: string }).nombre || '');
           setBarcodeStatus({ texto: `OK: ${nombre}`, tono: 'ok' });
-          toast.ok(`Producto "${nombre}" actualizado desde escáner`);
+          toast.ok(`Producto "${nombre}" actualizado desde escÃ¡ner`);
           refrescar();
         } else {
           const mensaje = String((resultado as { mensaje?: string }).mensaje || '');
           setBarcodeStatus({ texto: 'No encontrado', tono: 'error' });
-          toast.error(mensaje || 'Código no encontrado en esta empresa');
+          toast.error(mensaje || 'CÃ³digo no encontrado en esta empresa');
         }
       } catch (error) {
         setBarcodeStatus({ texto: 'Error', tono: 'error' });
-        toast.error(error instanceof Error ? error.message : 'Error al procesar código de barras');
+        toast.error(error instanceof Error ? error.message : 'Error al procesar cÃ³digo de barras');
       } finally {
         window.setTimeout(() => setBarcodeStatus({ texto: 'Listo', tono: 'ok' }), 3000);
       }
@@ -428,8 +428,8 @@ export function InventoryPage() {
     if (form.es_combo) {
       const comps = form.combo_items.filter((c) => c.producto_id && c.cantidad > 0);
       const selfId = productoEditando?.id != null ? Number(productoEditando.id) : null;
-      if (!comps.length) { toast.warn('Un combo necesita al menos un componente válido (producto + cantidad).'); return; }
-      if (selfId != null && comps.some((c) => Number(c.producto_id) === selfId)) { toast.warn('Un combo no puede incluirse a sí mismo.'); return; }
+      if (!comps.length) { toast.warn('Un combo necesita al menos un componente vÃ¡lido (producto + cantidad).'); return; }
+      if (selfId != null && comps.some((c) => Number(c.producto_id) === selfId)) { toast.warn('Un combo no puede incluirse a sÃ­ mismo.'); return; }
     }
 
     setGuardando(true);
@@ -458,13 +458,13 @@ export function InventoryPage() {
   const eliminarProducto = async (producto: Producto) => {
     const id = Number(producto.id || 0);
     if (!id) {
-      toast.error('ID de producto inválido');
+      toast.error('ID de producto invÃ¡lido');
       return;
     }
     const inactivo = Number(producto.activo ?? 1) === 0;
     const mensaje = inactivo
-      ? `¿ELIMINAR "${producto.nombre}" DE FORMA DEFINITIVA?\n\nEsta acción no se puede deshacer. Se borrará también su historial de movimientos.`
-      : `¿DESACTIVAR "${producto.nombre}"?\n\nDejará de aparecer en el catálogo, pero conservará sus ventas e historial. Puedes volver a activarlo editándolo.`;
+      ? `Â¿ELIMINAR "${producto.nombre}" DE FORMA DEFINITIVA?\n\nEsta acciÃ³n no se puede deshacer. Se borrarÃ¡ tambiÃ©n su historial de movimientos.`
+      : `Â¿DESACTIVAR "${producto.nombre}"?\n\nDejarÃ¡ de aparecer en el catÃ¡logo, pero conservarÃ¡ sus ventas e historial. Puedes volver a activarlo editÃ¡ndolo.`;
     if (!window.confirm(mensaje)) return;
 
     try {
@@ -487,7 +487,7 @@ export function InventoryPage() {
   };
 
   /* -----------------------------------------------------------------------
-     SELECCIÓN MÚLTIPLE + ZONA DE PELIGRO
+     SELECCIÃ“N MÃšLTIPLE + ZONA DE PELIGRO
      ----------------------------------------------------------------------- */
   const idsVisibles = useMemo(() => visibles.map((p) => Number(p.id)).filter((id) => id > 0), [visibles]);
   const idsFiltrados = useMemo(() => filtrados.map((p) => Number(p.id)).filter((id) => id > 0), [filtrados]);
@@ -526,10 +526,10 @@ export function InventoryPage() {
     const alcance = opciones.todos ? `TODOS los productos (${formatNumber(cantidad)})` : `${ids.length} producto(s) seleccionado(s)`;
     if (
       !window.confirm(
-        `¿${accion} ${alcance}?\n\n` +
+        `Â¿${accion} ${alcance}?\n\n` +
           (opciones.definitivo
-            ? 'Esta acción NO se puede deshacer. Se borran los productos; las ventas anteriores conservan su historial.'
-            : 'Se marcarán como inactivos, desaparecen del catálogo y conservan su historial.')
+            ? 'Esta acciÃ³n NO se puede deshacer. Se borran los productos; las ventas anteriores conservan su historial.'
+            : 'Se marcarÃ¡n como inactivos, desaparecen del catÃ¡logo y conservan su historial.')
       )
     ) {
       return;
@@ -537,15 +537,15 @@ export function InventoryPage() {
 
     let confirmar: string | undefined;
     if (opciones.todos) {
-      const texto = window.prompt('Para confirmar, escribe ELIMINAR en mayúsculas');
+      const texto = window.prompt('Para confirmar, escribe ELIMINAR en mayÃºsculas');
       if ((texto || '').trim().toUpperCase() !== 'ELIMINAR') {
         toast.warn('Cancelado: no escribiste ELIMINAR');
         return;
       }
       confirmar = 'ELIMINAR';
     } else if (opciones.definitivo) {
-      /* Segunda confirmación explícita para borrado permanente. */
-      if (!window.confirm(`¿Seguro de BORRAR PERMANENTEMENTE ${ids.length} producto(s)? No hay vuelta atrás.`)) {
+      /* Segunda confirmaciÃ³n explÃ­cita para borrado permanente. */
+      if (!window.confirm(`Â¿Seguro de BORRAR PERMANENTEMENTE ${ids.length} producto(s)? No hay vuelta atrÃ¡s.`)) {
         return;
       }
     }
@@ -558,18 +558,18 @@ export function InventoryPage() {
         todos: opciones.todos,
         confirmar
       }, eid);
-      toast.ok(respuesta.mensaje || 'Operación completada');
+      toast.ok(respuesta.mensaje || 'OperaciÃ³n completada');
       limpiarSeleccion();
       refrescar();
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'No se pudo procesar la selección');
+      toast.error(error instanceof Error ? error.message : 'No se pudo procesar la selecciÃ³n');
     } finally {
       setProcesandoMasa(false);
     }
   };
 
   /* -----------------------------------------------------------------------
-     CATEGORÍAS
+     CATEGORÃAS
      ----------------------------------------------------------------------- */
   const crearCategoria = async () => {
     const nombre = nuevaCategoria.trim();
@@ -578,10 +578,10 @@ export function InventoryPage() {
     try {
       await api.categorias.crear(nombre, inferCategoryIcon(nombre), eid);
       setNuevaCategoria('');
-      toast.ok('Categoría creada correctamente');
+      toast.ok('CategorÃ­a creada correctamente');
       refrescar();
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'No se pudo crear la categoría');
+      toast.error(error instanceof Error ? error.message : 'No se pudo crear la categorÃ­a');
     } finally {
       setCreandoCategoria(false);
     }
@@ -595,21 +595,21 @@ export function InventoryPage() {
       await api.categorias.actualizar(categoriaEditandoId, nombre, inferCategoryIcon(nombre), eid);
       setCategoriaEditandoId(null);
       setCategoriaEditandoNombre('');
-      toast.ok('Categoría actualizada correctamente');
+      toast.ok('CategorÃ­a actualizada correctamente');
       refrescar();
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'No se pudo actualizar la categoría');
+      toast.error(error instanceof Error ? error.message : 'No se pudo actualizar la categorÃ­a');
     }
   };
 
   const desactivarCategoria = async (categoria: Categoria) => {
-    if (!window.confirm(`¿Deseas desactivar la categoría "${categoria.nombre}"?`)) return;
+    if (!window.confirm(`Â¿Deseas desactivar la categorÃ­a "${categoria.nombre}"?`)) return;
     try {
       await api.categorias.cambiarEstado(categoria.id, 0, eid);
-      toast.ok('Categoría desactivada');
+      toast.ok('CategorÃ­a desactivada');
       refrescar();
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'No se pudo desactivar la categoría');
+      toast.error(error instanceof Error ? error.message : 'No se pudo desactivar la categorÃ­a');
     }
   };
 
@@ -623,7 +623,7 @@ export function InventoryPage() {
 
     if (
       !window.confirm(
-        `¿Cargar "${archivo.name}"?\n\nLos productos cuyo código ya exista se actualizarán; los demás se crearán.`
+        `Â¿Cargar "${archivo.name}"?\n\nLos productos cuyo cÃ³digo ya exista se actualizarÃ¡n; los demÃ¡s se crearÃ¡n.`
       )
     ) {
       return;
@@ -686,7 +686,7 @@ export function InventoryPage() {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <div className="text-[11px] font-bold uppercase tracking-[0.16em] text-slate-400">
-            {rolLabel} · {usuarioLabel}
+            {rolLabel} Â· {usuarioLabel}
           </div>
           <h1 className="mt-1 text-2xl font-semibold text-white">Inventario</h1>
           <p className="text-sm text-slate-400">Productos registrados en la empresa</p>
@@ -704,7 +704,7 @@ export function InventoryPage() {
                   .filter((emp) => Number(emp.id) !== empresaPropia)
                   .map((emp) => (
                     <option key={emp.id} value={Number(emp.id)}>
-                      {emp.nombre || `Empresa ${emp.id}`}{emp.nit ? ` · ${emp.nit}` : ''}
+                      {emp.nombre || `Empresa ${emp.id}`}{emp.nit ? ` Â· ${emp.nit}` : ''}
                     </option>
                   ))}
               </select>
@@ -716,11 +716,11 @@ export function InventoryPage() {
         <div className="flex flex-wrap items-center gap-2">
           <span className="hidden items-center gap-2 rounded-full border border-slate-700/70 bg-slate-900/60 px-3 py-1.5 text-xs text-slate-300 sm:inline-flex">
             <i className="fa-solid fa-circle-user text-kaja-blue" aria-hidden="true" />
-            {usuarioLabel} · <b className="text-white">{rolLabel}</b>
+            {usuarioLabel} Â· <b className="text-white">{rolLabel}</b>
           </span>
           {puedeEditar ? (
             <Button variant="secondary" size="sm" onClick={() => setCategoriasModalOpen(true)}>
-              Categorías
+              CategorÃ­as
             </Button>
           ) : null}
           {!isGuest ? (
@@ -766,7 +766,7 @@ export function InventoryPage() {
       {isGuest ? (
         <div className="rounded-kaja border border-kaja-yellow/40 bg-kaja-yellow/10 px-4 py-3 text-sm text-amber-100">
           <i className="fa-solid fa-eye mr-2" aria-hidden="true" />
-          Estás en modo invitado. El inventario se muestra en solo lectura.
+          EstÃ¡s en modo invitado. El inventario se muestra en solo lectura.
         </div>
       ) : null}
 
@@ -827,7 +827,7 @@ export function InventoryPage() {
       ) : null}
 
       <div className="kaja-panel p-4 lg:p-5">
-        {/* FILTROS POR CATEGORÍA + BÚSQUEDA */}
+        {/* FILTROS POR CATEGORÃA + BÃšSQUEDA */}
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap gap-2">
             {['Todos', ...categoriasFiltro.map((categoria) => categoria.nombre), 'Bajo stock'].map(
@@ -866,7 +866,7 @@ export function InventoryPage() {
             <span title="Total de productos en la empresa"><Badge tone="slate">{formatNumber(productos.length)} productos</Badge></span>
             <Badge tone="blue">{formatNumber(filtrados.length)} productos</Badge>
             <Badge tone="slate">
-              Página {currentPage} de {pageCount}
+              PÃ¡gina {currentPage} de {pageCount}
             </Badge>
           </div>
         </div>
@@ -878,7 +878,7 @@ export function InventoryPage() {
           {(
             [
               ['nombre', 'Producto'],
-              ['codigo', 'Código'],
+              ['codigo', 'CÃ³digo'],
               ['stock', 'Stock'],
               ['precio', 'Precio']
             ] as Array<[SortCampo, string]>
@@ -904,11 +904,11 @@ export function InventoryPage() {
           ))}
         </div>
 
-        {/* LECTOR DE CÓDIGO DE BARRAS */}
+        {/* LECTOR DE CÃ“DIGO DE BARRAS */}
         <div className="mt-4 flex flex-wrap items-center gap-3 rounded-kaja border border-slate-700/70 bg-slate-950/50 p-3">
           <div className="flex items-center gap-2 text-sm font-bold text-slate-100">
             <i className="fa-solid fa-barcode text-kaja-yellow" aria-hidden="true" />
-            Lector de código de barras:
+            Lector de cÃ³digo de barras:
           </div>
           <div className="flex min-w-[240px] flex-1 items-center overflow-hidden rounded-kaja border border-slate-600/70 bg-slate-950/60">
             <span className="border-r border-slate-700 bg-slate-900 px-3 py-2 text-xs font-bold text-slate-300">
@@ -925,11 +925,11 @@ export function InventoryPage() {
                   void procesarCodigo(codigo);
                 }
               }}
-              placeholder="Escanear código de barras..."
+              placeholder="Escanear cÃ³digo de barras..."
               disabled={isGuest}
               autoComplete="off"
               spellCheck={false}
-              aria-label="Código de barras"
+              aria-label="CÃ³digo de barras"
               className="h-9 flex-1 bg-transparent px-3 text-sm text-white placeholder:text-slate-500 focus:outline-none disabled:opacity-60"
             />
           </div>
@@ -960,14 +960,14 @@ export function InventoryPage() {
                   {!isGuest ? (
                     <input
                       type="checkbox"
-                      aria-label="Seleccionar página"
+                      aria-label="Seleccionar pÃ¡gina"
                       checked={idsVisibles.length > 0 && idsVisibles.every((id) => seleccionados.has(id))}
                       onChange={toggleSeleccionPagina}
                       className="h-4 w-4 rounded border-slate-500 bg-slate-900"
                     />
                   ) : null}
                 </th>
-                {['#', 'Código', 'Producto', 'Categoría', 'Stock', 'Precio', 'Estado', 'Acciones'].map(
+                {['#', 'CÃ³digo', 'Producto', 'CategorÃ­a', 'Stock', 'Precio', 'Estado', 'Acciones'].map(
                   (titulo) => (
                     <th
                       key={titulo}
@@ -983,9 +983,9 @@ export function InventoryPage() {
                 <th className="border-b border-slate-800/60 px-2 py-1.5" />
                 {(
                   [
-                    ['codigo', 'filtrar código...'],
+                    ['codigo', 'filtrar cÃ³digo...'],
                     ['nombre', 'filtrar producto...'],
-                    ['categoria', 'filtrar categoría...'],
+                    ['categoria', 'filtrar categorÃ­a...'],
                     ['stock', 'filtrar stock...'],
                     ['precio', 'filtrar precio...']
                   ] as Array<[ColumnaFiltro, string]>
@@ -1042,7 +1042,7 @@ export function InventoryPage() {
               ) : visibles.length === 0 ? (
                 <tr>
                   <td colSpan={9} className="px-4 py-10 text-center text-slate-400">
-                    No hay productos registrados en esta categoría.
+                    No hay productos registrados en esta categorÃ­a.
                   </td>
                 </tr>
               ) : (
@@ -1071,7 +1071,7 @@ export function InventoryPage() {
                         {(currentPage - 1) * PAGE_SIZE + indice + 1}
                       </td>
                       <td className="px-3 py-2.5 font-mono text-xs text-slate-200">
-                        {producto.codigo || 'Sin código'}
+                        {producto.codigo || 'Sin cÃ³digo'}
                       </td>
                       <td className="px-3 py-2.5">
                         <div className="flex min-w-0 flex-col gap-0.5">
@@ -1079,7 +1079,7 @@ export function InventoryPage() {
                             {producto.nombre || 'Sin nombre'}
                           </strong>
                           <small className="block truncate text-xs text-slate-500">
-                            {producto.descripcion || 'Sin descripción'}
+                            {producto.descripcion || 'Sin descripciÃ³n'}
                           </small>
                         </div>
                       </td>
@@ -1160,11 +1160,11 @@ export function InventoryPage() {
           </table>
         </div>
 
-        {/* PAGINACIÓN */}
+        {/* PAGINACIÃ“N */}
         <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
           <span className="text-xs text-slate-400">
-            {formatNumber(filtrados.length)} de {formatNumber(productos.length)} productos ·{' '}
-            {pageCount} página(s)
+            {formatNumber(filtrados.length)} de {formatNumber(productos.length)} productos Â·{' '}
+            {pageCount} pÃ¡gina(s)
           </span>
           <div className="flex items-center gap-2">
             <Button
@@ -1176,7 +1176,7 @@ export function InventoryPage() {
               Anterior
             </Button>
             <span className="min-w-[110px] text-center text-xs font-semibold text-slate-300">
-              Página {currentPage} de {pageCount}
+              PÃ¡gina {currentPage} de {pageCount}
             </span>
             <Button
               variant="secondary"
@@ -1190,8 +1190,8 @@ export function InventoryPage() {
         </div>
       </div>
 
-      {/* ZONA DE PELIGRO — COLAPSADA por defecto: solo una barra compacta
-          (título + contador + botón Mostrar/Ocultar). El contenido
+      {/* ZONA DE PELIGRO â€” COLAPSADA por defecto: solo una barra compacta
+          (tÃ­tulo + contador + botÃ³n Mostrar/Ocultar). El contenido
           destructivo se pide con un clic, y el listado gana esas ~250 px. */}
       {!isGuest && puedeDesactivar ? (
         <Card className="border-red-400/40 bg-red-950/20">
@@ -1235,7 +1235,7 @@ export function InventoryPage() {
                     Seleccionar todos los filtrados ({formatNumber(idsFiltrados.length)})
                   </Button>
                   <Button variant="secondary" size="sm" onClick={limpiarSeleccion}>
-                    Quitar selección
+                    Quitar selecciÃ³n
                   </Button>
                 </div>
               ) : (
@@ -1281,8 +1281,8 @@ export function InventoryPage() {
                 ) : null}
               </div>
               <p className="mt-3 text-[11px] text-slate-500">
-                “Desactivar” conserva el historial de ventas. “Eliminar definitivamente” borra el producto; las facturas
-                anteriores se conservan pero pierden el vínculo. “Eliminar TODOS” requiere escribir <b>ELIMINAR</b> y solo
+                â€œDesactivarâ€ conserva el historial de ventas. â€œEliminar definitivamenteâ€ borra el producto; las facturas
+                anteriores se conservan pero pierden el vÃ­nculo. â€œEliminar TODOSâ€ requiere escribir <b>ELIMINAR</b> y solo
                 administradores.
               </p>
             </div>
@@ -1309,12 +1309,11 @@ export function InventoryPage() {
         }
       >
         <div className="grid gap-4 sm:grid-cols-2">
-          <Input
-            label="Código"
+                    <Input
+            label="Codigo"
             value={form.codigo}
-            readOnly={!productoEditando}
             onChange={(event) => setForm((prev) => ({ ...prev, codigo: event.target.value }))}
-            hint={!productoEditando ? 'Se genera automáticamente' : undefined}
+            hint={!productoEditando ? 'Puedes editarlo. Si lo dejas vacio se genera automaticamente (debe ser unico).' : 'Debe ser unico en la empresa.'}
           />
           <Input
             label="Nombre"
@@ -1326,7 +1325,7 @@ export function InventoryPage() {
           <div className="sm:col-span-1">
             <div className="mb-1.5 flex items-center justify-between">
               <span className="text-xs font-semibold uppercase tracking-wide text-slate-400">
-                Categoría
+                CategorÃ­a
               </span>
               <button
                 type="button"
@@ -1345,7 +1344,7 @@ export function InventoryPage() {
               }
               className="w-full rounded-kaja border border-slate-600/70 bg-slate-950/60 px-3 py-2.5 text-sm text-white focus:border-kaja-blue focus:outline-none focus:ring-2 focus:ring-kaja-blue/25"
             >
-              <option value="">General (sin categoría)</option>
+              <option value="">General (sin categorÃ­a)</option>
               {categorias
                 .filter((categoria) => normalizar(categoria.nombre) !== 'general')
                 .map((categoria) => (
@@ -1358,12 +1357,12 @@ export function InventoryPage() {
 
           <div className="sm:col-span-1">
             <Input
-              label="Nueva categoría"
+              label="Nueva categorÃ­a"
               value={form.categoriaManual}
               onChange={(event) =>
                 setForm((prev) => ({ ...prev, categoriaManual: event.target.value }))
               }
-              placeholder="Agrupar o escribir categoría nueva..."
+              placeholder="Agrupar o escribir categorÃ­a nueva..."
               hint="Tiene prioridad sobre el desplegable"
             />
           </div>
@@ -1414,12 +1413,12 @@ export function InventoryPage() {
                     }))}
                     className="h-9 flex-1 rounded border border-slate-600/70 bg-slate-950/60 px-2 text-xs text-white"
                   >
-                    <option value="">Componente…</option>
+                    <option value="">Componenteâ€¦</option>
                     {productos
                       .filter((p) => Number(p.activo ?? 1) === 1
                         && Number(p.id) !== (productoEditando?.id != null ? Number(productoEditando.id) : -1)
                         && Number(p.es_combo ?? 0) !== 1)
-                      .map((p) => <option key={p.id} value={Number(p.id)}>{p.nombre}{p.codigo ? ` · ${p.codigo}` : ''}</option>)}
+                      .map((p) => <option key={p.id} value={Number(p.id)}>{p.nombre}{p.codigo ? ` Â· ${p.codigo}` : ''}</option>)}
                   </select>
                   <input
                     type="number" min={1} step={1} value={comp.cantidad}
@@ -1443,7 +1442,7 @@ export function InventoryPage() {
 
           <div className="sm:col-span-2">
             <Textarea
-              label="Descripción"
+              label="DescripciÃ³n"
               rows={3}
               value={form.descripcion}
               onChange={(event) => setForm((prev) => ({ ...prev, descripcion: event.target.value }))}
@@ -1499,10 +1498,10 @@ export function InventoryPage() {
         </div>
       </Modal>
 
-      {/* MODAL CATEGORÍAS */}
+      {/* MODAL CATEGORÃAS */}
       <Modal
         open={categoriasModalOpen}
-        title="Categorías"
+        title="CategorÃ­as"
         onClose={() => setCategoriasModalOpen(false)}
         size="lg"
         footer={
@@ -1525,7 +1524,7 @@ export function InventoryPage() {
               }
             }}
             maxLength={80}
-            placeholder="Nueva categoría"
+            placeholder="Nueva categorÃ­a"
             className="h-9 min-w-[180px] flex-1 rounded-kaja border border-slate-600/70 bg-slate-900/70 px-3 text-sm text-white placeholder:text-slate-500 focus:border-kaja-blue focus:outline-none"
           />
           <Button size="sm" loading={creandoCategoria} onClick={() => void crearCategoria()}>
@@ -1636,8 +1635,8 @@ export function InventoryPage() {
 
         <p className="mt-3 text-[11px] text-slate-500">
           <i className="fa-solid fa-circle-info mr-1" aria-hidden="true" />
-          Las categorías desactivadas dejan de aparecer en el formulario, pero los productos
-          conservan su agrupación histórica.
+          Las categorÃ­as desactivadas dejan de aparecer en el formulario, pero los productos
+          conservan su agrupaciÃ³n histÃ³rica.
         </p>
       </Modal>
 
@@ -1645,13 +1644,13 @@ export function InventoryPage() {
       <Modal
         open={Boolean(kardexProducto)}
         onClose={() => setKardexProducto(null)}
-        title={`Kardex · ${kardexProducto?.nombre || ''}`}
+        title={`Kardex Â· ${kardexProducto?.nombre || ''}`}
         size="lg"
       >
         {kardexLoading ? (
           <div className="flex justify-center py-8"><Spinner /></div>
         ) : kardexData.length === 0 ? (
-          <EmptyState title="Sin movimientos" description="Este producto aún no registra entradas, salidas ni ventas." />
+          <EmptyState title="Sin movimientos" description="Este producto aÃºn no registra entradas, salidas ni ventas." />
         ) : (
           <div className="max-h-[60vh] overflow-auto">
             <table className="w-full border-collapse text-sm">
@@ -1670,8 +1669,8 @@ export function InventoryPage() {
                     <td className="px-2 py-2 text-xs text-slate-300">{formatDateTime(movimiento.fecha_creacion)}</td>
                     <td className="px-2 py-2"><Badge tone={movimiento.tipo === 'VENTA' ? 'red' : movimiento.tipo === 'ANULACION_VENTA' ? 'gold' : 'green'}>{movimiento.tipo}</Badge></td>
                     <td className="px-2 py-2 text-right tabular-nums text-white">{movimiento.cantidad}</td>
-                    <td className="px-2 py-2 text-xs text-slate-400">{movimiento.referencia || '—'}</td>
-                    <td className="px-2 py-2 text-xs text-slate-400">{movimiento.usuario || '—'}</td>
+                    <td className="px-2 py-2 text-xs text-slate-400">{movimiento.referencia || 'â€”'}</td>
+                    <td className="px-2 py-2 text-xs text-slate-400">{movimiento.usuario || 'â€”'}</td>
                   </tr>
                 ))}
               </tbody>
@@ -1680,22 +1679,22 @@ export function InventoryPage() {
         )}
       </Modal>
 
-      {/* ESTADO VACÍO GENERAL */}
+      {/* ESTADO VACÃO GENERAL */}
       {!productosQuery.isLoading && !productosQuery.isError && productos.length === 0 && !isGuest ? (
         <Card>
           <EmptyState
-            title="Todavía no hay productos"
+            title="TodavÃ­a no hay productos"
             description="Agrega tu primer producto o importa un archivo Excel con la plantilla."
           />
         </Card>
       ) : null}
 
-      {/* Total del inventario para referencia rápida */}
+      {/* Total del inventario para referencia rÃ¡pida */}
       {productos.length > 0 ? (
         <p className="text-center text-[11px] text-slate-600">
-          {formatNumber(productos.length)} productos ·{' '}
+          {formatNumber(productos.length)} productos Â·{' '}
           {formatNumber(productos.reduce((suma, producto) => suma + toNumber(producto.stock), 0))}{' '}
-          unidades en stock ·{' '}
+          unidades en stock Â·{' '}
           {formatMoney(
             productos.reduce(
               (suma, producto) => suma + toNumber(producto.precio) * toNumber(producto.stock),
@@ -1708,3 +1707,4 @@ export function InventoryPage() {
     </div>
   );
 }
+

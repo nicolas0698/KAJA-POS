@@ -4,10 +4,11 @@ const authMiddleware = require('../middlewares/authMiddleware');
 const requireEmpresa = require('../middlewares/empresaMiddleware');
 const requirePermission = require('../middlewares/permisoMiddleware');
 const { soloAdministrador } = require('../middlewares/permisoMiddleware');
+const requireModule = require('../middlewares/moduleMiddleware');
 const devolucionController = require('../controllers/devolucion.controller');
 
 const router = express.Router();
-router.use(authMiddleware, requireEmpresa);
+router.use(authMiddleware, requireEmpresa, requireModule(['ventas', 'reporte_facturas']));
 router.post('/', requirePermission('VENTA_CREAR'), controller.crear);
 router.get('/', requirePermission('VENTA_VER'), controller.listar);
 router.get('/:id', requirePermission('VENTA_VER'), controller.obtener);

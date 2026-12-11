@@ -311,7 +311,12 @@ export function UsersPage() {
         await api.usuarios.cambiarPassword(editando.id, editForm.password, empresaDestino);
       }
 
+      const rolTargetEdit = String(editForm.rol || editando.rol || '').toUpperCase();
+      const puedeEstadoEdit = isDeveloper || (Number(editando.id) !== Number(user?.id) && rolTargetEdit === 'CAJERO');
       if (editForm.activo !== (Number(editando.activo) === 1)) {
+        if (!puedeEstadoEdit) {
+          throw new Error('Solo puedes activar o desactivar cajeros de tu empresa');
+        }
         await api.usuarios.cambiarEstado(editando.id, editForm.activo ? 1 : 0, empresaDestino);
       }
 
@@ -709,6 +714,8 @@ export function UsersPage() {
                 usuarios.map((usuario) => {
                   const activo = Number(usuario.activo) === 1;
                   const esYo = Number(usuario.id) === Number(user?.id);
+                  const rolTarget = String(usuario.rol || '').toUpperCase();
+                  const puedeCambiarEstado = puedeDesactivar && !esYo && (isDeveloper || rolTarget === 'CAJERO');
 
                   return (
                     <tr
@@ -781,8 +788,9 @@ export function UsersPage() {
                           </button>
                           <button
                             type="button"
-                            disabled={!puedeDesactivar || cambiandoId === usuario.id}
+                            disabled={!puedeCambiarEstado || cambiandoId === usuario.id}
                             onClick={() => void cambiarEstado(usuario)}
+                            title={!puedeCambiarEstado && !isDeveloper ? 'Solo puedes activar/desactivar cajeros' : undefined}
                             className={`rounded border px-2 py-1 text-[10px] font-bold disabled:opacity-40 ${
                               activo
                                 ? 'border-amber-400/50 bg-amber-950/50 text-amber-200 hover:border-amber-300'
@@ -1030,17 +1038,28 @@ export function UsersPage() {
             ))}
           </Select>
 
-          <label className="flex items-center gap-2 text-sm text-slate-300">
-            <input
-              type="checkbox"
-              checked={editForm.activo}
-              onChange={(event) =>
-                setEditForm((prev) => ({ ...prev, activo: event.target.checked }))
-              }
-              className="h-4 w-4 rounded border-slate-500 bg-slate-950 text-kaja-blue focus:ring-kaja-blue"
-            />
-            Usuario activo
-          </label>
+          {(() => {
+            const rolTarget = String(editForm.rol || editando?.rol || '').toUpperCase();
+            const esYoEdit = Number(editando?.id) === Number(user?.id);
+            const puedeEstado = isDeveloper || (!esYoEdit && rolTarget === 'CAJERO');
+            return (
+              <label className={`flex items-center gap-2 text-sm ${puedeEstado ? 'text-slate-300' : 'text-slate-500'}`}>
+                <input
+                  type="checkbox"
+                  checked={editForm.activo}
+                  disabled={!puedeEstado}
+                  onChange={(event) =>
+                    setEditForm((prev) => ({ ...prev, activo: event.target.checked }))
+                  }
+                  className="h-4 w-4 rounded border-slate-500 bg-slate-950 text-kaja-blue focus:ring-kaja-blue disabled:opacity-40"
+                />
+                Usuario activo
+                {!puedeEstado && !isDeveloper ? (
+                  <span className="text-[10px] text-slate-500">(solo cajeros)</span>
+                ) : null}
+              </label>
+            );
+          })()}
 
           <div className="grid gap-3 sm:grid-cols-2">
             <PasswordInput

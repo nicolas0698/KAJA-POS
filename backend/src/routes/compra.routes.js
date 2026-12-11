@@ -1,6 +1,7 @@
 const express = require('express');
 const authMiddleware = require('../middlewares/authMiddleware');
 const requireEmpresa = require('../middlewares/empresaMiddleware');
+const requireModule = require('../middlewares/moduleMiddleware');
 /* FACTURA DE COMPRA: SOLO ADMINISTRADOR.
    CAJERO no puede registrar ni VISUALIZAR facturas de compra (-> 403).
    `COMPRA_VER` a CAJERO (`0020`/`0023`) se revoca en `0028`. */
@@ -28,7 +29,7 @@ const empresaObjetivo = (req, fuente = {}) => {
 };
 
 const router = express.Router();
-router.use(authMiddleware, requireEmpresa);
+router.use(authMiddleware, requireEmpresa, requireModule('compras'));
 
 /* FACTURA DE COMPRA.
    SOLO UN ADMINISTRADOR puede generarla (CAJERO -> 403 para registrar).

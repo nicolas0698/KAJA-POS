@@ -34,6 +34,23 @@ const WHATSAPP_PRO =
 
 const ROLES_ACCESO = ['DESARROLLADOR', 'EDITOR', 'ADMINISTRADOR', 'CAJERO', 'INVENTARIO'] as const;
 
+const MODULOS_EMPRESA: Array<{ key: string; label: string }> = [
+  { key: 'dashboard', label: 'Dashboard / Reportes' },
+  { key: 'ventas', label: 'Ventas (POS)' },
+  { key: 'reporte_facturas', label: 'Reporte de facturas' },
+  { key: 'mesas', label: 'Mesas / Preventa' },
+  { key: 'inventario', label: 'Inventario' },
+  { key: 'ajuste_inventario', label: 'Ajuste de inventario' },
+  { key: 'compras', label: 'Factura de compra' },
+  { key: 'turnos', label: 'Turnos' },
+  { key: 'cierres_caja', label: 'Cierres de caja' },
+  { key: 'usuarios', label: 'Usuarios' },
+  { key: 'roles', label: 'Roles' },
+  { key: 'exportaciones', label: 'Exportaciones' }
+];
+
+const MODULOS_TODOS: Record<string, boolean> = Object.fromEntries(MODULOS_EMPRESA.map((m) => [m.key, true]));
+
 interface AccesoForm {
   nombre: string;
   usuario: string;
@@ -90,6 +107,7 @@ export function DeveloperPage({ onNavigate }: { onNavigate: (section: Section) =
   const [plan, setPlan] = useState<'FREE' | 'PRO'>('FREE');
   const [planVence, setPlanVence] = useState('');
   const [limite, setLimite] = useState('3');
+  const [modulos, setModulos] = useState<Record<string, boolean>>({ ...MODULOS_TODOS });
   const [guardandoPlan, setGuardandoPlan] = useState(false);
   const [errorPlan, setErrorPlan] = useState<string | null>(null);
   const [historial, setHistorial] = useState<EventoSesion[]>([]);
@@ -99,6 +117,16 @@ export function DeveloperPage({ onNavigate }: { onNavigate: (section: Section) =
     setPlan(String(seleccionada.plan || 'FREE').toUpperCase() === 'PRO' ? 'PRO' : 'FREE');
     setPlanVence(seleccionada.plan_vence ? String(seleccionada.plan_vence).slice(0, 10) : '');
     setLimite(String(seleccionada.limite_usuarios ?? 3));
+    const mods = (seleccionada as any).modulos;
+    if (mods && typeof mods === 'object' && !Array.isArray(mods)) {
+      setModulos({ ...MODULOS_TODOS, ...mods });
+    } else if (Array.isArray(mods)) {
+      const next: Record<string, boolean> = {};
+      for (const m of MODULOS_EMPRESA) next[m.key] = mods.includes(m.key);
+      setModulos(next);
+    } else {
+      setModulos({ ...MODULOS_TODOS });
+    }
     setErrorPlan(null);
   }, [seleccionada]);
 
@@ -126,15 +154,17 @@ export function DeveloperPage({ onNavigate }: { onNavigate: (section: Section) =
         nit: seleccionada.nit,
         plan,
         plan_vence: planVence,
-        limite_usuarios: limiteNumero
+        limite_usuarios: limiteNumero,
+        modulos
       });
 
       if (miEmpresaId !== null && Number(seleccionada.id) === miEmpresaId) {
         patchEmpresa({
           plan,
           plan_vence: planVence || null,
-          limite_usuarios: limiteNumero
-        });
+          limite_usuarios: limiteNumero,
+          modulos: modulos as any
+        } as any);
       }
 
       await queryClient.invalidateQueries({ queryKey: ['admin', 'empresas'] });
@@ -142,11 +172,11 @@ export function DeveloperPage({ onNavigate }: { onNavigate: (section: Section) =
       registrarEvento(
         `Plan de ${seleccionada.nombre} → ${plan}${
           planVence ? ` · vence ${planVence}` : ''
-        } · límite ${limiteNumero}`
+        } · límite ${limiteNumero} · modulos actualizados`
       );
-      toast.ok(`Plan de la empresa actualizado a ${plan}`);
+      toast.ok(`Configuración de empresa actualizada (${plan})`);
     } catch (error) {
-      setErrorPlan(error instanceof Error ? error.message : 'No se pudo guardar el plan');
+      setErrorPlan(error instanceof Error ? error.message : 'No se pudo guardar la configuración');
     } finally {
       setGuardandoPlan(false);
     }
@@ -327,9 +357,35 @@ export function DeveloperPage({ onNavigate }: { onNavigate: (section: Section) =
               />
             </div>
 
+            <div className="rounded-kaja border border-slate-700/60 bg-slate-950/40 p-3">
+              <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <p className="text-xs font-bold uppercase tracking-wide text-slate-300">Modulos habilitados (por empresa)</p>
+                  <p className="text-[11px] text-slate-500">Elige a que modulos tendra acceso esta empresa. El admin/cajeros solo veran estos modulos.</p>
+                </div>
+                <div className="flex gap-2">
+                  <button type="button" className="text-[11px] font-semibold text-kaja-blue hover:underline" onClick={() => setModulos({ ...MODULOS_TODOS })}>Todos</button>
+                  <button type="button" className="text-[11px] font-semibold text-slate-400 hover:underline" onClick={() => setModulos(Object.fromEntries(MODULOS_EMPRESA.map(m => [m.key, false])))}>Ninguno</button>
+                </div>
+              </div>
+              <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                {MODULOS_EMPRESA.map((m) => (
+                  <label key={m.key} className="flex items-center gap-2 rounded border border-slate-700/50 bg-slate-900/40 px-2 py-1.5 text-xs text-slate-200">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(modulos[m.key])}
+                      onChange={(e) => setModulos((prev) => ({ ...prev, [m.key]: e.target.checked }))}
+                      className="h-4 w-4 rounded border-slate-500 bg-slate-950 text-kaja-blue focus:ring-kaja-blue"
+                    />
+                    <span>{m.label}</span>
+                  </label>
+                ))}
+              </div>
+            </div>
+
             <div className="flex flex-wrap items-center gap-2">
               <Button loading={guardandoPlan} onClick={() => void guardarPlan()}>
-                Guardar plan
+                Guardar configuracion
               </Button>
               <Button
                 variant="gold"

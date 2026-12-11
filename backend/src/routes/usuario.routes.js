@@ -3,9 +3,10 @@ const controller = require('../controllers/usuario.controller');
 const authMiddleware = require('../middlewares/authMiddleware');
 const requireEmpresa = require('../middlewares/empresaMiddleware');
 const requirePermission = require('../middlewares/permisoMiddleware');
+const requireModule = require('../middlewares/moduleMiddleware');
 
 const router = express.Router();
-router.use(authMiddleware, requireEmpresa);
+router.use(authMiddleware, requireEmpresa, requireModule('usuarios'));
 router.get('/', requirePermission('USUARIO_VER'), controller.listar);
 router.post('/', requirePermission('USUARIO_CREAR'), controller.crear);
 router.put('/:id', requirePermission('USUARIO_EDITAR'), controller.actualizar);

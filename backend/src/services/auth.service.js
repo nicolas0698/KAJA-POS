@@ -178,6 +178,14 @@ const login = async (usuario, password, mfaCode) => {
         detalle: `Inicio de sesión: ${user.usuario}`
     });
 
+    let modulos = null;
+    if (user.empresa_id) {
+        try {
+            const [mrows] = await conexion.query('SELECT modulos FROM empresas WHERE id = ? LIMIT 1', [user.empresa_id]);
+            modulos = mrows[0]?.modulos ?? null;
+        } catch (_e) { /* compat: columna puede no existir aun */ }
+    }
+
     return {
         token,
         usuario: {
@@ -195,7 +203,8 @@ const login = async (usuario, password, mfaCode) => {
                     nit: user.empresa_nit,
                     plan: plan?.plan || 'FREE',
                     plan_vence: plan?.plan_vence || null,
-                    limite_usuarios: plan?.limite_usuarios ?? null
+                    limite_usuarios: plan?.limite_usuarios ?? null,
+                    modulos
                 }
                 : null
         }

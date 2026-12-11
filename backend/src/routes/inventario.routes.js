@@ -2,10 +2,11 @@ const express = require('express');
 const authMiddleware = require('../middlewares/authMiddleware');
 const requireEmpresa = require('../middlewares/empresaMiddleware');
 const requirePermission = require('../middlewares/permisoMiddleware');
+const requireModule = require('../middlewares/moduleMiddleware');
 const { ajustarInventario } = require('../services/inventario.service');
 
 const router = express.Router();
-router.use(authMiddleware, requireEmpresa);
+router.use(authMiddleware, requireEmpresa, requireModule('ajuste_inventario'));
 
 /* DESARROLLADOR TOTAL: puede ajustar inventario de otra empresa indicando
    empresa_id (query/body). El resto queda acotado a su empresa. */

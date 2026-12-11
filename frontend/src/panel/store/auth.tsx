@@ -113,13 +113,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       .then((res) => {
         if (!vivo) return;
         const usuario = res?.usuario as SessionUser | undefined;
+        const modulos = (res as { modulos?: unknown })?.modulos ?? null;
+        const plan = (res as { plan?: { plan?: string; plan_vence?: string | null; limite_usuarios?: number } | null })?.plan;
         if (usuario?.id) {
           setState((prev) => {
             if (!prev.token) return prev;
             const role = String(usuario.rol || prev.role || '').toUpperCase() as Rol;
             safeSet('kajaSessionUser', JSON.stringify(usuario));
             safeSet('kajaSessionRole', role);
-            return { ...prev, user: { ...prev.user, ...usuario }, role };
+            const empresa = prev.empresa
+              ? { ...prev.empresa, ...(plan ? { plan: plan.plan as any, plan_vence: plan.plan_vence ?? prev.empresa.plan_vence, limite_usuarios: plan.limite_usuarios ?? prev.empresa.limite_usuarios } : {}), modulos: modulos as any }
+              : prev.empresa;
+            if (empresa) safeSet('empresaSession', JSON.stringify(empresa));
+            return { ...prev, user: { ...prev.user, ...usuario }, role, empresa };
           });
         }
       })

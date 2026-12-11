@@ -1,6 +1,7 @@
 const EmpresaService = require('../services/empresa.service');
 const Auditoria = require('../services/auditoria.service');
 const toBool = require('../utils/toBool');
+const { normalizarModulos, MODULOS_DISPONIBLES } = require('../utils/modulos');
 
 /* Aislamiento entre empresas (1.6): el desarrollador ve todas; cualquier
    otro rol solo ve la suya, aunque mande otro id en la ruta. */
@@ -52,6 +53,14 @@ const crear = async (req, res) => {
         }
 
         const rolAdmin = 'ADMINISTRADOR';
+        let modulos = undefined;
+        if (empresa.modulos !== undefined) {
+            modulos = normalizarModulos(empresa.modulos);
+            if (modulos && modulos.__invalid) {
+                return res.status(400).json({ mensaje: 'Modulos invalidos', modulos_disponibles: MODULOS_DISPONIBLES });
+            }
+        }
+
         const creada = await EmpresaService.crearConAdministrador({
             empresa: {
                 nombre: nombreEmpresa,
@@ -60,7 +69,8 @@ const crear = async (req, res) => {
                 telefono: empresa.telefono ? String(empresa.telefono).trim() : null,
                 regimen: empresa.regimen ? String(empresa.regimen).trim() : null,
                 resolucion: empresa.resolucion ? String(empresa.resolucion).trim() : null,
-                prefijo: empresa.prefijo ? String(empresa.prefijo).trim() : null
+                prefijo: empresa.prefijo ? String(empresa.prefijo).trim() : null,
+                modulos
             },
             administrador: {
                 nombre: nombreAdmin,
@@ -85,7 +95,7 @@ const crear = async (req, res) => {
 
 const actualizar = async (req, res) => {
     try {
-        const { nombre, nit, direccion, telefono, regimen, resolucion, prefijo, plan, plan_vence, limite_usuarios } = req.body || {};
+        const { nombre, nit, direccion, telefono, regimen, resolucion, prefijo, plan, plan_vence, limite_usuarios, modulos } = req.body || {};
         if (!nombre || !nit) return res.status(400).json({ mensaje: 'Nombre y NIT son obligatorios' });
 
         const rol = String(req.usuario?.rol || '').toUpperCase();
@@ -122,6 +132,17 @@ const actualizar = async (req, res) => {
             } catch (e) { /* no bloquear */ }
         }
 
+        let modulosNormalizados;
+        if (modulos !== undefined) {
+            if (!esDev) {
+                return res.status(403).json({ mensaje: 'Solo el desarrollador puede cambiar los modulos de una empresa' });
+            }
+            modulosNormalizados = normalizarModulos(modulos);
+            if (modulosNormalizados && modulosNormalizados.__invalid) {
+                return res.status(400).json({ mensaje: 'Modulos invalidos', modulos_disponibles: MODULOS_DISPONIBLES });
+            }
+        }
+
         const ok = await EmpresaService.actualizar(req.params.id, {
             nombre,
             nit,
@@ -129,7 +150,8 @@ const actualizar = async (req, res) => {
             ...(telefono !== undefined ? { telefono } : {}),
             ...(regimen !== undefined ? { regimen } : {}),
             ...(resolucion !== undefined ? { resolucion } : {}),
-            ...(prefijo !== undefined ? { prefijo } : {})
+            ...(prefijo !== undefined ? { prefijo } : {}),
+            ...(modulosNormalizados !== undefined ? { modulos: modulosNormalizados } : {})
         });
         if (!ok) return res.status(404).json({ mensaje: 'Empresa no encontrada' });
         return res.json({ mensaje: 'Empresa actualizada correctamente' });

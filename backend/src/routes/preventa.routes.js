@@ -3,9 +3,10 @@ const controller = require('../controllers/preventa.controller');
 const authMiddleware = require('../middlewares/authMiddleware');
 const requireEmpresa = require('../middlewares/empresaMiddleware');
 const requirePermission = require('../middlewares/permisoMiddleware');
+const requireModule = require('../middlewares/moduleMiddleware');
 
 const router = express.Router();
-router.use(authMiddleware, requireEmpresa);
+router.use(authMiddleware, requireEmpresa, requireModule('mesas'));
 
 /* Facturas de preventa por mesa (hasta 12 mesas por empresa). */
 router.get('/mesas', requirePermission('PREVENTA_VER'), controller.listarMesas);

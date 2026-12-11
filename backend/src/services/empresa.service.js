@@ -26,8 +26,8 @@ const crearConAdministrador = async ({ empresa, administrador }) => {
         const passwordHash = await bcrypt.hash(administrador.password, 12);
         const [companyResult] = await connection.query(
             `INSERT INTO empresas (nombre, nit, activo, password_hash,
-                                   direccion, telefono, regimen, resolucion, prefijo)
-             VALUES (?, ?, 1, ?, ?, ?, ?, ?, ?)`,
+                                   direccion, telefono, regimen, resolucion, prefijo, modulos)
+             VALUES (?, ?, 1, ?, ?, ?, ?, ?, ?, ?::jsonb)`,
             [
                 empresa.nombre,
                 empresa.nit,
@@ -36,7 +36,8 @@ const crearConAdministrador = async ({ empresa, administrador }) => {
                 empresa.telefono || null,
                 empresa.regimen || null,
                 empresa.resolucion || null,
-                empresa.prefijo || null
+                empresa.prefijo || null,
+                empresa.modulos === undefined || empresa.modulos === null ? null : JSON.stringify(empresa.modulos)
             ]
         );
 
